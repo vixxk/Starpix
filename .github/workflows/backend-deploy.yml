@@ -28,7 +28,7 @@ jobs:
       - name: Install Backend Dependencies
         run: |
           cd backend
-          npm ci
+          npm ci --onnxruntime-node-install-cuda=skip
 
       - name: Check Backend Syntax & Structure
         run: |
@@ -95,7 +95,7 @@ jobs:
 
             # 4. Strict Dependency Installation
             echo "Installing production npm packages..."
-            npm install --production
+            npm install --production --onnxruntime-node-install-cuda=skip
 
             # 5. Safe PM2 Restart with environment updates
             echo "Restarting application via PM2..."
