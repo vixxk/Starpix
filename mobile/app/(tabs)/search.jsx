@@ -422,7 +422,7 @@ export default function SearchScreen() {
           const fileInfo = await FileSystem.getInfoAsync(existingDownloaded.localUri);
           if (fileInfo.exists && fileInfo.size > 0) {
             try {
-              const { status } = await MediaLibrary.requestPermissionsAsync();
+              const { status } = await MediaLibrary.requestPermissionsAsync(true);
               if (status === 'granted') {
                 await MediaLibrary.createAssetAsync(existingDownloaded.localUri);
               }
@@ -471,7 +471,7 @@ export default function SearchScreen() {
       }
 
       try {
-        const { status } = await MediaLibrary.requestPermissionsAsync();
+        const { status } = await MediaLibrary.requestPermissionsAsync(true);
         if (status === 'granted') {
           await MediaLibrary.createAssetAsync(targetUri);
         }

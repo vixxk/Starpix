@@ -358,7 +358,7 @@ export default function AITrendsScreen() {
       const fileUri = `${FileSystem.documentDirectory}statuspix_ai_${Date.now()}.${ext}`;
 
       const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
-      const { status } = await MediaLibrary.requestPermissionsAsync();
+      const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status === 'granted') {
         await MediaLibrary.createAssetAsync(downloaded.uri);
         hapticSuccess();

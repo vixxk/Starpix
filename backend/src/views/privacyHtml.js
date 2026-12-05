@@ -87,7 +87,7 @@ const renderPrivacyPage = (req, res) => {
             </thead>
             <tbody>
               <tr>
-                <td><code>READ_MEDIA_IMAGES</code><br><code>READ_EXTERNAL_STORAGE</code></td>
+                <td><code>Android System Photo Picker</code><br><code>READ_EXTERNAL_STORAGE</code> (Android &le; 12)</td>
                 <td>Photos &amp; Storage</td>
                 <td>Allows you to select personal photos or business logos from your gallery to insert into festival frames. Access is limited strictly to files you select.</td>
               </tr>

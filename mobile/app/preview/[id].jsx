@@ -140,7 +140,7 @@ export default function PreviewScreen() {
           if (fileInfo.exists && fileInfo.size > 0) {
             if (Platform.OS !== 'web') {
               try {
-                const { status } = await MediaLibrary.requestPermissionsAsync();
+                const { status } = await MediaLibrary.requestPermissionsAsync(true);
                 if (status === 'granted') {
                   await MediaLibrary.createAssetAsync(existingDownloaded.localUri);
                 }
@@ -263,7 +263,7 @@ export default function PreviewScreen() {
 
         // Save directly to User System Gallery / Media Library
         try {
-          const { status } = await MediaLibrary.requestPermissionsAsync();
+          const { status } = await MediaLibrary.requestPermissionsAsync(true);
           if (status === 'granted') {
             await MediaLibrary.createAssetAsync(targetUri);
             savedToSystem = true;

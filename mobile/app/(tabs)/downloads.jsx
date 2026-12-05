@@ -447,12 +447,7 @@ export default function DownloadsScreen() {
         try {
           const { status } = await MediaLibrary.requestPermissionsAsync(true);
           permissionGranted = status === 'granted';
-        } catch (pErr) {
-          try {
-            const { status } = await MediaLibrary.requestPermissionsAsync();
-            permissionGranted = status === 'granted';
-          } catch (e2) {}
-        }
+        } catch (pErr) {}
 
         if (permissionGranted) {
           await MediaLibrary.createAssetAsync(localPath);

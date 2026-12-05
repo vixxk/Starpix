@@ -750,7 +750,7 @@ export default function HomeScreen() {
           if (fileInfo.exists && fileInfo.size > 0) {
             let savedToGallery = false;
             try {
-              const { status } = await MediaLibrary.requestPermissionsAsync();
+              const { status } = await MediaLibrary.requestPermissionsAsync(true);
               if (status === 'granted') {
                 await MediaLibrary.createAssetAsync(existingDownloaded.localUri);
                 savedToGallery = true;
@@ -832,7 +832,7 @@ export default function HomeScreen() {
       // Save directly to user's device photo gallery
       let savedToGallery = false;
       try {
-        const { status } = await MediaLibrary.requestPermissionsAsync();
+        const { status } = await MediaLibrary.requestPermissionsAsync(true);
         if (status === 'granted') {
           await MediaLibrary.createAssetAsync(targetUri);
           savedToGallery = true;
