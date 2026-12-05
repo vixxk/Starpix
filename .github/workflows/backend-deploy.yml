@@ -1,4 +1,4 @@
-name: Deploy Starpix Backend to AWS EC2
+name: Deploy StatusPix Backend to AWS EC2
 
 on:
   push:
@@ -56,7 +56,7 @@ jobs:
 
             # 1. Locate repository backend directory strictly
             TARGET_DIR=""
-            for dir in "/home/ubuntu/Statuzzz_Status_With_Photo/backend" "/home/ubuntu/Starpix/backend" "/var/www/backend" "$HOME/Starpix/backend"; do
+            for dir in "/home/ubuntu/StatusPix/backend" "/home/ubuntu/Starpix/backend" "/home/ubuntu/Statuzzz_Status_With_Photo/backend" "/var/www/backend" "$HOME/StatusPix/backend" "$HOME/Starpix/backend"; do
               if [ -d "$dir" ]; then
                 TARGET_DIR="$dir"
                 break

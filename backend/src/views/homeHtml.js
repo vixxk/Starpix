@@ -1,6 +1,6 @@
 /**
- * Official Website Landing / Showcase View for Starpix
- * Modern, responsive presentation matching Starpix brand identity
+ * Official Website Landing / Showcase View for StatusPix
+ * Modern, responsive presentation matching StatusPix brand identity
  */
 const { renderWebPage } = require('./webLayout');
 
@@ -23,7 +23,7 @@ const renderHomePage = (req, res) => {
       </p>
 
       <div style="display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; margin-bottom: 40px;">
-        <a href="https://play.google.com/store/apps/details?id=com.starpix.app" target="_blank" rel="noopener noreferrer" class="btn-action-primary" style="font-size: 16px; padding: 16px 32px; border-radius: 32px;">
+        <a href="https://play.google.com/store/apps/details?id=com.statuspix.app" target="_blank" rel="noopener noreferrer" class="btn-action-primary" style="font-size: 16px; padding: 16px 32px; border-radius: 32px;">
           <svg style="width: 20px; height: 20px;" viewBox="0 0 24 24" fill="currentColor">
             <path d="M3.609 1.814L13.792 12 3.61 22.186a2.02 2.02 0 0 1-.61-1.48V3.294c0-.58.225-1.11.609-1.48zm11.604 11.607l2.25 2.25-11.83 6.74 9.58-8.99zm2.97-1.74l2.67 1.52c.86.49.86 1.29 0 1.78l-2.67 1.52-2.3-2.3 2.3-2.52zm-2.97-1.74l-9.58-8.99 11.83 6.74-2.25 2.25z"/>
           </svg>
@@ -77,7 +77,7 @@ const renderHomePage = (req, res) => {
           </div>
           <h3 style="font-size: 18px; font-weight: 800; color: #221608; margin-bottom: 8px;">1-Click Automatic Business Frames</h3>
           <p style="font-size: 14px; color: #615243; line-height: 1.6;">
-            Input your business details once. Starpix automatically formats and overlays your business logo, contact number, address, website, and social handles.
+            Input your business details once. StatusPix automatically formats and overlays your business logo, contact number, address, website, and social handles.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ const renderHomePage = (req, res) => {
           </div>
           <h3 style="font-size: 18px; font-weight: 800; color: #221608; margin-bottom: 8px;">Watermark-Free HD Export</h3>
           <p style="font-size: 14px; color: #615243; line-height: 1.6;">
-            Download ultra-crisp high-resolution poster images directly to your photo album without any third-party logos or watermarks with Starpix VIP.
+            Download ultra-crisp high-resolution poster images directly to your photo album without any third-party logos or watermarks with StatusPix VIP.
           </p>
         </div>
 

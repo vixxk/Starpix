@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
-require('dotenv').config({ path: '/home/vixx/Documents/Starpix/backend/.env' });
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const Template = require('../src/models/Template');
 
 const STANDARDIZED_FOOTERS = [

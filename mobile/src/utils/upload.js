@@ -51,8 +51,8 @@ export async function uploadUserMedia(uri, folder = 'user-profiles') {
 
     const base = API.defaults.baseURL ? API.defaults.baseURL.replace(/\/+$/, '') : 'http://localhost:5000/api';
     const uploadEndpoint = `${base}/uploads`;
-    const token = await AsyncStorage.getItem('starpix_user_token');
-    const lang = await AsyncStorage.getItem('starpix_user_language');
+    const token = await AsyncStorage.getItem('statuspix_user_token');
+    const lang = await AsyncStorage.getItem('statuspix_user_language');
 
     const headers = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;

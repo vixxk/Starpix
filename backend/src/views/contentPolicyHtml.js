@@ -1,5 +1,5 @@
 /**
- * Generative AI & Community Content Policy View for Starpix
+ * Generative AI & Community Content Policy View for StatusPix
  * Specifically designed to fulfill Google Play Developer Program Generative AI & UGC compliance
  */
 const { renderWebPage } = require('./webLayout');
@@ -20,12 +20,12 @@ const renderContentPolicyPage = (req, res) => {
 
       <div class="doc-content">
         <div class="callout-box">
-          Starpix empowers millions of users to express creativity and promote local businesses through festival graphics and AI-powered animations. To protect our community and fulfill our commitments under the <strong>Google Play Generative AI Policy</strong>, we maintain zero tolerance for malicious, abusive, or harmful content.
+          StatusPix empowers millions of users to express creativity and promote local businesses through festival graphics and AI-powered animations. To protect our community and fulfill our commitments under the <strong>Google Play Generative AI Policy</strong>, we maintain zero tolerance for malicious, abusive, or harmful content.
         </div>
 
         <h2>1. Scope of This Policy</h2>
         <p>
-          This policy applies to all content uploaded, submitted, processed, generated, or shared through the Starpix platform, including user-uploaded photos, custom branding logos, text slogans, and artificial intelligence-generated media (AI portraits, face swaps, and AI greeting videos).
+          This policy applies to all content uploaded, submitted, processed, generated, or shared through the StatusPix platform, including user-uploaded photos, custom branding logos, text slogans, and artificial intelligence-generated media (AI portraits, face swaps, and AI greeting videos).
         </p>
 
         <h2>2. Strictly Prohibited Content &amp; Behaviors</h2>
@@ -77,19 +77,19 @@ const renderContentPolicyPage = (req, res) => {
         <ul>
           <li><strong>Automated Pre-Generation Filtering:</strong> Our AI infrastructure incorporates automated content moderation filters that block harmful text prompts and detect flagged imagery before generation starts.</li>
           <li><strong>No Model Training on Private Data:</strong> Photos submitted for AI rendering are processed strictly for the requested output and are NOT retained to train public generative foundation models.</li>
-          <li><strong>Watermarking &amp; Provenance:</strong> Starpix reserves the right to incorporate provenance metadata or digital watermarks on generated media to maintain transparency.</li>
+          <li><strong>Watermarking &amp; Provenance:</strong> StatusPix reserves the right to incorporate provenance metadata or digital watermarks on generated media to maintain transparency.</li>
         </ul>
 
         <h2>4. In-App Content Reporting Mechanism</h2>
         <p>
-          In full accordance with Google Play's User Generated Content (UGC) policies, Starpix provides built-in mechanisms for any user to flag or report objectionable content:
+          In full accordance with Google Play's User Generated Content (UGC) policies, StatusPix provides built-in mechanisms for any user to flag or report objectionable content:
         </p>
         <div class="callout-box callout-box-success">
-          <strong>How to Report Content in Starpix:</strong>
+          <strong>How to Report Content in StatusPix:</strong>
           <ol style="margin-top:8px; margin-left:18px;">
             <li><strong>Inside the App:</strong> When viewing any template or creation, tap the <strong>Menu &rarr; Report Issue / Content</strong> button. Select the violation category (e.g., Inappropriate content, copyright infringement, offensive graphic) and submit.</li>
             <li><strong>Track Your Reports:</strong> You can review the live status of all submitted reports under <em>Profile &rarr; Issues &amp; Feedback &rarr; My Reports</em>.</li>
-            <li><strong>Email Support:</strong> You can report urgent violations directly to <a href="mailto:support@starpix.co" style="font-weight:700; color:#166534;">support@starpix.co</a> with template details or screenshots.</li>
+            <li><strong>Email Support:</strong> You can report urgent violations directly to <a href="mailto:support@statuspix.co" style="font-weight:700; color:#166534;">support@statuspix.co</a> with template details or screenshots.</li>
           </ol>
         </div>
 
@@ -109,8 +109,8 @@ const renderContentPolicyPage = (req, res) => {
           For questions, safety inquiries, or intellectual property takedown notices (DMCA / Copyright requests), contact our Trust &amp; Safety Officer:
         </p>
         <div class="callout-box">
-          <strong>Starpix Trust &amp; Safety Division</strong><br>
-          <strong>Email:</strong> <a href="mailto:support@starpix.co">support@starpix.co</a><br>
+          <strong>StatusPix Trust &amp; Safety Division</strong><br>
+          <strong>Email:</strong> <a href="mailto:support@statuspix.co">support@statuspix.co</a><br>
           <strong>Subject:</strong> <em>[Content Violation Report] &lt;Detail&gt;</em><br>
           <strong>Turnaround Time:</strong> Reported safety violations are evaluated within 24 hours.
         </div>

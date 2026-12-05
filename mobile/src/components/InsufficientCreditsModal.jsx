@@ -16,7 +16,7 @@ import PressableScale from './PressableScale';
 
 /**
  * Themed Insufficient AI Credits Modal
- * Matches the Starpix design system (warm cream surfaces, brand orange accents,
+ * Matches the StatusPix design system (warm cream surfaces, brand orange accents,
  * Poppins typography, spring entrance animations, and dual-tone comparison pill).
  */
 export default function InsufficientCreditsModal({

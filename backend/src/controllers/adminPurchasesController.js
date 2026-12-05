@@ -114,6 +114,7 @@ const getRevenueReport = asyncHandler(async (req, res) => {
             { purchaseType: 'vip_subscription' },
             { templateId: null },
             { productId: { $regex: /vip/i } },
+            { productId: 'statuspix_vip_unlock' },
             { productId: 'starpix_vip_unlock' },
           ],
         },

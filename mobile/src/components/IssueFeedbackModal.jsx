@@ -152,7 +152,7 @@ export default function IssueFeedbackModal({
                   {t('settings_issues_feedbacks') || 'Issues & Feedback'}
                 </Text>
                 <Text style={styles.modalSubtitle} numberOfLines={1}>
-                  {t('feedback_header_subtitle') || 'Help us improve Starpix'}
+                  {t('feedback_header_subtitle') || 'Help us improve StatusPix'}
                 </Text>
               </View>
             </View>
@@ -323,7 +323,7 @@ export default function IssueFeedbackModal({
                 placeholder={
                   submissionType === 'issue'
                     ? (t('feedback_placeholder_issue') || 'Describe what happened...')
-                    : (t('feedback_placeholder_idea') || 'Describe your idea or what you love about Starpix...')
+                    : (t('feedback_placeholder_idea') || 'Describe your idea or what you love about StatusPix...')
                 }
                 placeholderTextColor="#94A3B8"
                 multiline

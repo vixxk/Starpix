@@ -464,7 +464,7 @@ export default function SearchScreen() {
       const ext = isVideo ? 'mp4' : 'jpg';
       let targetUri = downloadUrl;
       if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}starpix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(downloadUrl);
         const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = dl.uri;
@@ -562,7 +562,7 @@ export default function SearchScreen() {
       const ext = isVideo ? 'mp4' : 'jpg';
       let targetUri = downloadUrl;
       if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}starpix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(downloadUrl);
         const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = dl.uri;

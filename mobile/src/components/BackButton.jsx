@@ -7,7 +7,7 @@ import { hapticTap } from '../utils/haptics';
 
 /**
  * Standardized Back Button used consistently across all pages of the app.
- * Matches the design of the Starpix Premium Subscriptions (VIP) back button.
+ * Matches the design of the StatusPix Premium Subscriptions (VIP) back button.
  */
 export default function BackButton({ onPress, color = '#111827', style }) {
   const router = useRouter();

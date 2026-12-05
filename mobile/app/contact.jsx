@@ -19,7 +19,7 @@ import { COLORS, FONTS, BRUTAL } from '../src/constants/colors';
 import { fontScale, wp, hp, SCREEN_PAD, CARD_SHADOW } from '../src/utils/responsive';
 import { hapticTap } from '../src/utils/haptics';
 
-const SUPPORT_EMAIL = 'support@starpix.co';
+const SUPPORT_EMAIL = 'support@statuspix.co';
 const SUPPORT_PHONE = '+91 98765 43210';
 const SUPPORT_WHATSAPP = '919876543210';
 
@@ -37,7 +37,7 @@ export default function ContactUsScreen() {
 
   const handleEmailPress = () => {
     hapticTap();
-    const mailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Starpix Support Request')}`;
+    const mailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('StatusPix Support Request')}`;
     Linking.openURL(mailUrl).catch(() => {
       showToast(t('contact_open_email_failed') || 'Could not open email client');
     });
@@ -53,7 +53,7 @@ export default function ContactUsScreen() {
   const handleWhatsAppPress = () => {
     hapticTap();
     const url = `whatsapp://send?phone=${SUPPORT_WHATSAPP}&text=${encodeURIComponent(
-      'Hello Starpix Support, I need help with...'
+      'Hello StatusPix Support, I need help with...'
     )}`;
     Linking.openURL(url).catch(() => {
       Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`).catch(() => {

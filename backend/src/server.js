@@ -6,7 +6,7 @@ const PORT = process.env.PORT || 5000;
 
 // 1. Listen immediately on port 5000 so frontend never receives ERR_CONNECTION_REFUSED
 const server = app.listen(PORT, () => {
-  console.log(`[Starpix Server] Running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  console.log(`[StatusPix Server] Running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });
 
 // Increase server timeouts for long-running AI generation requests (fal.ai can take longer for long videos)

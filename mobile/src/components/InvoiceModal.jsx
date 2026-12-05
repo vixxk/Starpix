@@ -151,7 +151,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                   <Text style={styles.brandBadgeLetter}>S</Text>
                 </View>
                 <View>
-                  <Text style={styles.brandName}>STARPIX</Text>
+                  <Text style={styles.brandName}>STATUSPIX</Text>
                   <Text style={styles.brandSub}>DIGITAL STATUS PLATFORM</Text>
                 </View>
               </View>
@@ -165,13 +165,13 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
             <View style={styles.metaGrid}>
               <View style={styles.billedCol}>
                 <Text style={styles.sectionLabel}>BILLED BY</Text>
-                <Text style={styles.metaTitle}>Starpix Digital Media</Text>
+                <Text style={styles.metaTitle}>StatusPix Digital Media</Text>
                 <Text style={styles.metaSmall}>Mobile Status Platform</Text>
-                <Text style={styles.metaSmall}>support@starpix.com</Text>
+                <Text style={styles.metaSmall}>support@statuspix.com</Text>
               </View>
               <View style={styles.billedCol}>
                 <Text style={styles.sectionLabel}>BILLED TO</Text>
-                <Text style={styles.metaTitle}>{user?.name || 'Starpix User'}</Text>
+                <Text style={styles.metaTitle}>{user?.name || 'StatusPix User'}</Text>
                 <Text style={styles.metaSmallMono}>
                   {displayPhone}
                 </Text>
@@ -210,7 +210,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                     paid: 'Paid Template Unlock',
                     vip: 'VIP Exclusive Template',
                   }[template?.accessType] || 'Premium Template Unlock'}{' '}
-                  · {purchase?.productId || 'starpix_single_unlock'}
+                  · {purchase?.productId || 'statuspix_single_unlock'}
                 </Text>
               </View>
               <Text style={[styles.cellQty, styles.itemQty]}>1</Text>
@@ -269,7 +269,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
             {/* Footer */}
             <View style={styles.footer}>
               <Text style={styles.footerText}>
-                This is a computer-generated invoice for the Starpix digital status platform.
+                This is a computer-generated invoice for the StatusPix digital status platform.
               </Text>
               <Text style={styles.footerText}>
                 Generated {fmtDate(new Date().toISOString())}

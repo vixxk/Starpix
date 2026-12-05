@@ -151,7 +151,7 @@ export default function SettingsScreen() {
       await Share.share({
         message:
           t('share_app_message') ||
-          'Download Starpix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.starpix.app',
+          'Download StatusPix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.statuspix.app',
       });
     } catch (err) {
       console.warn('Share app error:', err);
@@ -212,7 +212,7 @@ export default function SettingsScreen() {
 
                 <View style={styles.identity}>
                   <Text style={styles.userName} numberOfLines={1} ellipsizeMode="tail">
-                    {user.name || 'Starpix User'}
+                    {user.name || 'StatusPix User'}
                   </Text>
                   <Text style={styles.userPhone}>{user.phoneNumber || '+91'}</Text>
                 </View>

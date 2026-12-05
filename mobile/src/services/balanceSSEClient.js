@@ -39,7 +39,7 @@ class BalanceSSEClient {
     if (this.connection) return;
 
     try {
-      const token = useAuthStore.getState().token || (await AsyncStorage.getItem('starpix_user_token'));
+      const token = useAuthStore.getState().token || (await AsyncStorage.getItem('statuspix_user_token'));
       if (!token) {
         // User not logged in, retry later when auth changes
         return;

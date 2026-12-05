@@ -243,7 +243,7 @@ export default function PreviewScreen() {
         try {
           const a = document.createElement('a');
           a.href = downloadUrl;
-          a.download = `starpix_${Date.now()}.${ext}`;
+          a.download = `statuspix_${Date.now()}.${ext}`;
           a.target = '_blank';
           document.body.appendChild(a);
           a.click();
@@ -255,7 +255,7 @@ export default function PreviewScreen() {
       } else {
         // Native iOS / Android download flow
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}starpix_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(downloadUrl);
           const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
           targetUri = downloaded.uri;
@@ -400,7 +400,7 @@ export default function PreviewScreen() {
               });
             } else {
               await Share.share({
-                message: `Check out my custom status created with Starpix!`,
+                message: `Check out my custom status created with StatusPix!`,
               });
             }
             if (activeTemplate?._id) {
@@ -528,8 +528,8 @@ export default function PreviewScreen() {
       if (Platform.OS === 'web') {
         if (typeof navigator !== 'undefined' && navigator.share) {
           await navigator.share({
-            title: activeTemplate.name || 'Starpix Creation',
-            text: 'Check out my custom status created with Starpix!',
+            title: activeTemplate.name || 'StatusPix Creation',
+            text: 'Check out my custom status created with StatusPix!',
             url: downloadUrl,
           });
         } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -541,7 +541,7 @@ export default function PreviewScreen() {
         }
       } else {
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}starpix_share_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}statuspix_share_${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(downloadUrl);
           const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
           targetUri = downloaded.uri;
@@ -555,7 +555,7 @@ export default function PreviewScreen() {
           });
         } else {
           await Share.share({
-            message: `Check out my custom status created with Starpix! ${downloadUrl}`,
+            message: `Check out my custom status created with StatusPix! ${downloadUrl}`,
           });
         }
       }

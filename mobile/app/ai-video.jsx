@@ -355,7 +355,7 @@ export default function AITrendsScreen() {
       const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
       const isVideo = generatedResult.mediaType === 'video';
       const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.documentDirectory}starpix_ai_${Date.now()}.${ext}`;
+      const fileUri = `${FileSystem.documentDirectory}statuspix_ai_${Date.now()}.${ext}`;
 
       const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
       const { status } = await MediaLibrary.requestPermissionsAsync();
@@ -383,7 +383,7 @@ export default function AITrendsScreen() {
       const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
       const isVideo = generatedResult.mediaType === 'video';
       const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.cacheDirectory}starpix_share_${Date.now()}.${ext}`;
+      const fileUri = `${FileSystem.cacheDirectory}statuspix_share_${Date.now()}.${ext}`;
 
       const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
       if (await Sharing.isAvailableAsync()) {

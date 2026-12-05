@@ -365,7 +365,7 @@ export default function VipScreen() {
 
         <View style={styles.headerCenter}>
           <View style={styles.brandTitleRow}>
-            <Text style={styles.brandTitle}>Starpix</Text>
+            <Text style={styles.brandTitle}>StatusPix</Text>
             <MaterialCommunityIcons
               name="star-four-points"
               size={fontScale(14)}
@@ -416,7 +416,7 @@ export default function VipScreen() {
           <View style={styles.heroLeft}>
             <Text style={styles.heroUnlockText}>{t('sub_unlock')}</Text>
             <Text style={styles.heroBrandText}>
-              {t('sub_starpix_premium')} <Text style={styles.heroCrown}>👑</Text>
+              {t('sub_statuspix_premium')} <Text style={styles.heroCrown}>👑</Text>
             </Text>
             <Text style={styles.heroSubtitle}>{t('sub_hero_subtitle')}</Text>
 
@@ -810,7 +810,7 @@ export default function VipScreen() {
       {/* Purchase Confirmation Modal */}
       <ConfirmModal
         visible={showSuccessModal}
-        title={purchaseDetails ? `🎉 ${purchaseDetails.plan}` : t('sub_starpix_premium')}
+        title={purchaseDetails ? `🎉 ${purchaseDetails.plan}` : t('sub_statuspix_premium')}
         message={
           purchaseDetails
             ? t('sub_purchase_success_msg', {

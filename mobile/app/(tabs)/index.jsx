@@ -440,7 +440,7 @@ export default function HomeScreen() {
       }
       // 2. From AsyncStorage backup
       try {
-        const stored = await AsyncStorage.getItem('starpix_unlocked_templates');
+        const stored = await AsyncStorage.getItem('statuspix_unlocked_templates');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
@@ -823,7 +823,7 @@ export default function HomeScreen() {
       let targetUri = resolved;
 
       if (resolved && (resolved.startsWith('http://') || resolved.startsWith('https://'))) {
-        const fileUri = `${FileSystem.documentDirectory}starpix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(resolved);
         const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = downloaded.uri;
@@ -924,7 +924,7 @@ export default function HomeScreen() {
     if (!mediaSource) {
       try {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StarPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
         });
       } catch (e) {}
       return;
@@ -976,11 +976,11 @@ export default function HomeScreen() {
             if (await Sharing.isAvailableAsync()) {
               await Sharing.shareAsync(existingDownloaded.localUri, {
                 mimeType,
-                dialogTitle: `${target?.title || 'StarPix Status'}`,
+                dialogTitle: `${target?.title || 'StatusPix Status'}`,
               });
             } else {
               await Share.share({
-                message: `${target?.title || 'Happy Durga Puja'} - Created on StarPix! Check out trending AI statuses.`,
+                message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
               });
             }
 
@@ -1076,7 +1076,7 @@ export default function HomeScreen() {
       if (resolved && (resolved.startsWith('http://') || resolved.startsWith('https://'))) {
         try {
           const proxyResolved = resolveMediaUrl(resolved);
-          const fileUri = `${FileSystem.documentDirectory}starpix_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
           const downloaded = await FileSystem.downloadAsync(proxyResolved, fileUri);
           shareUri = downloaded.uri;
         } catch (shareDlErr) {
@@ -1138,18 +1138,18 @@ export default function HomeScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(shareUri, {
           mimeType,
-          dialogTitle: `${target?.title || 'StarPix Status'}`,
+          dialogTitle: `${target?.title || 'StatusPix Status'}`,
         });
       } else {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StarPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
         });
       }
     } catch (e) {
       console.warn('Share error:', e);
       try {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StarPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
         });
       } catch (err) {}
     } finally {
@@ -1198,7 +1198,7 @@ export default function HomeScreen() {
         const targetId = String(item.id);
         setUnlockedIds((prev) => {
           const next = new Set(prev).add(targetId);
-          AsyncStorage.setItem('starpix_unlocked_templates', JSON.stringify([...next])).catch(() => {});
+          AsyncStorage.setItem('statuspix_unlocked_templates', JSON.stringify([...next])).catch(() => {});
           return next;
         });
         useAuthStore.getState().addPurchasedTemplate(targetId);
@@ -1250,7 +1250,7 @@ export default function HomeScreen() {
   const handleChangeLanguage = async (code) => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     await i18n.changeLanguage(code);
-    await AsyncStorage.setItem('starpix_user_language', code);
+    await AsyncStorage.setItem('statuspix_user_language', code);
     setShowLanguageModal(false);
     showToast(t('language_updated'));
   };

@@ -1,5 +1,5 @@
 /**
- * Privacy Policy View for Starpix
+ * Privacy Policy View for StatusPix
  * Built strictly to satisfy Google Play Console Data Safety & User Data Policy standards
  */
 const { renderWebPage } = require('./webLayout');
@@ -13,7 +13,7 @@ const renderPrivacyPage = (req, res) => {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
           Google Play Verified &amp; Compliant
         </span>
-        <h1 class="doc-title">Starpix Privacy Policy</h1>
+        <h1 class="doc-title">StatusPix Privacy Policy</h1>
         <p class="doc-meta">
           <strong>Effective Date:</strong> January 1, 2026 &nbsp;|&nbsp; <strong>Last Updated:</strong> November 2026
         </p>
@@ -21,19 +21,19 @@ const renderPrivacyPage = (req, res) => {
 
       <div class="doc-content">
         <div class="callout-box">
-          <strong>Summary for Google Play Users:</strong> Starpix is committed to transparent, privacy-first data practices. We collect only the minimal data required to deliver customized festival posters, business branding graphics, and user-initiated AI videos. Your personal images and business details are never sold, rented, or used to train public AI foundation models. You can purge your account and all associated data at any time via our in-app settings or our <a href="/delete-account" style="color:#EA580C; font-weight:700;">Account Deletion Portal</a>.
+          <strong>Summary for Google Play Users:</strong> StatusPix is committed to transparent, privacy-first data practices. We collect only the minimal data required to deliver customized festival posters, business branding graphics, and user-initiated AI videos. Your personal images and business details are never sold, rented, or used to train public AI foundation models. You can purge your account and all associated data at any time via our in-app settings or our <a href="/delete-account" style="color:#EA580C; font-weight:700;">Account Deletion Portal</a>.
         </div>
 
         <h2>1. Introduction &amp; Developer Identity</h2>
         <p>
-          Welcome to <strong>Starpix</strong> ("Starpix", "we", "our", or "us"). Starpix provides a mobile application available on Android via the Google Play Store (Package Name: <code>com.starpix.app</code>) that enables users to create personalized festival posters, business banners, social media status graphics, and AI-powered video greetings.
+          Welcome to <strong>StatusPix</strong> ("StatusPix", "we", "our", or "us"). StatusPix provides a mobile application available on Android via the Google Play Store (Package Name: <code>com.statuspix.app</code>) that enables users to create personalized festival posters, business banners, social media status graphics, and AI-powered video greetings.
         </p>
         <p>
           This Privacy Policy explains how we collect, use, process, store, and safeguard your information when you access or use our mobile application and related web services.
         </p>
         <p>
-          <strong>Developer &amp; Data Controller:</strong> Starpix Technologies<br>
-          <strong>Official Contact &amp; Privacy Officer Email:</strong> <a href="mailto:support@starpix.co">support@starpix.co</a>
+          <strong>Developer &amp; Data Controller:</strong> StatusPix Technologies<br>
+          <strong>Official Contact &amp; Privacy Officer Email:</strong> <a href="mailto:support@statuspix.co">support@statuspix.co</a>
         </p>
 
         <h2>2. Information We Collect</h2>
@@ -47,7 +47,7 @@ const renderPrivacyPage = (req, res) => {
         </ul>
 
         <h3>B. Business Branding Information</h3>
-        <p>If you use Starpix for commercial or business branding, you may choose to input business metadata to automatically generate branded frames:</p>
+        <p>If you use StatusPix for commercial or business branding, you may choose to input business metadata to automatically generate branded frames:</p>
         <ul>
           <li>Business name, designation, and tagline</li>
           <li>Business logo or trademark graphics</li>
@@ -70,7 +70,7 @@ const renderPrivacyPage = (req, res) => {
 
         <h3>E. Payment &amp; Purchase Data</h3>
         <p>
-          When you purchase a VIP subscription or AI Credit pack, your payment transaction is handled directly and securely by the <strong>Google Play In-App Billing</strong> system or certified payment gateways. <strong>Starpix never sees, handles, or stores your credit/debit card numbers, UPI PINs, or banking credentials.</strong> We receive only a cryptographic purchase token confirming successful activation.
+          When you purchase a VIP subscription or AI Credit pack, your payment transaction is handled directly and securely by the <strong>Google Play In-App Billing</strong> system or certified payment gateways. <strong>StatusPix never sees, handles, or stores your credit/debit card numbers, UPI PINs, or banking credentials.</strong> We receive only a cryptographic purchase token confirming successful activation.
         </p>
 
         <h2>3. Google Play Device Permissions Explained</h2>
@@ -82,7 +82,7 @@ const renderPrivacyPage = (req, res) => {
               <tr>
                 <th>Android Permission</th>
                 <th>Classification</th>
-                <th>Exact Purpose in Starpix</th>
+                <th>Exact Purpose in StatusPix</th>
               </tr>
             </thead>
             <tbody>
@@ -117,7 +117,7 @@ const renderPrivacyPage = (req, res) => {
 
         <h2>4. Generative AI &amp; Media Processing Disclosures</h2>
         <p>
-          Starpix incorporates artificial intelligence features (such as automated photo cutout, background blending, and AI animated greeting videos).
+          StatusPix incorporates artificial intelligence features (such as automated photo cutout, background blending, and AI animated greeting videos).
         </p>
         <ul>
           <li><strong>Strict Purpose Limitation:</strong> Any portrait or image you submit for AI processing is used solely to generate the specific video or poster you requested.</li>
@@ -152,7 +152,7 @@ const renderPrivacyPage = (req, res) => {
           We employ industry-standard administrative, physical, and technical security safeguards:
         </p>
         <ul>
-          <li><strong>Encryption in Transit:</strong> All data transmitted between the Starpix app and our backend servers is encrypted using Transport Layer Security (TLS 1.2 / 1.3 / HTTPS).</li>
+          <li><strong>Encryption in Transit:</strong> All data transmitted between the StatusPix app and our backend servers is encrypted using Transport Layer Security (TLS 1.2 / 1.3 / HTTPS).</li>
           <li><strong>Encryption at Rest:</strong> Cloud data and file stores utilize AES-256 bit encryption.</li>
           <li><strong>Strict Access Controls:</strong> Internal access to server environments is restricted to authorized personnel using multi-factor authentication.</li>
         </ul>
@@ -177,7 +177,7 @@ const renderPrivacyPage = (req, res) => {
 
         <h2>9. Children's Privacy</h2>
         <p>
-          Starpix is designed for general audiences and commercial business operators. The application is <strong>NOT directed at children under the age of 13</strong> (or under 16 in the European Economic Area). We do not knowingly solicit or collect personal information from children. If we become aware that personal information of a child under 13 has been inadvertently collected, we will take immediate steps to delete such data from our records.
+          StatusPix is designed for general audiences and commercial business operators. The application is <strong>NOT directed at children under the age of 13</strong> (or under 16 in the European Economic Area). We do not knowingly solicit or collect personal information from children. If we become aware that personal information of a child under 13 has been inadvertently collected, we will take immediate steps to delete such data from our records.
         </p>
 
         <h2>10. Changes to This Privacy Policy</h2>
@@ -190,8 +190,8 @@ const renderPrivacyPage = (req, res) => {
           If you have questions, feedback, or data privacy requests concerning this Privacy Policy, please contact our dedicated Privacy &amp; Compliance Officer:
         </p>
         <div class="callout-box">
-          <strong>Starpix Compliance &amp; Support Team</strong><br>
-          <strong>Email:</strong> <a href="mailto:support@starpix.co">support@starpix.co</a><br>
+          <strong>StatusPix Compliance &amp; Support Team</strong><br>
+          <strong>Email:</strong> <a href="mailto:support@statuspix.co">support@statuspix.co</a><br>
           <strong>Website:</strong> <a href="/">https://16.192.94.86.sslip.io</a><br>
           <strong>Account Deletion Tool:</strong> <a href="/delete-account">https://16.192.94.86.sslip.io/delete-account</a><br>
           <strong>Response Timeframe:</strong> Within 24–48 business hours.

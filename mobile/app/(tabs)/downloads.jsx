@@ -352,7 +352,7 @@ export default function DownloadsScreen() {
       if (!localExists && (fileOrUrl.startsWith('http://') || fileOrUrl.startsWith('https://'))) {
         try {
           const proxyUrl = resolveMediaUrl(fileOrUrl);
-          const fileUri = `${FileSystem.documentDirectory}starpix_share_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}statuspix_share_${Date.now()}.${ext}`;
           let downloaded = await FileSystem.downloadAsync(proxyUrl, fileUri);
           if (downloaded.status !== 200 && proxyUrl !== fileOrUrl) {
             downloaded = await FileSystem.downloadAsync(fileOrUrl, fileUri);
@@ -368,7 +368,7 @@ export default function DownloadsScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(shareUri, {
           mimeType,
-          dialogTitle: 'Share Starpix Creation',
+          dialogTitle: 'Share StatusPix Creation',
         });
       } else {
         setShareAlert(true);
@@ -430,7 +430,7 @@ export default function DownloadsScreen() {
         localPath = uri;
 
         if (uri.startsWith('http://') || uri.startsWith('https://')) {
-          const targetPath = `${FileSystem.documentDirectory}starpix_dl_${Date.now()}.${ext}`;
+          const targetPath = `${FileSystem.documentDirectory}statuspix_dl_${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(uri);
           let downloaded = await FileSystem.downloadAsync(downloadSourceUrl, targetPath);
           if (downloaded.status !== 200 && downloadSourceUrl !== uri) {

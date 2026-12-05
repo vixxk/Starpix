@@ -34,7 +34,7 @@ export async function getCachedCutout(imageUri) {
 
   // 2. Check disk cache in Expo FileSystem cache directory
   try {
-    const diskPath = `${FileSystem.cacheDirectory}starpix_cutout_${key}.png`;
+    const diskPath = `${FileSystem.cacheDirectory}statuspix_cutout_${key}.png`;
     const info = await FileSystem.getInfoAsync(diskPath);
     if (info.exists && info.size > 0) {
       memoryCutoutCache.set(key, diskPath);
@@ -65,7 +65,7 @@ export async function clearCutoutCache(imageUri = null) {
   const key = getCacheKey(imageUri);
   memoryCutoutCache.delete(key);
   try {
-    const diskPath = `${FileSystem.cacheDirectory}starpix_cutout_${key}.png`;
+    const diskPath = `${FileSystem.cacheDirectory}statuspix_cutout_${key}.png`;
     const info = await FileSystem.getInfoAsync(diskPath);
     if (info.exists) {
       await FileSystem.deleteAsync(diskPath, { idempotent: true });
@@ -93,7 +93,7 @@ export async function removeBackground(sourceUri) {
   }
 
   const key = getCacheKey(sourceUri);
-  const targetCachePath = `${FileSystem.cacheDirectory}starpix_cutout_${key}.png`;
+  const targetCachePath = `${FileSystem.cacheDirectory}statuspix_cutout_${key}.png`;
   const isRemote = sourceUri.startsWith('http://') || sourceUri.startsWith('https://');
 
   // 2. Ensure we have a local file:// path if testing native ML Kit processing

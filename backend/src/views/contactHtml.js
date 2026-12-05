@@ -1,5 +1,5 @@
 /**
- * Contact Us & Help Center View for Starpix
+ * Contact Us & Help Center View for StatusPix
  * Provides developer support information and comprehensive FAQs required by Google Play Console
  */
 const { renderWebPage } = require('./webLayout');
@@ -12,7 +12,7 @@ const renderContactPage = (req, res) => {
         <span class="doc-badge-pill">
           Support &amp; Help Desk
         </span>
-        <h1 class="doc-title">Starpix Customer Support &amp; Help Center</h1>
+        <h1 class="doc-title">StatusPix Customer Support &amp; Help Center</h1>
         <p class="doc-meta">
           We are here to assist you with any questions regarding festival posters, business frames, VIP passes, or account security.
         </p>
@@ -27,7 +27,7 @@ const renderContactPage = (req, res) => {
             </div>
             <h3 style="margin-top:0; margin-bottom: 6px; font-size: 16px; font-weight: 700;">Email Help Desk</h3>
             <p style="font-size: 13.5px; color: #615243; margin-bottom: 12px;">Direct assistance for technical &amp; billing queries.</p>
-            <a href="mailto:support@starpix.co" style="display: inline-block; background: #EA580C; color: #FFFFFF; font-weight: 700; padding: 8px 18px; border-radius: 20px; font-size: 13px; text-decoration: none;">support@starpix.co</a>
+            <a href="mailto:support@statuspix.co" style="display: inline-block; background: #EA580C; color: #FFFFFF; font-weight: 700; padding: 8px 18px; border-radius: 20px; font-size: 13px; text-decoration: none;">support@statuspix.co</a>
           </div>
 
           <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 16px; padding: 22px; text-align: center;">
@@ -53,10 +53,10 @@ const renderContactPage = (req, res) => {
 
         <h3>1. How do I add my business details and logo to festival posters?</h3>
         <p>
-          Open the Starpix app, tap on <strong>Profile &rarr; Edit Profile</strong>. Here you can enter your business name, mobile number, WhatsApp, email, address, website, and upload your official logo. Whenever you select any festival template, your custom business frame will automatically populate with your branding.
+          Open the StatusPix app, tap on <strong>Profile &rarr; Edit Profile</strong>. Here you can enter your business name, mobile number, WhatsApp, email, address, website, and upload your official logo. Whenever you select any festival template, your custom business frame will automatically populate with your branding.
         </p>
 
-        <h3>2. What benefits do I get with Starpix VIP Pass?</h3>
+        <h3>2. What benefits do I get with StatusPix VIP Pass?</h3>
         <p>
           With an active VIP subscription, you get:
         </p>
@@ -74,7 +74,7 @@ const renderContactPage = (req, res) => {
 
         <h3>4. How do I restore my purchase on a new phone?</h3>
         <p>
-          Simply log into Starpix using the same mobile number registered during your initial purchase, or ensure you are signed into the same Google Play account on your Android device. Tap <strong>Profile &rarr; Restore Purchases</strong> to instantly sync your active VIP entitlements.
+          Simply log into StatusPix using the same mobile number registered during your initial purchase, or ensure you are signed into the same Google Play account on your Android device. Tap <strong>Profile &rarr; Restore Purchases</strong> to instantly sync your active VIP entitlements.
         </p>
 
         <h3>5. How do I permanently delete my account and data?</h3>
@@ -86,7 +86,7 @@ const renderContactPage = (req, res) => {
         <p>Have an unresolved issue? Send our technical support engineers a direct message:</p>
         
         <div style="background: #FFF9F3; border: 1px solid #F7E3D0; border-radius: 18px; padding: 28px; margin-top: 16px;">
-          <form action="mailto:support@starpix.co" method="GET" enctype="text/plain">
+          <form action="mailto:support@statuspix.co" method="GET" enctype="text/plain">
             <div style="margin-bottom: 16px;">
               <label style="display:block; font-size:12px; font-weight:700; color:#221608; text-transform:uppercase; margin-bottom:6px;">Your Name</label>
               <input type="text" name="name" placeholder="Enter your full name" required style="width:100%; padding:12px 14px; background:#FFFFFF; border:1px solid #F0CDAF; border-radius:10px; font-size:14px; font-family:inherit;">
@@ -98,13 +98,13 @@ const renderContactPage = (req, res) => {
             <div style="margin-bottom: 16px;">
               <label style="display:block; font-size:12px; font-weight:700; color:#221608; text-transform:uppercase; margin-bottom:6px;">Issue Category</label>
               <select name="subject" style="width:100%; padding:12px 14px; background:#FFFFFF; border:1px solid #F0CDAF; border-radius:10px; font-size:14px; font-family:inherit;">
-                <option value="[Starpix Help] Technical App Issue">Technical App Issue</option>
-                <option value="[Starpix Help] Subscription & Billing Query">Subscription &amp; Billing Query</option>
-                <option value="[Starpix Help] Business Framing Assistance">Business Framing Assistance</option>
-                <option value="[Starpix Help] AI Video Generation Issue">AI Video Generation Issue</option>
-                <option value="[Starpix Help] Content Report / Violation">Content Report / Violation</option>
-                <option value="[Starpix Help] Account Deletion Request">Account Deletion Request</option>
-                <option value="[Starpix Help] General Feedback">General Feedback</option>
+                <option value="[StatusPix Help] Technical App Issue">Technical App Issue</option>
+                <option value="[StatusPix Help] Subscription & Billing Query">Subscription &amp; Billing Query</option>
+                <option value="[StatusPix Help] Business Framing Assistance">Business Framing Assistance</option>
+                <option value="[StatusPix Help] AI Video Generation Issue">AI Video Generation Issue</option>
+                <option value="[StatusPix Help] Content Report / Violation">Content Report / Violation</option>
+                <option value="[StatusPix Help] Account Deletion Request">Account Deletion Request</option>
+                <option value="[StatusPix Help] General Feedback">General Feedback</option>
               </select>
             </div>
             <div style="margin-bottom: 20px;">

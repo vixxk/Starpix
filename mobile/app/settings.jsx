@@ -97,7 +97,7 @@ export default function SettingsScreen() {
       await Share.share({
         message:
           t('share_app_message') ||
-          'Download Starpix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.starpix.app',
+          'Download StatusPix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.statuspix.app',
       });
     } catch (err) {
       console.warn('Share app error:', err);

@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const DOWNLOADS_KEY = 'starpix_downloaded_creations';
-const DEFAULT_PHOTO_KEY = 'starpix_default_user_photo';
-const DEFAULT_NAME_KEY = 'starpix_default_user_name';
+const DOWNLOADS_KEY = 'statuspix_downloaded_creations';
+const DEFAULT_PHOTO_KEY = 'statuspix_default_user_photo';
+const DEFAULT_NAME_KEY = 'statuspix_default_user_name';
 
 // Fire-and-forget persistence for the downloaded creations list.
 const persistDownloads = (creations) => {
@@ -18,7 +18,7 @@ const persistDownloads = (creations) => {
  */
 export const hydrateDownloadedCreations = async () => {
   try {
-    const savedUserRaw = await AsyncStorage.getItem('starpix_user_data');
+    const savedUserRaw = await AsyncStorage.getItem('statuspix_user_data');
     if (savedUserRaw) {
       try {
         const savedUser = JSON.parse(savedUserRaw);
@@ -38,9 +38,9 @@ export const hydrateDownloadedCreations = async () => {
         let activePhoto = photo;
         if (photo) {
           try {
-            const bgEnabled = await AsyncStorage.getItem('starpix_user_bg_removed_enabled');
-            const savedCutout = await AsyncStorage.getItem('starpix_user_cutout_photo');
-            const savedSource = await AsyncStorage.getItem('starpix_user_cutout_source');
+            const bgEnabled = await AsyncStorage.getItem('statuspix_user_bg_removed_enabled');
+            const savedCutout = await AsyncStorage.getItem('statuspix_user_cutout_photo');
+            const savedSource = await AsyncStorage.getItem('statuspix_user_cutout_source');
             if (bgEnabled === 'true' && savedCutout && (!savedSource || savedSource === photo || savedCutout === photo)) {
               activePhoto = savedCutout;
             }
@@ -140,8 +140,8 @@ export const useCreationStore = create((set, get) => ({
       AsyncStorage.setItem(DEFAULT_PHOTO_KEY, cleanUri).catch((e) => console.error(e));
     } else {
       AsyncStorage.removeItem(DEFAULT_PHOTO_KEY).catch((e) => console.error(e));
-      AsyncStorage.removeItem('starpix_user_original_photo').catch(() => {});
-      AsyncStorage.removeItem('starpix_user_cutout_photo').catch(() => {});
+      AsyncStorage.removeItem('statuspix_user_original_photo').catch(() => {});
+      AsyncStorage.removeItem('statuspix_user_cutout_photo').catch(() => {});
     }
   },
 

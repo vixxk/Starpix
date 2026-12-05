@@ -8,7 +8,7 @@ const deletionLogSchema = new mongoose.Schema(
     },
     userName: {
       type: String,
-      default: 'Starpix User',
+      default: 'StatusPix User',
     },
     phoneNumber: {
       type: String,

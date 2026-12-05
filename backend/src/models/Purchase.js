@@ -28,7 +28,7 @@ const purchaseSchema = new mongoose.Schema(
     },
     productId: {
       type: String,
-      default: 'starpix_single_unlock',
+      default: 'statuspix_single_unlock',
     },
     amount: {
       type: Number,

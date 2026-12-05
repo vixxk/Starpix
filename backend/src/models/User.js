@@ -14,7 +14,7 @@ const userSchema = new mongoose.Schema(
     },
     name: {
       type: String,
-      default: 'Starpix User',
+      default: 'StatusPix User',
       trim: true,
     },
     profilePhoto: {

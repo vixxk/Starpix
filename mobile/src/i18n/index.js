@@ -26,7 +26,7 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', flag: '🇮🇳' },
 ];
 
-const LANGUAGE_STORAGE_KEY = 'starpix_user_language';
+const LANGUAGE_STORAGE_KEY = 'statuspix_user_language';
 
 const resources = {
   en: { translation: en },

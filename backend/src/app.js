@@ -77,7 +77,7 @@ const healthCheckHandler = (req, res) => {
   res.status(200).json({
     success: true,
     status: 'online',
-    app: 'Starpix Backend API',
+    app: 'StatusPix Backend API',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
   });

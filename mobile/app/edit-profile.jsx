@@ -92,19 +92,19 @@ export default function EditProfileScreen() {
           setIsBgRemoved(false);
           setInitialIsBgRemoved(false);
           AsyncStorage.multiRemove([
-            'starpix_user_original_photo',
-            'starpix_user_cutout_photo',
-            'starpix_user_cutout_source',
-            'starpix_default_user_photo',
-            'starpix_user_bg_removed_enabled',
+            'statuspix_user_original_photo',
+            'statuspix_user_cutout_photo',
+            'statuspix_user_cutout_source',
+            'statuspix_default_user_photo',
+            'statuspix_user_bg_removed_enabled',
           ]).catch(() => {});
           return;
         }
 
-        const savedSource = await AsyncStorage.getItem('starpix_user_cutout_source');
-        const savedOriginal = await AsyncStorage.getItem('starpix_user_original_photo');
-        const savedCutout = await AsyncStorage.getItem('starpix_user_cutout_photo');
-        const savedEnabled = await AsyncStorage.getItem('starpix_user_bg_removed_enabled');
+        const savedSource = await AsyncStorage.getItem('statuspix_user_cutout_source');
+        const savedOriginal = await AsyncStorage.getItem('statuspix_user_original_photo');
+        const savedCutout = await AsyncStorage.getItem('statuspix_user_cutout_photo');
+        const savedEnabled = await AsyncStorage.getItem('statuspix_user_bg_removed_enabled');
 
         if (!isMounted) return;
 
@@ -133,9 +133,9 @@ export default function EditProfileScreen() {
 
           if (savedSource && savedSource !== currentUserPhoto) {
             AsyncStorage.multiRemove([
-              'starpix_user_original_photo',
-              'starpix_user_cutout_photo',
-              'starpix_user_cutout_source',
+              'statuspix_user_original_photo',
+              'statuspix_user_cutout_photo',
+              'statuspix_user_cutout_source',
             ]).catch(() => {});
           }
         }
@@ -376,24 +376,24 @@ export default function EditProfileScreen() {
       try {
         if (isPhotoRemoved) {
           await AsyncStorage.multiRemove([
-            'starpix_user_original_photo',
-            'starpix_user_cutout_photo',
-            'starpix_user_cutout_source',
-            'starpix_default_user_photo',
-            'starpix_user_bg_removed_enabled',
+            'statuspix_user_original_photo',
+            'statuspix_user_cutout_photo',
+            'statuspix_user_cutout_source',
+            'statuspix_default_user_photo',
+            'statuspix_user_bg_removed_enabled',
           ]);
         } else {
-          await AsyncStorage.setItem('starpix_user_bg_removed_enabled', isBgRemoved ? 'true' : 'false');
+          await AsyncStorage.setItem('statuspix_user_bg_removed_enabled', isBgRemoved ? 'true' : 'false');
           if (uploadedPhotoUrl) {
-            await AsyncStorage.setItem('starpix_user_cutout_source', uploadedPhotoUrl);
+            await AsyncStorage.setItem('statuspix_user_cutout_source', uploadedPhotoUrl);
           }
           if (uploadedPhotoUrl) {
-            await AsyncStorage.setItem('starpix_user_original_photo', uploadedPhotoUrl);
+            await AsyncStorage.setItem('statuspix_user_original_photo', uploadedPhotoUrl);
           }
           if (isBgRemoved && uploadedPhotoUrl) {
-            await AsyncStorage.setItem('starpix_user_cutout_photo', uploadedPhotoUrl);
+            await AsyncStorage.setItem('statuspix_user_cutout_photo', uploadedPhotoUrl);
           } else {
-            await AsyncStorage.removeItem('starpix_user_cutout_photo');
+            await AsyncStorage.removeItem('statuspix_user_cutout_photo');
           }
         }
       } catch (storageErr) {

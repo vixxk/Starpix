@@ -156,7 +156,7 @@ const postDeleteAccount = async (req, res) => {
       }
 
       const userPhone = user.phoneNumber;
-      const userName = user.name || 'Starpix User';
+      const userName = user.name || 'StatusPix User';
       const userId = user._id;
 
       const { otherReason = '' } = req.body;
@@ -187,7 +187,7 @@ const postDeleteAccount = async (req, res) => {
       } catch (e) {}
 
       return renderAccountDeletionPage(req, res, {
-        success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use Starpix in the future, you must sign up for a new account.`,
+        success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use StatusPix in the future, you must sign up for a new account.`,
       });
     }
 
@@ -210,7 +210,7 @@ const postDeleteAccount = async (req, res) => {
     }
 
     const userPhone = user.phoneNumber;
-    const userName = user.name || 'Starpix User';
+    const userName = user.name || 'StatusPix User';
     const userId = user._id;
 
     const { otherReason = '' } = req.body;
@@ -241,7 +241,7 @@ const postDeleteAccount = async (req, res) => {
     } catch (e) {}
 
     renderAccountDeletionPage(req, res, {
-      success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use Starpix in the future, you must sign up for a new account.`,
+      success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use StatusPix in the future, you must sign up for a new account.`,
     });
   } catch (err) {
     console.error('Error in POST /delete:', err);

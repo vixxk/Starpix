@@ -186,7 +186,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                   </p>
                 </div>
                 <div className="p-3 bg-paper-100 border-2 border-ink/20 font-mono text-xs space-y-1">
-                  <p><span className="text-ink-mute">User:</span> <strong className="text-ink">{user.name || 'Starpix User'}</strong></p>
+                  <p><span className="text-ink-mute">User:</span> <strong className="text-ink">{user.name || 'StatusPix User'}</strong></p>
                   <p><span className="text-ink-mute">Phone:</span> <strong className="text-ink">{user.phoneNumber}</strong></p>
                   <p><span className="text-ink-mute">Current Plan:</span> <strong className="text-amber-600 uppercase">{user.subscriptionPlan || 'Active VIP'}</strong></p>
                   {user.subscriptionExpiresAt && (

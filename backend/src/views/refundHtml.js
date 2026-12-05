@@ -1,5 +1,5 @@
 /**
- * Refund & Cancellation Policy View for Starpix
+ * Refund & Cancellation Policy View for StatusPix
  * Built according to Google Play Merchant & Consumer Protection regulations
  */
 const { renderWebPage } = require('./webLayout');
@@ -20,12 +20,12 @@ const renderRefundPage = (req, res) => {
 
       <div class="doc-content">
         <div class="callout-box">
-          At <strong>Starpix</strong>, customer satisfaction is our top priority. We strive to provide the highest quality festival templates, personalized branding frames, and AI media services. This policy details how cancellations, subscription renewals, and refunds are handled for purchases made within the Starpix Android application and platform.
+          At <strong>StatusPix</strong>, customer satisfaction is our top priority. We strive to provide the highest quality festival templates, personalized branding frames, and AI media services. This policy details how cancellations, subscription renewals, and refunds are handled for purchases made within the StatusPix Android application and platform.
         </div>
 
         <h2>1. In-App Subscriptions (VIP Passes)</h2>
         <p>
-          Starpix offers recurring and time-based VIP subscription passes (such as 7-Day, 30-Day, or 365-Day plans) that unlock premium festival frames, remove all watermarks, and enable high-resolution downloads.
+          StatusPix offers recurring and time-based VIP subscription passes (such as 7-Day, 30-Day, or 365-Day plans) that unlock premium festival frames, remove all watermarks, and enable high-resolution downloads.
         </p>
         <ul>
           <li><strong>Immediate Activation:</strong> VIP benefits take effect immediately upon confirmation of payment.</li>
@@ -43,7 +43,7 @@ const renderRefundPage = (req, res) => {
             <li>Open the <strong>Google Play Store</strong> app on your Android phone or tablet.</li>
             <li>Tap on your <strong>Profile icon</strong> at the top right corner.</li>
             <li>Select <strong>Payments &amp; subscriptions</strong> &rarr; <strong>Subscriptions</strong>.</li>
-            <li>Locate and tap on <strong>Starpix</strong>.</li>
+            <li>Locate and tap on <strong>StatusPix</strong>.</li>
             <li>Tap <strong>Cancel subscription</strong> and follow the on-screen prompts to confirm.</li>
           </ol>
         </div>
@@ -68,7 +68,7 @@ const renderRefundPage = (req, res) => {
 
         <h3>B. After 48 Hours &amp; Direct Support Assistance</h3>
         <p>
-          If more than 48 hours have passed and you encountered a technical defect, duplicate charge, or billing malfunction, contact our support team at <a href="mailto:support@starpix.co">support@starpix.co</a> with:
+          If more than 48 hours have passed and you encountered a technical defect, duplicate charge, or billing malfunction, contact our support team at <a href="mailto:support@statuspix.co">support@statuspix.co</a> with:
         </p>
         <ul>
           <li>Your registered mobile phone number.</li>
@@ -95,7 +95,7 @@ const renderRefundPage = (req, res) => {
 
         <h2>6. Processing Time &amp; Reimbursement</h2>
         <p>
-          Once an approved refund is processed by Starpix or Google Play, the funds are credited back to the original payment method used during checkout (e.g. UPI, credit card, debit card, or Google Play balance). Typical turnaround times are:
+          Once an approved refund is processed by StatusPix or Google Play, the funds are credited back to the original payment method used during checkout (e.g. UPI, credit card, debit card, or Google Play balance). Typical turnaround times are:
         </p>
         <ul>
           <li><strong>UPI / Net Banking:</strong> 3 to 5 business days.</li>
@@ -108,8 +108,8 @@ const renderRefundPage = (req, res) => {
           If you have any questions or require assistance with any transaction, please get in touch with our billing help desk:
         </p>
         <div class="callout-box">
-          <strong>Starpix Billing &amp; Refunds Help Desk</strong><br>
-          <strong>Email:</strong> <a href="mailto:support@starpix.co">support@starpix.co</a><br>
+          <strong>StatusPix Billing &amp; Refunds Help Desk</strong><br>
+          <strong>Email:</strong> <a href="mailto:support@statuspix.co">support@statuspix.co</a><br>
           <strong>Subject Line Template:</strong> <em>[Billing Inquiry] GPA.XXXX-XXXX-XXXX-XXXXX</em><br>
           <strong>Response Time:</strong> Within 24–48 business hours.
         </div>

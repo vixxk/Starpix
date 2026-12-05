@@ -246,7 +246,7 @@ const getSubscriptions = asyncHandler(async (req, res) => {
     users.map(async (u) => {
       const userPurchases = await Purchase.find({ userId: u._id, status: 'successful' }).sort({ createdAt: -1 });
       const totalSpent = userPurchases.reduce((acc, curr) => acc + (curr.amount || 0), 0);
-      const vipPurchase = userPurchases.find((p) => p.purchaseType === 'vip_subscription' || p.productId?.startsWith('vip') || p.productId === 'starpix_vip_unlock');
+      const vipPurchase = userPurchases.find((p) => p.purchaseType === 'vip_subscription' || p.productId?.startsWith('vip') || p.productId === 'statuspix_vip_unlock' || p.productId === 'starpix_vip_unlock');
 
       const userObj = u.toObject();
       userObj.totalSpent = totalSpent;
@@ -267,7 +267,7 @@ const getSubscriptions = asyncHandler(async (req, res) => {
     $or: [
       { purchaseType: 'vip_subscription' },
       { productId: { $regex: /vip/i } },
-      { productId: 'starpix_vip_unlock' },
+      { productId: { $in: ['statuspix_vip_unlock', 'starpix_vip_unlock'] } },
     ],
   });
   const totalSubRevenue = allVipPurchases.reduce((acc, p) => acc + (p.amount || 0), 0);

@@ -15,7 +15,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://16.192.94.86.sslip.io/api",
-        "EXPO_PUBLIC_APP_SCHEME": "starpix://"
+        "EXPO_PUBLIC_APP_SCHEME": "statuspix://"
       }
     },
     "production": {
@@ -25,7 +25,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://16.192.94.86.sslip.io/api",
-        "EXPO_PUBLIC_APP_SCHEME": "starpix://"
+        "EXPO_PUBLIC_APP_SCHEME": "statuspix://"
       }
     }
   },

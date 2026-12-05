@@ -183,7 +183,7 @@ export default function FeedbackAndIssuesScreen() {
         <View style={styles.headerTitleCol}>
           <Text style={styles.headerTitle}>{t('settings_issues_feedbacks') || t('settings_feedback_issues') || 'Issues & Feedback'}</Text>
           <Text style={styles.headerSubtitle}>
-            {t('feedback_header_subtitle') || 'Help us improve Starpix'}
+            {t('feedback_header_subtitle') || 'Help us improve StatusPix'}
           </Text>
         </View>
       </View>
@@ -323,7 +323,7 @@ export default function FeedbackAndIssuesScreen() {
               style={[styles.textInput, styles.textArea]}
               placeholder={
                 submissionType === 'feedback'
-                  ? (t('feedback_placeholder_idea') || 'Describe your idea or what you love about Starpix...')
+                  ? (t('feedback_placeholder_idea') || 'Describe your idea or what you love about StatusPix...')
                   : (t('feedback_placeholder_issue') || 'Describe what happened...')
               }
               placeholderTextColor="#9CA3AF"

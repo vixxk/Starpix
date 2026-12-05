@@ -267,7 +267,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
         watermarkRemoved: true,
         cached: true,
         renderHash,
-        message: 'Check out my personalized status creation on Starpix!',
+        message: 'Check out my personalized status creation on StatusPix!',
       },
     });
   }
@@ -298,7 +298,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
           watermarkRemoved: true,
           cached: true,
           renderHash,
-          message: 'Check out my personalized status creation on Starpix!',
+          message: 'Check out my personalized status creation on StatusPix!',
         },
       });
     }
@@ -350,7 +350,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
       isVideo: isVideoResult,
       watermarkRemoved: true,
       renderHash,
-      message: 'Check out my personalized status creation on Starpix!',
+      message: 'Check out my personalized status creation on StatusPix!',
     },
   });
 });

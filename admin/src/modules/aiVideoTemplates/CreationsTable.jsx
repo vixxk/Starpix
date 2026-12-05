@@ -85,7 +85,7 @@ export default function CreationsTable({
                 const isVideo = Boolean(c.imageUrl?.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i)) || c.mediaType === 'video' || c.format === 'mp4' || c.templateId?.type === 'video';
                 const isAi = Boolean(c.isAi || c.aiTemplateId);
                 const title = c.templateTitle || c.templateId?.name || c.aiTemplateId?.title || (isAi ? 'AI Creation' : 'Status Creation');
-                const userName = c.userId?.name || 'Starpix User';
+                const userName = c.userId?.name || 'StatusPix User';
                 const userPhone = c.userId?.phoneNumber || 'No phone';
                 const creationDate = c.downloadedAt || c.createdAt;
 

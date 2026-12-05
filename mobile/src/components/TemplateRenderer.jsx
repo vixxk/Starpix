@@ -658,10 +658,10 @@ export default function TemplateRenderer({
       {showWatermark && (
         <View style={styles.watermarkContainer} pointerEvents="none">
           <View style={styles.watermarkGrid}>
-            <Text style={styles.watermarkText}>STARPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STARPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STARPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STARPIX · PREVIEW</Text>
+            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
+            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
+            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
+            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
           </View>
         </View>
       )}

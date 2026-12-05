@@ -1,7 +1,7 @@
 {
-  "name": "starpix-root",
+  "name": "statuspix-root",
   "version": "1.0.0",
-  "description": "Starpix Full-Stack Monorepo Workspace",
+  "description": "StatusPix Full-Stack Monorepo Workspace",
   "private": true,
   "scripts": {
     "start:backend": "npm --prefix backend start",

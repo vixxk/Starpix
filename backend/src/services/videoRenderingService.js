@@ -117,7 +117,7 @@ async function downloadToTemp(urlOrPath, tempDir, prefix = 'media') {
     }
 
     const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': 'StarpixMediaRenderer/1.0' },
+      headers: { 'User-Agent': 'StatusPixMediaRenderer/1.0' },
     });
     if (!res.ok) throw new Error(`Failed to fetch media from ${urlOrPath}: status ${res.status}`);
     const arrayBuf = await res.arrayBuffer();
@@ -169,7 +169,7 @@ async function getMediaBuffer(urlOrPath) {
     }
 
     const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': 'StarpixMediaRenderer/1.0' },
+      headers: { 'User-Agent': 'StatusPixMediaRenderer/1.0' },
     });
     if (!res.ok) return null;
     const arrayBuf = await res.arrayBuffer();
@@ -531,7 +531,7 @@ async function renderPersonalizedTemplate({
   nameTransform = {},
   req = null,
 }) {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'starpix-render-'));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'statuspix-render-'));
   const tempFilesToClean = [tempDir];
 
   try {

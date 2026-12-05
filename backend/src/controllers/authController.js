@@ -353,7 +353,7 @@ const deleteAccount = asyncHandler(async (req, res) => {
   try {
     await DeletionLog.create({
       userId: user._id,
-      userName: user.name || 'Starpix User',
+      userName: user.name || 'StatusPix User',
       phoneNumber: user.phoneNumber,
       reason: req.body.reason || 'Mobile App User Request',
       deletedVia: 'mobile_app_api',

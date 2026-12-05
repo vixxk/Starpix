@@ -1,4 +1,4 @@
-const { getWebHeader, getWebFooter, getCommonCss, STARPIX_LOGO_URI } = require('./webLayout');
+const { getWebHeader, getWebFooter, getCommonCss, STATUSPIX_LOGO_URI } = require('./webLayout');
 
 const renderAccountDeletionPage = (req, res, options = {}) => {
   const {
@@ -16,9 +16,9 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Account &amp; Data Deletion Portal | Starpix</title>
-  <link rel="icon" type="image/png" href="${STARPIX_LOGO_URI}">
-  <link rel="shortcut icon" href="${STARPIX_LOGO_URI}" type="image/png">
+  <title>Account &amp; Data Deletion Portal | StatusPix</title>
+  <link rel="icon" type="image/png" href="${STATUSPIX_LOGO_URI}">
+  <link rel="shortcut icon" href="${STATUSPIX_LOGO_URI}" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
@@ -396,7 +396,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       <div class="deletion-card">
         <h1 class="deletion-title">Account &amp; Data Deletion Portal</h1>
         <p class="subtext">
-          In compliance with Google Play Data Safety policies, you can permanently delete your Starpix account and all associated personal data using this self-service portal.
+          In compliance with Google Play Data Safety policies, you can permanently delete your StatusPix account and all associated personal data using this self-service portal.
         </p>
 
         ${error ? `<div class="alert-error">${error}</div>` : ''}
@@ -423,7 +423,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
                 ${user.name ? user.name.charAt(0).toUpperCase() : 'U'}
               </div>
               <div class="user-info">
-                <div class="user-name">${user.name || 'Starpix User'}</div>
+                <div class="user-name">${user.name || 'StatusPix User'}</div>
                 <div class="user-phone">${user.phoneNumber}</div>
               </div>
               <span class="verified-pill">App Session Verified</span>
@@ -495,7 +495,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
                   id="details" 
                   name="details" 
                   rows="3" 
-                  placeholder="Help us improve Starpix by sharing any feedback..."
+                  placeholder="Help us improve StatusPix by sharing any feedback..."
                 ></textarea>
               </div>
 
@@ -535,7 +535,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       <div class="modal-icon-wrap">⚠️</div>
       <h2 class="modal-title">Confirm Account Deletion</h2>
       <p class="modal-message">
-        Are you sure you want to permanently delete your Starpix account? All profile information, saved creations, and favorites will be permanently erased. <strong>This action cannot be undone.</strong>
+        Are you sure you want to permanently delete your StatusPix account? All profile information, saved creations, and favorites will be permanently erased. <strong>This action cannot be undone.</strong>
       </p>
       <div class="modal-actions">
         <button type="button" id="cancelModalBtn" class="btn-modal-cancel">Cancel</button>
@@ -626,7 +626,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
         if (confirmModal) {
           confirmModal.classList.add('active');
         } else {
-          if (confirm('Are you sure you want to permanently delete your Starpix account? All personal profile data and creations will be erased.')) {
+          if (confirm('Are you sure you want to permanently delete your StatusPix account? All personal profile data and creations will be erased.')) {
             formIsConfirmed = true;
             deleteForm.submit();
           }

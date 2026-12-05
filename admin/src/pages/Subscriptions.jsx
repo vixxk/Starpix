@@ -289,7 +289,7 @@ export default function SubscriptionsPage() {
                             </div>
                           </div>
                           <div>
-                            <p className="font-semibold text-ink leading-snug">{u.name || 'Starpix User'}</p>
+                            <p className="font-semibold text-ink leading-snug">{u.name || 'StatusPix User'}</p>
                             <p className="font-mono text-xs text-ink-mute">
                               {String(u.phoneNumber || '').startsWith('+') ? u.phoneNumber : `${u.countryCode || '+91'} ${u.phoneNumber}`}
                             </p>
