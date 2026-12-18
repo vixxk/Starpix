@@ -6,6 +6,7 @@ import GrantVipModal from '../components/GrantVipModal';
 import ModalPortal from '../components/ModalPortal';
 import { useToast } from '../context/ToastContext';
 import { TableSkeleton } from '../components/Skeleton';
+import { BRAND } from '../config/brand';
 import Pagination from '../components/Pagination';
 import TableScroll from '../components/TableScroll';
 import {
@@ -310,7 +311,7 @@ export default function UsersPage() {
                           </div>
                           <div>
                             <p className="font-semibold text-ink flex items-center gap-2">
-                              {u.name || 'StatusPix Mobile User'}
+                              {u.name || BRAND.defaultMobileUserName}
                               {u.isDeleted && (
                                 <span className="text-[9px] font-mono font-bold text-rose-600 bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 uppercase">
                                   Account Deleted
@@ -456,7 +457,7 @@ export default function UsersPage() {
                             {(log.userName || 'U').charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-bold text-ink text-xs">{log.userName || 'StatusPix User'}</p>
+                            <p className="font-bold text-ink text-xs">{log.userName || BRAND.defaultUserName}</p>
                             <p className="font-mono text-xs text-ink-soft flex items-center gap-1">
                               <Phone className="w-3 h-3 text-flame-600" />
                               {log.phoneNumber}

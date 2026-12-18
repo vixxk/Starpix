@@ -1,18 +1,32 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import API from '../services/api';
+import { BRAND } from '../config/brand';
 
 const AuthContext = createContext();
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const TOKEN_KEY = `${BRAND.storagePrefix}admin_token`;
+const USER_KEY = `${BRAND.storagePrefix}admin_user`;
+const EXPIRY_KEY = `${BRAND.storagePrefix}admin_expiry`;
+const LEGACY_TOKEN_KEY = `${BRAND.legacyStoragePrefix}admin_token`;
+const LEGACY_USER_KEY = `${BRAND.legacyStoragePrefix}admin_user`;
+const LEGACY_EXPIRY_KEY = `${BRAND.legacyStoragePrefix}admin_expiry`;
+
+const clearAllAdminStorage = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(EXPIRY_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_USER_KEY);
+  localStorage.removeItem(LEGACY_EXPIRY_KEY);
+};
 
 export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(() => {
-    const saved = localStorage.getItem('statuspix_admin_user');
-    const expiry = localStorage.getItem('statuspix_admin_expiry');
+    const saved = localStorage.getItem(USER_KEY) || localStorage.getItem(LEGACY_USER_KEY);
+    const expiry = localStorage.getItem(EXPIRY_KEY) || localStorage.getItem(LEGACY_EXPIRY_KEY);
     if (expiry && Date.now() > Number(expiry)) {
-      localStorage.removeItem('statuspix_admin_token');
-      localStorage.removeItem('statuspix_admin_user');
-      localStorage.removeItem('statuspix_admin_expiry');
+      clearAllAdminStorage();
       return null;
     }
     return saved ? JSON.parse(saved) : null;
@@ -21,15 +35,13 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const token = localStorage.getItem('statuspix_admin_token');
-      const expiry = localStorage.getItem('statuspix_admin_expiry');
+      const token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY);
+      const expiry = localStorage.getItem(EXPIRY_KEY) || localStorage.getItem(LEGACY_EXPIRY_KEY);
 
       if (token) {
         if (expiry && Date.now() > Number(expiry)) {
           // Session expired after 7 days
-          localStorage.removeItem('statuspix_admin_token');
-          localStorage.removeItem('statuspix_admin_user');
-          localStorage.removeItem('statuspix_admin_expiry');
+          clearAllAdminStorage();
           setAdmin(null);
           setLoading(false);
           return;
@@ -38,16 +50,15 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await API.get('/admin/auth/me');
           setAdmin(res.data.data);
-          localStorage.setItem('statuspix_admin_user', JSON.stringify(res.data.data));
+          localStorage.setItem(TOKEN_KEY, token);
+          localStorage.setItem(USER_KEY, JSON.stringify(res.data.data));
           // If no expiry set yet, default to 7 days from now
           if (!expiry) {
-            localStorage.setItem('statuspix_admin_expiry', (Date.now() + SEVEN_DAYS_MS).toString());
+            localStorage.setItem(EXPIRY_KEY, (Date.now() + SEVEN_DAYS_MS).toString());
           }
         } catch (err) {
           setAdmin(null);
-          localStorage.removeItem('statuspix_admin_token');
-          localStorage.removeItem('statuspix_admin_user');
-          localStorage.removeItem('statuspix_admin_expiry');
+          clearAllAdminStorage();
         }
       }
       setLoading(false);
@@ -60,9 +71,9 @@ export const AuthProvider = ({ children }) => {
     const { token, admin, expiresAt } = res.data.data;
     const expiryTime = expiresAt ? new Date(expiresAt).getTime() : Date.now() + SEVEN_DAYS_MS;
 
-    localStorage.setItem('statuspix_admin_token', token);
-    localStorage.setItem('statuspix_admin_user', JSON.stringify(admin));
-    localStorage.setItem('statuspix_admin_expiry', expiryTime.toString());
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(admin));
+    localStorage.setItem(EXPIRY_KEY, expiryTime.toString());
     setAdmin(admin);
     return admin;
   };
@@ -73,9 +84,7 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {
       // ignore
     }
-    localStorage.removeItem('statuspix_admin_token');
-    localStorage.removeItem('statuspix_admin_user');
-    localStorage.removeItem('statuspix_admin_expiry');
+    clearAllAdminStorage();
     setAdmin(null);
   };
 

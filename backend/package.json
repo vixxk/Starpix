@@ -1,7 +1,7 @@
 {
-  "name": "statuspix-backend",
+  "name": "starpix-backend",
   "version": "1.0.0",
-  "description": "Backend API for StatusPix - Creative Status Application",
+  "description": "Backend API for Starpix - Creative Status Application",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {

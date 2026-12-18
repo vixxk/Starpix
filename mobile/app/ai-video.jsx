@@ -28,6 +28,7 @@ import Toast from '../src/components/Toast';
 import Skeleton from '../src/components/Skeleton';
 import ConfirmModal from '../src/components/ConfirmModal';
 import InsufficientCreditsModal from '../src/components/InsufficientCreditsModal';
+import { BRAND } from '../src/constants/brand';
 import PressableScale from '../src/components/PressableScale';
 import BackButton from '../src/components/BackButton';
 import { FONTS } from '../src/constants/colors';
@@ -355,7 +356,7 @@ export default function AITrendsScreen() {
       const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
       const isVideo = generatedResult.mediaType === 'video';
       const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.documentDirectory}statuspix_ai_${Date.now()}.${ext}`;
+      const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}ai_${Date.now()}.${ext}`;
 
       const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
@@ -383,7 +384,7 @@ export default function AITrendsScreen() {
       const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
       const isVideo = generatedResult.mediaType === 'video';
       const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.cacheDirectory}statuspix_share_${Date.now()}.${ext}`;
+      const fileUri = `${FileSystem.cacheDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
 
       const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
       if (await Sharing.isAvailableAsync()) {

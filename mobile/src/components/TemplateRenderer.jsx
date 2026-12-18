@@ -4,6 +4,7 @@ import AppVideo, { ResizeMode } from './AppVideo';
 import { COLORS, FONTS } from '../constants/colors';
 import { resolveMediaUrl } from '../utils/media';
 import { useCreationStore } from '../store/useCreationStore';
+import { BRAND } from '../constants/brand';
 
 const isVideoMedia = (url) => {
   if (!url) return false;
@@ -658,10 +659,10 @@ export default function TemplateRenderer({
       {showWatermark && (
         <View style={styles.watermarkContainer} pointerEvents="none">
           <View style={styles.watermarkGrid}>
-            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
-            <Text style={styles.watermarkText}>STATUSPIX · PREVIEW</Text>
+            <Text style={styles.watermarkText}>{BRAND.upper} · PREVIEW</Text>
+            <Text style={styles.watermarkText}>{BRAND.upper} · PREVIEW</Text>
+            <Text style={styles.watermarkText}>{BRAND.upper} · PREVIEW</Text>
+            <Text style={styles.watermarkText}>{BRAND.upper} · PREVIEW</Text>
           </View>
         </View>
       )}

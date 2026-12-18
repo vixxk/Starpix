@@ -4,6 +4,7 @@ const Creation = require('../models/Creation');
 const Purchase = require('../models/Purchase');
 const DeletionLog = require('../models/DeletionLog');
 const generateToken = require('../utils/generateToken');
+const { BRAND } = require('../config/brand');
 
 // @desc    Request OTP for phone number
 // @route   POST /api/auth/request-otp
@@ -44,12 +45,11 @@ const requestOtp = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: 'OTP sent successfully (Development mode: Enter any 6-digit OTP)',
+    message: 'OTP sent successfully',
     data: {
       phoneNumber,
       countryCode,
       exists: Boolean(existingUser),
-      devNote: 'Development mode active. Any 6-digit OTP will verify.',
     },
   });
 });
@@ -353,7 +353,7 @@ const deleteAccount = asyncHandler(async (req, res) => {
   try {
     await DeletionLog.create({
       userId: user._id,
-      userName: user.name || 'StatusPix User',
+      userName: user.name || BRAND.defaultUserName,
       phoneNumber: user.phoneNumber,
       reason: req.body.reason || 'Mobile App User Request',
       deletedVia: 'mobile_app_api',

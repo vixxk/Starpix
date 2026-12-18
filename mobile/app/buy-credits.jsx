@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
+  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,6 +20,13 @@ import { useAuthStore } from '../src/store/useAuthStore';
 import ConfirmModal from '../src/components/ConfirmModal';
 import BackButton from '../src/components/BackButton';
 import API from '../src/utils/api';
+import {
+  getCreditProductId,
+  fetchPlayProducts,
+  purchaseGooglePlayProduct,
+  formatPlayBillingError,
+  isUserCancelledPlayError,
+} from '../src/services/playBilling';
 
 import {
   ASSETS,
@@ -79,7 +88,29 @@ export default function BuyCreditsScreen() {
   const [selectedPackId, setSelectedPackId] = useState('creator');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [purchasedPack, setPurchasedPack] = useState(null);
+  const [playProductsMap, setPlayProductsMap] = useState({});
+  const [purchasing, setPurchasing] = useState(false);
+  const [paymentFeedbackModal, setPaymentFeedbackModal] = useState(null);
   const lastTapRef = React.useRef({ id: null, time: 0 });
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !creditPacks || creditPacks.length === 0) return;
+    let isMounted = true;
+    const skus = creditPacks.map(getCreditProductId).filter(Boolean);
+    fetchPlayProducts(skus, 'in-app').then((products) => {
+      if (isMounted && products && Object.keys(products).length > 0) {
+        setPlayProductsMap(products);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [creditPacks]);
+
+  const getPackDisplayPrice = (pack) => {
+    const sku = getCreditProductId(pack);
+    return playProductsMap[sku]?.displayPrice || pack?.price || '';
+  };
 
   const currentCredits = user?.credits !== undefined ? user.credits : 240;
   const selectedPack = creditPacks.find((p) => p.id === selectedPackId) || creditPacks[0] || CREDIT_PACKS[2];
@@ -107,6 +138,7 @@ export default function BuyCreditsScreen() {
   };
 
   const handleSelectPack = (packId) => {
+    if (purchasing) return;
     hapticTap();
     const now = Date.now();
     const isDoubleTap = lastTapRef.current.id === packId && now - lastTapRef.current.time < 500;
@@ -125,55 +157,68 @@ export default function BuyCreditsScreen() {
   };
 
   const handlePurchase = async (overridePackId) => {
+    if (purchasing) return;
     hapticTap();
     const activePackId = typeof overridePackId === 'string' ? overridePackId : selectedPackId;
     const pack = creditPacks.find((p) => p.id === activePackId) || selectedPack;
+    if (!pack) return;
+
+    const sku = getCreditProductId(pack);
+    setPurchasing(true);
+
     try {
-      const newTotal = (currentCredits || 0) + (pack?.credits || 0);
-      let serverUpdated = false;
-      let confirmedTotal = newTotal;
-
-      try {
-        const res = await API.post('/payments/buy-credits', {
-          packId: pack?.id,
-          credits: pack?.credits || 0,
-          price: pack?.priceNum || pack?.price || 0,
-        });
-        if (res.data?.success && res.data?.data) {
-          if (res.data.data.user) {
-            useAuthStore.getState().setUser(res.data.data.user);
-            confirmedTotal = res.data.data.user.credits !== undefined ? res.data.data.user.credits : newTotal;
-          } else if (res.data.data.totalCredits !== undefined) {
-            useAuthStore.getState().setUserCredits(res.data.data.totalCredits);
-            confirmedTotal = res.data.data.totalCredits;
+      const { backendResult } = await purchaseGooglePlayProduct({
+        sku,
+        isConsumable: true,
+        preferredType: 'in-app',
+        userId: user?._id,
+        context: { packId: pack.id },
+        verifyWithBackend: async (googlePlay) => {
+          const res = await API.post('/payments/buy-credits', {
+            packId: pack.id,
+            googlePlay,
+          });
+          if (!res.data?.success) {
+            throw new Error(res.data?.message || 'Credit pack verification failed');
           }
-          serverUpdated = true;
-        }
-      } catch (apiErr) {
-        console.warn('API buy-credits fallback:', apiErr.message);
-      }
+          return res.data;
+        },
+      });
 
-      if (!serverUpdated && user) {
-        await updateUserProfile({ credits: newTotal });
+      const serverData = backendResult?.data || {};
+      let confirmedTotal = (currentCredits || 0) + (pack.credits || 0);
+      if (serverData.user) {
+        useAuthStore.getState().setUser(serverData.user);
+        confirmedTotal = serverData.user.credits !== undefined ? serverData.user.credits : confirmedTotal;
+      } else if (serverData.totalCredits !== undefined) {
+        useAuthStore.getState().setUserCredits(serverData.totalCredits);
+        confirmedTotal = serverData.totalCredits;
       }
 
       setPurchasedPack({
-        name: (pack?.nameKey && t(pack.nameKey) !== pack.nameKey ? t(pack.nameKey) : '') || pack?.name || pack?.id,
-        credits: pack?.credits || 0,
+        name: (pack.nameKey && t(pack.nameKey) !== pack.nameKey ? t(pack.nameKey) : '') || pack.name || pack.id,
+        credits: serverData.creditsAdded || pack.credits || 0,
         totalCredits: confirmedTotal,
-        price: pack?.price || '',
+        price: getPackDisplayPrice(pack),
       });
       setShowSuccessModal(true);
       hapticSuccess();
-    } catch {
-      setPurchasedPack({
-        name: (pack?.nameKey && t(pack.nameKey) !== pack.nameKey ? t(pack.nameKey) : '') || pack?.name || pack?.id,
-        credits: pack?.credits || 0,
-        totalCredits: (currentCredits || 0) + (pack?.credits || 0),
-        price: pack?.price || '',
+    } catch (err) {
+      if (isUserCancelledPlayError(err)) {
+        return;
+      }
+      const code = err?.code || err?.response?.data?.code;
+      const isPending = code === 'PAYMENT_PENDING';
+      setPaymentFeedbackModal({
+        title: isPending
+          ? (t('payment_pending_title') !== 'payment_pending_title' ? t('payment_pending_title') : 'Payment Pending')
+          : (t('payment_error_title') !== 'payment_error_title' ? t('payment_error_title') : 'Payment Failed'),
+        message: formatPlayBillingError(err, t),
+        icon: isPending ? 'hourglass-outline' : 'alert-circle-outline',
+        iconColor: isPending ? '#D97706' : '#DC2626',
       });
-      setShowSuccessModal(true);
-      hapticSuccess();
+    } finally {
+      setPurchasing(false);
     }
   };
 
@@ -338,7 +383,7 @@ export default function BuyCreditsScreen() {
                     isSelected && styles.priceBoxSelected,
                   ]}
                 >
-                  <Text style={styles.priceText}>{pack.price}</Text>
+                  <Text style={styles.priceText}>{getPackDisplayPrice(pack)}</Text>
                   <Ionicons name="chevron-forward" size={fontScale(12)} color="#6B7280" />
                 </View>
               </TouchableOpacity>
@@ -403,23 +448,30 @@ export default function BuyCreditsScreen() {
         ]}
       >
         <TouchableOpacity
-          style={styles.continueButton}
+          style={[styles.continueButton, purchasing && { opacity: 0.75 }]}
           onPress={handlePurchase}
+          disabled={purchasing}
           activeOpacity={0.88}
         >
-          <MaterialCommunityIcons
-            name="star-four-points"
-            size={fontScale(17)}
-            color="#FFFFFF"
-            style={{ marginRight: wp(0.015) }}
-          />
-          <Text style={styles.continueButtonText}>{t('continue') || 'Continue'}</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={fontScale(18)}
-            color="#FFFFFF"
-            style={{ marginLeft: wp(0.02) }}
-          />
+          {purchasing ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <React.Fragment>
+              <MaterialCommunityIcons
+                name="star-four-points"
+                size={fontScale(17)}
+                color="#FFFFFF"
+                style={{ marginRight: wp(0.015) }}
+              />
+              <Text style={styles.continueButtonText}>{t('continue') || 'Continue'}</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={fontScale(18)}
+                color="#FFFFFF"
+                style={{ marginLeft: wp(0.02) }}
+              />
+            </React.Fragment>
+          )}
         </TouchableOpacity>
 
         {/* 3 Trust Badges */}
@@ -476,6 +528,19 @@ export default function BuyCreditsScreen() {
           setShowSuccessModal(false);
           router.back();
         }}
+      />
+
+      {/* Payment Error / Pending Modal */}
+      <ConfirmModal
+        visible={paymentFeedbackModal !== null}
+        title={paymentFeedbackModal?.title || ''}
+        message={paymentFeedbackModal?.message || ''}
+        confirmText={t('got_it')}
+        icon={paymentFeedbackModal?.icon || 'alert-circle-outline'}
+        iconColor={paymentFeedbackModal?.iconColor || '#DC2626'}
+        hideCancel
+        onCancel={() => setPaymentFeedbackModal(null)}
+        onConfirm={() => setPaymentFeedbackModal(null)}
       />
     </View>
   );

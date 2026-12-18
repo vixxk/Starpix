@@ -8,8 +8,8 @@ import {
   Image,
   Linking,
   Platform,
-  Alert,
   BackHandler,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
 import { fontScale, wp, hp, SCREEN_PAD } from '../src/utils/responsive';
+import { BRAND } from '../src/constants/brand';
 import { useAuthStore } from '../src/store/useAuthStore';
 import ConfirmModal from '../src/components/ConfirmModal';
 import PlanAlertModal from '../src/components/PlanAlertModal';
@@ -25,6 +26,13 @@ import LanguageModal from '../src/components/LanguageModal';
 import API, { getPublicWebUrl } from '../src/utils/api';
 import Skeleton from '../src/components/Skeleton';
 import { checkHasActiveSubscription } from '../src/utils/subscription';
+import {
+  getVipProductId,
+  fetchPlayProducts,
+  purchaseGooglePlayProduct,
+  formatPlayBillingError,
+  isUserCancelledPlayError,
+} from '../src/services/playBilling';
 
 import {
   POSTERS,
@@ -68,6 +76,9 @@ export default function VipScreen() {
   const [purchaseDetails, setPurchaseDetails] = useState(null);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [purchasing, setPurchasing] = useState(false);
+  const [playProductsMap, setPlayProductsMap] = useState({});
+  const [paymentFeedbackModal, setPaymentFeedbackModal] = useState(null);
   const [planAlertState, setPlanAlertState] = useState({
     visible: false,
     type: 'downgrade',
@@ -78,6 +89,14 @@ export default function VipScreen() {
     const s = String(val).trim();
     if (s.startsWith('₹') || s.startsWith('$')) return s;
     return `${currencySymbol}${s}`;
+  };
+
+  const getPlanDisplayPrice = (plan) => {
+    const sku = getVipProductId(plan);
+    const playProd = sku ? playProductsMap[sku] : null;
+    const offerPrice = playProd?.subscriptionOffers?.[0]?.pricingPhasesAndroid?.pricingPhaseList?.[0]?.formattedPrice;
+    const livePrice = playProd?.displayPrice || offerPrice;
+    return livePrice || formatPrice(plan?.price);
   };
 
   const resolveFeatureText = (feat) => {
@@ -203,6 +222,20 @@ export default function VipScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !plans || plans.length === 0) return;
+    let isMounted = true;
+    const skus = plans.map(getVipProductId).filter(Boolean);
+    fetchPlayProducts(skus, 'all').then((products) => {
+      if (isMounted && products && Object.keys(products).length > 0) {
+        setPlayProductsMap(products);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [plans]);
+
   // Auto-select valid upgrade plan if current plan is active
   useEffect(() => {
     if (!plans || plans.length === 0) return;
@@ -232,6 +265,8 @@ export default function VipScreen() {
   };
 
   const handlePurchase = async () => {
+    if (!selectedPlan || purchasing) return;
+
     const planTier = getPlanTier(selectedPlan.id);
     if (currentPlanTier > 0 && planTier <= currentPlanTier) {
       if (planTier === currentPlanTier) {
@@ -242,57 +277,63 @@ export default function VipScreen() {
       return;
     }
 
+    const sku = getVipProductId(selectedPlan);
+    setPurchasing(true);
     try {
-      const daysToAdd = Number(selectedPlan.durationDays) || (selectedPlan.id === '7days' ? 7 : selectedPlan.id === '30days' ? 30 : 365);
-      const expiryDate = new Date();
-      expiryDate.setDate(expiryDate.getDate() + daysToAdd);
+      const { backendResult } = await purchaseGooglePlayProduct({
+        sku,
+        isConsumable: true,
+        preferredType: 'all',
+        userId: user?._id,
+        context: { planId: selectedPlan.id },
+        verifyWithBackend: async (googlePlay) => {
+          const res = await API.post('/payments/subscribe', {
+            planId: selectedPlan.id,
+            googlePlay,
+          });
+          if (!res.data?.success) {
+            throw new Error(res.data?.message || 'Subscription verification failed');
+          }
+          return res.data;
+        },
+      });
 
-      try {
-        const res = await API.post('/payments/subscribe', { planId: selectedPlan.id });
-        if (res.data?.success && res.data?.data?.user) {
-          const freshUser = { ...user, ...res.data.data.user };
-          setUser(freshUser);
-          updateUserProfile(res.data.data.user).catch(() => {});
-        } else if (user) {
-          const freshUser = {
-            ...user,
-            isPremium: true,
-            subscriptionStatus: 'active',
-            subscriptionPlan: selectedPlan.id,
-            subscriptionExpiresAt: expiryDate.toISOString(),
-          };
-          setUser(freshUser);
-          updateUserProfile(freshUser).catch(() => {});
-        }
-      } catch (apiErr) {
-        if (apiErr.response?.data?.message) {
-          Alert.alert('Notice', apiErr.response.data.message);
-          return;
-        }
-        if (user) {
-          const freshUser = {
-            ...user,
-            isPremium: true,
-            subscriptionStatus: 'active',
-            subscriptionPlan: selectedPlan.id,
-            subscriptionExpiresAt: expiryDate.toISOString(),
-          };
-          setUser(freshUser);
-          updateUserProfile(freshUser).catch(() => {});
-        }
+      if (backendResult?.data?.user) {
+        const freshUser = { ...user, ...backendResult.data.user };
+        setUser(freshUser);
+      } else {
+        await useAuthStore.getState().fetchUser();
       }
 
-      const planName = selectedPlan.periodKey && i18n.exists(selectedPlan.periodKey)
-        ? t(selectedPlan.periodKey)
-        : (selectedPlan.name || `${daysToAdd} Days Access`);
+      const daysToAdd =
+        Number(selectedPlan.durationDays) ||
+        (selectedPlan.id === '7days' ? 7 : selectedPlan.id === '30days' ? 30 : 365);
+      const planName =
+        selectedPlan.periodKey && i18n.exists(selectedPlan.periodKey)
+          ? t(selectedPlan.periodKey)
+          : (selectedPlan.name || `${daysToAdd} Days Access`);
 
       setPurchaseDetails({
         plan: planName,
-        price: formatPrice(selectedPlan.price),
+        price: getPlanDisplayPrice(selectedPlan),
       });
       setShowSuccessModal(true);
-    } catch {
-      setShowSuccessModal(true);
+    } catch (err) {
+      if (isUserCancelledPlayError(err)) {
+        return;
+      }
+      const code = err?.code || err?.response?.data?.code;
+      const isPending = code === 'PAYMENT_PENDING';
+      setPaymentFeedbackModal({
+        title: isPending
+          ? (t('payment_pending_title') !== 'payment_pending_title' ? t('payment_pending_title') : 'Payment Pending')
+          : (t('payment_error_title') !== 'payment_error_title' ? t('payment_error_title') : 'Payment Failed'),
+        message: formatPlayBillingError(err, t),
+        icon: isPending ? 'hourglass-outline' : 'alert-circle-outline',
+        iconColor: isPending ? '#D97706' : '#DC2626',
+      });
+    } finally {
+      setPurchasing(false);
     }
   };
 
@@ -365,7 +406,7 @@ export default function VipScreen() {
 
         <View style={styles.headerCenter}>
           <View style={styles.brandTitleRow}>
-            <Text style={styles.brandTitle}>StatusPix</Text>
+            <Text style={styles.brandTitle}>{BRAND.name}</Text>
             <MaterialCommunityIcons
               name="star-four-points"
               size={fontScale(14)}
@@ -552,7 +593,7 @@ export default function VipScreen() {
                 : (plan.badgeText || (plan.badgeType === 'popular' ? t('sub_most_popular') : plan.badgeType === 'best_value' ? t('sub_best_value') : ''));
               const isPopular = plan.badgeType === 'popular' || plan.id === '30days';
 
-              const formattedPrice = formatPrice(plan.price);
+              const formattedPrice = getPlanDisplayPrice(plan);
 
               const periodTitle = plan.periodKey && i18n.exists(plan.periodKey)
                 ? t(plan.periodKey)
@@ -716,34 +757,37 @@ export default function VipScreen() {
             style={[
               styles.ctaButton,
               currentPlanTier > 0 && getPlanTier(selectedPlan?.id) > currentPlanTier && { backgroundColor: '#16A34A' },
-              (currentPlanTier >= 3 || (currentPlanTier > 0 && getPlanTier(selectedPlan?.id) <= currentPlanTier)) && styles.ctaButtonDisabled,
+              (purchasing || currentPlanTier >= 3 || (currentPlanTier > 0 && getPlanTier(selectedPlan?.id) <= currentPlanTier)) && styles.ctaButtonDisabled,
             ]}
             onPress={handlePurchase}
-            disabled={currentPlanTier >= 3 || (currentPlanTier > 0 && getPlanTier(selectedPlan?.id) <= currentPlanTier)}
+            disabled={purchasing || currentPlanTier >= 3 || (currentPlanTier > 0 && getPlanTier(selectedPlan?.id) <= currentPlanTier)}
             activeOpacity={0.85}
           >
-            <Text style={styles.ctaButtonText}>
-              {(() => {
-                if (currentPlanTier >= 3) {
-                  return t('highest_plan_active') || 'VIP Active • Highest Plan Unlocked';
-                }
-                const activePlan = selectedPlan || plans[0] || DEFAULT_PLANS[1];
-                const priceVal = activePlan?.price ?? 99;
-                const formattedPrice = formatPrice(priceVal);
+            {purchasing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.ctaButtonText}>
+                {(() => {
+                  if (currentPlanTier >= 3) {
+                    return t('highest_plan_active') || 'VIP Active • Highest Plan Unlocked';
+                  }
+                  const activePlan = selectedPlan || plans[0] || DEFAULT_PLANS[1];
+                  const formattedPrice = getPlanDisplayPrice(activePlan);
 
-                if (activePlan?.ctaKey && i18n?.exists && i18n.exists(activePlan.ctaKey)) {
-                  return t(activePlan.ctaKey).replace(/[₹$]\s*[\d০-৯]+/g, formattedPrice);
-                }
-                const planTitle = activePlan?.periodKey && i18n?.exists && i18n.exists(activePlan.periodKey)
-                  ? t(activePlan.periodKey)
-                  : (activePlan?.name || `${activePlan?.durationDays || 30} Days`);
+                  if (activePlan?.ctaKey && i18n?.exists && i18n.exists(activePlan.ctaKey)) {
+                    return t(activePlan.ctaKey).replace(/[₹$]\s*[\d০-৯.,]+/g, formattedPrice);
+                  }
+                  const planTitle = activePlan?.periodKey && i18n?.exists && i18n.exists(activePlan.periodKey)
+                    ? t(activePlan.periodKey)
+                    : (activePlan?.name || `${activePlan?.durationDays || 30} Days`);
 
-                if (i18n?.exists && i18n.exists('sub_cta_get_plan')) {
-                  return t('sub_cta_get_plan', { plan: planTitle, price: formattedPrice });
-                }
-                return `Get ${planTitle} for ${formattedPrice} →`;
-              })()}
-            </Text>
+                  if (i18n?.exists && i18n.exists('sub_cta_get_plan')) {
+                    return t('sub_cta_get_plan', { plan: planTitle, price: formattedPrice });
+                  }
+                  return `Get ${planTitle} for ${formattedPrice} →`;
+                })()}
+              </Text>
+            )}
           </TouchableOpacity>
         )}
 
@@ -863,6 +907,19 @@ export default function VipScreen() {
       <LanguageModal
         visible={showLanguageModal}
         onClose={() => setShowLanguageModal(false)}
+      />
+
+      {/* Payment Error / Pending Modal */}
+      <ConfirmModal
+        visible={paymentFeedbackModal !== null}
+        title={paymentFeedbackModal?.title || ''}
+        message={paymentFeedbackModal?.message || ''}
+        confirmText={t('got_it')}
+        icon={paymentFeedbackModal?.icon || 'alert-circle-outline'}
+        iconColor={paymentFeedbackModal?.iconColor || '#DC2626'}
+        hideCancel
+        onCancel={() => setPaymentFeedbackModal(null)}
+        onConfirm={() => setPaymentFeedbackModal(null)}
       />
     </View>
   );

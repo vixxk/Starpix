@@ -5,6 +5,7 @@ import { TableSkeleton } from '../components/Skeleton';
 import TableScroll from '../components/TableScroll';
 import InvoiceModal from '../components/InvoiceModal';
 import { printDocument } from '../utils/print';
+import { BRAND } from '../config/brand';
 import {
   CreditCard,
   CheckCircle,
@@ -173,7 +174,7 @@ export default function Purchases() {
                       </span>
                     </td>
                     <td>
-                      <p className="font-semibold text-ink">{p.userId?.name || 'StatusPix User'}</p>
+                      <p className="font-semibold text-ink">{p.userId?.name || BRAND.defaultUserName}</p>
                       <p className="text-[11px] text-ink-mute font-mono">{p.userId?.phoneNumber || 'N/A'}</p>
                     </td>
                     <td>

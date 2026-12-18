@@ -11,6 +11,7 @@ const { renderTermsPage } = require('../views/termsHtml');
 const { renderRefundPage } = require('../views/refundHtml');
 const { renderContentPolicyPage } = require('../views/contentPolicyHtml');
 const { renderContactPage } = require('../views/contactHtml');
+const { BRAND } = require('../config/brand');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'starpix_super_secret_jwt_key_2026_dev';
 
@@ -127,7 +128,7 @@ const postDeleteAccount = async (req, res) => {
       return renderAccountDeletionPage(req, res, {
         step: 'verify_otp',
         phoneNumber: user.phoneNumber,
-        otpSentMessage: `Verification OTP has been sent to <strong>${user.phoneNumber}</strong>. (Dev mode: Enter any 6-digit OTP code, e.g. 123456).`,
+        otpSentMessage: `Verification OTP has been sent to <strong>${user.phoneNumber}</strong>.`,
       });
     }
 
@@ -156,7 +157,7 @@ const postDeleteAccount = async (req, res) => {
       }
 
       const userPhone = user.phoneNumber;
-      const userName = user.name || 'StatusPix User';
+      const userName = user.name || BRAND.defaultUserName;
       const userId = user._id;
 
       const { otherReason = '' } = req.body;
@@ -187,7 +188,7 @@ const postDeleteAccount = async (req, res) => {
       } catch (e) {}
 
       return renderAccountDeletionPage(req, res, {
-        success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use StatusPix in the future, you must sign up for a new account.`,
+        success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,
       });
     }
 
@@ -210,7 +211,7 @@ const postDeleteAccount = async (req, res) => {
     }
 
     const userPhone = user.phoneNumber;
-    const userName = user.name || 'StatusPix User';
+    const userName = user.name || BRAND.defaultUserName;
     const userId = user._id;
 
     const { otherReason = '' } = req.body;
@@ -241,7 +242,7 @@ const postDeleteAccount = async (req, res) => {
     } catch (e) {}
 
     renderAccountDeletionPage(req, res, {
-      success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use StatusPix in the future, you must sign up for a new account.`,
+      success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,
     });
   } catch (err) {
     console.error('Error in POST /delete:', err);

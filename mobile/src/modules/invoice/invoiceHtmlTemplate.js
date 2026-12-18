@@ -1,3 +1,5 @@
+import { BRAND } from '../../constants/brand';
+
 export const inr = (n) =>
   '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -27,7 +29,7 @@ export function generateInvoiceHtml({
     <html>
     <head>
       <meta charset="utf-8" />
-      <title>StatusPix Tax Invoice</title>
+      <title>${BRAND.name} Tax Invoice</title>
       <style>
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap');
         body {
@@ -206,7 +208,7 @@ export function generateInvoiceHtml({
             <td class="logo-cell">
               <div class="brand-badge">S</div>
               <div style="display: inline-block; vertical-align: middle;">
-                <div class="brand-title">STATUSPIX</div>
+                <div class="brand-title">${BRAND.upper}</div>
                 <div class="brand-sub">DIGITAL STATUS PLATFORM</div>
               </div>
             </td>
@@ -220,13 +222,13 @@ export function generateInvoiceHtml({
         <div class="meta-grid">
           <div class="meta-col">
             <div class="meta-label">BILLED BY</div>
-            <div class="meta-value">StatusPix Digital Media</div>
+            <div class="meta-value">${BRAND.digitalMediaName}</div>
             <div class="meta-small">Mobile Status Platform</div>
-            <div class="meta-small">support@statuspix.com</div>
+            <div class="meta-small">${BRAND.supportEmail}</div>
           </div>
           <div class="meta-col">
             <div class="meta-label">BILLED TO</div>
-            <div class="meta-value">${user?.name || 'StatusPix User'}</div>
+            <div class="meta-value">${user?.name || BRAND.defaultUserName}</div>
             <div class="meta-small">${displayPhone}</div>
           </div>
         </div>
@@ -263,7 +265,7 @@ export function generateInvoiceHtml({
               <td>
                 <strong>${templateName}</strong><br/>
                 <span style="font-size:12px; color:#666;">
-                  ${purchase?.productId || 'statuspix_single_unlock'} · ${template?.accessType || 'Premium'} Unlock
+                  ${purchase?.productId || BRAND.singleUnlockFallbackId} · ${template?.accessType || 'Premium'} Unlock
                 </span>
               </td>
               <td class="text-center">1</td>
@@ -303,7 +305,7 @@ export function generateInvoiceHtml({
         </table>
 
         <div class="footer">
-          This is an official computer-generated tax invoice for StatusPix digital status platform.<br/>
+          This is an official computer-generated tax invoice for ${BRAND.name} digital status platform.<br/>
           Transaction Ref: ${transactionId} · Generated ${new Date().toLocaleString()}
         </div>
       </div>

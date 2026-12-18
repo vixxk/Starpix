@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../utils/api';
 import { useAuthStore } from '../store/useAuthStore';
+import { getStorageItemWithFallback } from '../constants/brand';
 
 class BalanceSSEClient {
   constructor() {
@@ -39,7 +40,7 @@ class BalanceSSEClient {
     if (this.connection) return;
 
     try {
-      const token = useAuthStore.getState().token || (await AsyncStorage.getItem('statuspix_user_token'));
+      const token = useAuthStore.getState().token || (await getStorageItemWithFallback(AsyncStorage, 'user_token'));
       if (!token) {
         // User not logged in, retry later when auth changes
         return;

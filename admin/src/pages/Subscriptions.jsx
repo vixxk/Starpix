@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { TableSkeleton } from '../components/Skeleton';
 import Pagination from '../components/Pagination';
 import GrantVipModal from '../components/GrantVipModal';
+import { BRAND } from '../config/brand';
 import TableScroll from '../components/TableScroll';
 import ModalPortal from '../components/ModalPortal';
 import { resolveMediaUrl } from '../utils/media';
@@ -289,7 +290,7 @@ export default function SubscriptionsPage() {
                             </div>
                           </div>
                           <div>
-                            <p className="font-semibold text-ink leading-snug">{u.name || 'StatusPix User'}</p>
+                            <p className="font-semibold text-ink leading-snug">{u.name || BRAND.defaultUserName}</p>
                             <p className="font-mono text-xs text-ink-mute">
                               {String(u.phoneNumber || '').startsWith('+') ? u.phoneNumber : `${u.countryCode || '+91'} ${u.phoneNumber}`}
                             </p>

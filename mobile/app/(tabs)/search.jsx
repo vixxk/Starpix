@@ -33,6 +33,7 @@ import Toast from '../../src/components/Toast';
 
 import { COLORS, FONTS } from '../../src/constants/colors';
 import { fontScale, wp, hp } from '../../src/utils/responsive';
+import { BRAND } from '../../src/constants/brand';
 import { hapticTap, hapticImpact } from '../../src/utils/haptics';
 import * as Haptics from 'expo-haptics';
 import API from '../../src/utils/api';
@@ -464,7 +465,7 @@ export default function SearchScreen() {
       const ext = isVideo ? 'mp4' : 'jpg';
       let targetUri = downloadUrl;
       if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(downloadUrl);
         const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = dl.uri;
@@ -562,7 +563,7 @@ export default function SearchScreen() {
       const ext = isVideo ? 'mp4' : 'jpg';
       let targetUri = downloadUrl;
       if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(downloadUrl);
         const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = dl.uri;

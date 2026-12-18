@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BRAND } = require('../config/brand');
 
 const deletionLogSchema = new mongoose.Schema(
   {
@@ -8,7 +9,7 @@ const deletionLogSchema = new mongoose.Schema(
     },
     userName: {
       type: String,
-      default: 'StatusPix User',
+      default: () => BRAND.defaultUserName, // BRAND_SWITCH: Starpix User <-> StatusPix User
     },
     phoneNumber: {
       type: String,

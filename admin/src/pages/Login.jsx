@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { BRAND } from '../config/brand';
 import { Envelope, LockKey, ArrowRight, WarningCircle, Crown, Eye, EyeSlash, Stamp, CheckCircle } from '@phosphor-icons/react';
 
 export default function Login() {
@@ -49,7 +50,7 @@ export default function Login() {
     <div className="min-h-screen bg-paper-50 flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
       {/* Oversized watermark */}
       <span className="absolute -left-3 bottom-6 font-display text-[11rem] leading-none text-ink/[0.045] select-none pointer-events-none uppercase tracking-tight">
-        StatusPix
+        {BRAND.name}
       </span>
       <span className="absolute right-4 top-4 label !text-ink/30">Control Room // v2.0</span>
 
@@ -60,12 +61,12 @@ export default function Login() {
           <div className="p-8 sm:p-10 flex flex-col justify-center bg-white">
             <div className="mb-8 flex items-center gap-3">
               <img
-                src="/statuspix-logo.png"
-                alt="StatusPix Logo"
+                src={BRAND.logoPath}
+                alt={`${BRAND.name} Logo`}
                 className="w-12 h-12 border-2 border-ink shadow-hard-sm object-cover bg-white rounded-[2px]"
               />
               <div>
-                <h1 className="display text-2xl text-ink">StatusPix</h1>
+                <h1 className="display text-2xl text-ink">{BRAND.name}</h1>
               </div>
             </div>
 
@@ -95,7 +96,7 @@ export default function Login() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="input pl-11"
-                    placeholder="admin@statuspix.com"
+                    placeholder={BRAND.defaultAdminEmail}
                   />
                 </div>
               </div>
@@ -149,7 +150,7 @@ export default function Login() {
               <div className="border-2 border-paper-50/50 bg-night-950 shadow-hard-white">
                 <img
                   src="/hero-art.png"
-                  alt="StatusPix Photo Status Studio"
+                  alt={`${BRAND.name} Photo Status Studio`}
                   className="w-full h-52 object-cover object-center"
                 />
                 <div className="flex items-center justify-between px-3.5 py-2.5 border-t-2 border-paper-50/50">
@@ -183,7 +184,7 @@ export default function Login() {
             </div>
 
             <p className="relative z-10 label !text-paper-50/40 mt-8">
-              © StatusPix · Mobile Status Platform
+              © {BRAND.name} · Mobile Status Platform
             </p>
           </div>
         </div>

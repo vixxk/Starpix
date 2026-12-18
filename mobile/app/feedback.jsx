@@ -25,6 +25,7 @@ import { fontScale, wp, hp } from '../src/utils/responsive';
 import { hapticTap, hapticSuccess } from '../src/utils/haptics';
 import { useLocalSearchParams } from 'expo-router';
 import API from '../src/utils/api';
+import { BRAND } from '../src/constants/brand';
 
 const FEEDBACK_CATEGORIES = [
   { id: 'feature_suggestion', key: 'cat_feature_suggestion', label: 'Feature Suggestion' },
@@ -183,7 +184,7 @@ export default function FeedbackAndIssuesScreen() {
         <View style={styles.headerTitleCol}>
           <Text style={styles.headerTitle}>{t('settings_issues_feedbacks') || t('settings_feedback_issues') || 'Issues & Feedback'}</Text>
           <Text style={styles.headerSubtitle}>
-            {t('feedback_header_subtitle') || 'Help us improve StatusPix'}
+            {t('feedback_header_subtitle') || `Help us improve ${BRAND.name}`}
           </Text>
         </View>
       </View>
@@ -323,7 +324,7 @@ export default function FeedbackAndIssuesScreen() {
               style={[styles.textInput, styles.textArea]}
               placeholder={
                 submissionType === 'feedback'
-                  ? (t('feedback_placeholder_idea') || 'Describe your idea or what you love about StatusPix...')
+                  ? (t('feedback_placeholder_idea') || `Describe your idea or what you love about ${BRAND.name}...`)
                   : (t('feedback_placeholder_issue') || 'Describe what happened...')
               }
               placeholderTextColor="#9CA3AF"

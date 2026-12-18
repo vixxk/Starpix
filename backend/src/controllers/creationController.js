@@ -6,6 +6,7 @@ const Creation = require('../models/Creation');
 const Analytics = require('../models/Analytics');
 const { uploadToS3, getSignedDownloadUrl } = require('../services/s3Service');
 const { renderPersonalizedTemplate } = require('../services/videoRenderingService');
+const { BRAND } = require('../config/brand');
 
 // @desc    Record a new download/creation (uploads image to AWS S3 & saves Creation document)
 // @route   POST /api/creations/save-download
@@ -267,7 +268,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
         watermarkRemoved: true,
         cached: true,
         renderHash,
-        message: 'Check out my personalized status creation on StatusPix!',
+        message: `Check out my personalized status creation on ${BRAND.name}!`,
       },
     });
   }
@@ -298,7 +299,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
           watermarkRemoved: true,
           cached: true,
           renderHash,
-          message: 'Check out my personalized status creation on StatusPix!',
+          message: `Check out my personalized status creation on ${BRAND.name}!`,
         },
       });
     }
@@ -350,7 +351,7 @@ const downloadCreation = asyncHandler(async (req, res) => {
       isVideo: isVideoResult,
       watermarkRemoved: true,
       renderHash,
-      message: 'Check out my personalized status creation on StatusPix!',
+      message: `Check out my personalized status creation on ${BRAND.name}!`,
     },
   });
 });

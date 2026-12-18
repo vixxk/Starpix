@@ -21,6 +21,7 @@ export default function PaidTemplateConfirmModal({
   visible,
   template,
   action = 'download', // 'download' | 'share'
+  displayPrice = null,
   loading = false,
   onConfirm,
   onCancel,
@@ -76,6 +77,18 @@ export default function PaidTemplateConfirmModal({
   if (!modalVisible || !template) return null;
 
   const price = template.price || 49;
+  const playPriceLabel = typeof displayPrice === 'string' && displayPrice.trim() ? displayPrice.trim() : null;
+  const resolvedPriceString = playPriceLabel || `₹${price}`;
+
+  const formatWithResolvedPrice = (key, fallbackTemplate) => {
+    const TOKEN = '__STATUSPIX_PRICE__';
+    const raw = t(key, {
+      price: TOKEN,
+      defaultValue: fallbackTemplate.replace('{{price}}', TOKEN),
+    });
+    return raw.replace(/[₹$]\s*__STATUSPIX_PRICE__|__STATUSPIX_PRICE__/g, resolvedPriceString);
+  };
+
   const targetTemplate = template.rawTemplate || template;
   const templateName =
     getLocalizedName(targetTemplate, i18n.language) ||
@@ -95,19 +108,19 @@ export default function PaidTemplateConfirmModal({
 
   const confirmButtonText =
     action === 'share'
-      ? t('pay_and_share', { price, defaultValue: `Pay ₹${price} & Share` })
-      : t('pay_and_download', { price, defaultValue: `Pay ₹${price} & Download` });
+      ? formatWithResolvedPrice('pay_and_share', 'Pay ₹{{price}} & Share')
+      : formatWithResolvedPrice('pay_and_download', 'Pay ₹{{price}} & Download');
 
   const actionMsg =
     action === 'share'
-      ? t('paid_template_confirm_share_msg', {
-          price,
-          defaultValue: `This paid template requires ₹${price} to share. Confirm payment to proceed.`,
-        })
-      : t('paid_template_confirm_msg', {
-          price,
-          defaultValue: `This paid template requires ₹${price} to download. Confirm payment to proceed.`,
-        });
+      ? formatWithResolvedPrice(
+          'paid_template_confirm_share_msg',
+          'This paid template requires ₹{{price}} to share. Confirm payment to proceed.'
+        )
+      : formatWithResolvedPrice(
+          'paid_template_confirm_msg',
+          'This paid template requires ₹{{price}} to download. Confirm payment to proceed.'
+        );
 
   return (
     <Modal
@@ -195,8 +208,14 @@ export default function PaidTemplateConfirmModal({
 
               {/* Price Highlight */}
               <View style={styles.priceContainer}>
-                <Text style={styles.priceCurrency}>₹</Text>
-                <Text style={styles.priceAmount}>{price}</Text>
+                {playPriceLabel ? (
+                  <Text style={styles.priceAmount}>{playPriceLabel}</Text>
+                ) : (
+                  <React.Fragment>
+                    <Text style={styles.priceCurrency}>₹</Text>
+                    <Text style={styles.priceAmount}>{price}</Text>
+                  </React.Fragment>
+                )}
               </View>
             </View>
           </View>

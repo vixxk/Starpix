@@ -41,6 +41,14 @@ import API from '../../src/utils/api';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useCreationStore } from '../../src/store/useCreationStore';
 import { checkHasActiveSubscription, checkCanAccessTemplate, checkIsTemplatePurchased } from '../../src/utils/subscription';
+import { BRAND, STORAGE_KEYS, getStorageItemWithFallback } from '../../src/constants/brand';
+import {
+  POSTER_UNLOCK_SKU,
+  fetchPlayProducts,
+  purchaseGooglePlayProduct,
+  formatPlayBillingError,
+  isUserCancelledPlayError,
+} from '../../src/services/playBilling';
 import { SUPPORTED_LANGUAGES } from '../../src/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AllCategoriesModal from '../../src/components/AllCategoriesModal';
@@ -424,7 +432,21 @@ export default function HomeScreen() {
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [paidConfirmState, setPaidConfirmState] = useState(null); // { item, action: 'download' | 'share' }
   const [payingForTemplate, setPayingForTemplate] = useState(false);
+  const [posterPlayPrice, setPosterPlayPrice] = useState(null);
   const [unlockedIds, setUnlockedIds] = useState(new Set());
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let isMounted = true;
+    fetchPlayProducts([POSTER_UNLOCK_SKU], 'in-app').then((products) => {
+      if (isMounted && products?.[POSTER_UNLOCK_SKU]?.displayPrice) {
+        setPosterPlayPrice(products[POSTER_UNLOCK_SKU].displayPrice);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Load and sync purchased templates for lifetime access
   useEffect(() => {
@@ -440,7 +462,7 @@ export default function HomeScreen() {
       }
       // 2. From AsyncStorage backup
       try {
-        const stored = await AsyncStorage.getItem('statuspix_unlocked_templates');
+        const stored = await getStorageItemWithFallback(AsyncStorage, 'unlocked_templates');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
@@ -823,7 +845,7 @@ export default function HomeScreen() {
       let targetUri = resolved;
 
       if (resolved && (resolved.startsWith('http://') || resolved.startsWith('https://'))) {
-        const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
+        const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
         const downloadSourceUrl = resolveMediaUrl(resolved);
         const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
         targetUri = downloaded.uri;
@@ -924,7 +946,7 @@ export default function HomeScreen() {
     if (!mediaSource) {
       try {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on ${BRAND.name}! Check out trending AI statuses.`,
         });
       } catch (e) {}
       return;
@@ -976,11 +998,11 @@ export default function HomeScreen() {
             if (await Sharing.isAvailableAsync()) {
               await Sharing.shareAsync(existingDownloaded.localUri, {
                 mimeType,
-                dialogTitle: `${target?.title || 'StatusPix Status'}`,
+                dialogTitle: `${target?.title || `${BRAND.name} Status`}`,
               });
             } else {
               await Share.share({
-                message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
+                message: `${target?.title || 'Happy Durga Puja'} - Created on ${BRAND.name}! Check out trending AI statuses.`,
               });
             }
 
@@ -1076,7 +1098,7 @@ export default function HomeScreen() {
       if (resolved && (resolved.startsWith('http://') || resolved.startsWith('https://'))) {
         try {
           const proxyResolved = resolveMediaUrl(resolved);
-          const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
           const downloaded = await FileSystem.downloadAsync(proxyResolved, fileUri);
           shareUri = downloaded.uri;
         } catch (shareDlErr) {
@@ -1138,18 +1160,18 @@ export default function HomeScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(shareUri, {
           mimeType,
-          dialogTitle: `${target?.title || 'StatusPix Status'}`,
+          dialogTitle: `${target?.title || `${BRAND.name} Status`}`,
         });
       } else {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on ${BRAND.name}! Check out trending AI statuses.`,
         });
       }
     } catch (e) {
       console.warn('Share error:', e);
       try {
         await Share.share({
-          message: `${target?.title || 'Happy Durga Puja'} - Created on StatusPix! Check out trending AI statuses.`,
+          message: `${target?.title || 'Happy Durga Puja'} - Created on ${BRAND.name}! Check out trending AI statuses.`,
         });
       } catch (err) {}
     } finally {
@@ -1188,17 +1210,30 @@ export default function HomeScreen() {
 
     setPayingForTemplate(true);
     try {
-      const res = await API.post('/payments/create', {
-        templateId: item.id,
-        amount: item.price || 49,
+      const { backendResult } = await purchaseGooglePlayProduct({
+        sku: POSTER_UNLOCK_SKU,
+        isConsumable: true,
+        preferredType: 'in-app',
+        userId: user?._id,
+        context: { templateId: item.id },
+        verifyWithBackend: async (googlePlay) => {
+          const res = await API.post('/payments/create', {
+            templateId: item.id,
+            googlePlay,
+          });
+          if (!res.data?.success) {
+            throw new Error(res.data?.message || 'Payment verification failed');
+          }
+          return res.data;
+        },
       });
 
-      if (res.data?.success) {
+      if (backendResult?.success) {
         hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
         const targetId = String(item.id);
         setUnlockedIds((prev) => {
           const next = new Set(prev).add(targetId);
-          AsyncStorage.setItem('statuspix_unlocked_templates', JSON.stringify([...next])).catch(() => {});
+          AsyncStorage.setItem(STORAGE_KEYS.UNLOCKED_TEMPLATES, JSON.stringify([...next])).catch(() => {});
           return next;
         });
         useAuthStore.getState().addPurchasedTemplate(targetId);
@@ -1214,12 +1249,14 @@ export default function HomeScreen() {
           setModalActionType('download');
           setShowDownloadShareModal(true);
         }
-      } else {
-        showToast(res.data?.message || 'Payment failed. Please try again.');
       }
     } catch (err) {
+      if (isUserCancelledPlayError(err)) {
+        showToast(t('play_purchase_cancelled', { defaultValue: 'Purchase cancelled.' }));
+        return;
+      }
       console.warn('Payment error:', err);
-      showToast(err.response?.data?.message || 'Payment failed. Please try again.');
+      showToast(formatPlayBillingError(err, t));
     } finally {
       setPayingForTemplate(false);
     }
@@ -1250,7 +1287,7 @@ export default function HomeScreen() {
   const handleChangeLanguage = async (code) => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     await i18n.changeLanguage(code);
-    await AsyncStorage.setItem('statuspix_user_language', code);
+    await AsyncStorage.setItem(STORAGE_KEYS.USER_LANGUAGE, code);
     setShowLanguageModal(false);
     showToast(t('language_updated'));
   };
@@ -1819,6 +1856,7 @@ export default function HomeScreen() {
         visible={paidConfirmState !== null}
         template={paidConfirmState?.item}
         action={paidConfirmState?.action || 'download'}
+        displayPrice={posterPlayPrice}
         loading={payingForTemplate}
         onConfirm={handleConfirmPaidAction}
         onCancel={() => setPaidConfirmState(null)}

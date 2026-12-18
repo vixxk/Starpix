@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { STORAGE_KEYS } from '../constants/brand';
 
 import en from './locales/en';
 import hi from './locales/hi';
@@ -26,7 +27,7 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', flag: '🇮🇳' },
 ];
 
-const LANGUAGE_STORAGE_KEY = 'statuspix_user_language';
+const LANGUAGE_STORAGE_KEY = STORAGE_KEYS.USER_LANGUAGE;
 
 const resources = {
   en: { translation: en },

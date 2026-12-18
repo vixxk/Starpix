@@ -3,6 +3,7 @@ import API from '../services/api';
 import PageHead from '../components/PageHead';
 import { useToast } from '../context/ToastContext';
 import MediaUploadZone from '../components/MediaUploadZone';
+import { BRAND } from '../config/brand';
 import {
   CurrencyInr,
   FloppyDisk,
@@ -556,7 +557,7 @@ export default function Pricing({ embedded = false }) {
               <div>
                 <h3 className="font-bold text-sm text-ink uppercase tracking-wide">VIP Benefits Checklist</h3>
                 <p className="text-xs text-ink-mute">
-                  Customize the bullet items displayed under "Unlock StatusPix Premium" on the left column of the paywall.
+                  Customize the bullet items displayed under "Unlock {BRAND.name} Premium" on the left column of the paywall.
                 </p>
               </div>
               <button

@@ -6,6 +6,7 @@ const { execSync } = require('child_process');
 const sharp = require('sharp');
 const { v4: uuidv4 } = require('uuid');
 const { uploadToS3, getSignedDownloadUrl, saveLocally } = require('./s3Service');
+const { BRAND } = require('../config/brand');
 
 const CANVAS_WIDTH = 720;
 const CANVAS_HEIGHT = 1280;
@@ -117,7 +118,7 @@ async function downloadToTemp(urlOrPath, tempDir, prefix = 'media') {
     }
 
     const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': 'StatusPixMediaRenderer/1.0' },
+      headers: { 'User-Agent': BRAND.renderUserAgent },
     });
     if (!res.ok) throw new Error(`Failed to fetch media from ${urlOrPath}: status ${res.status}`);
     const arrayBuf = await res.arrayBuffer();
@@ -169,7 +170,7 @@ async function getMediaBuffer(urlOrPath) {
     }
 
     const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': 'StatusPixMediaRenderer/1.0' },
+      headers: { 'User-Agent': BRAND.renderUserAgent },
     });
     if (!res.ok) return null;
     const arrayBuf = await res.arrayBuffer();
@@ -531,7 +532,7 @@ async function renderPersonalizedTemplate({
   nameTransform = {},
   req = null,
 }) {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'statuspix-render-'));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), BRAND.tmpRenderPrefix));
   const tempFilesToClean = [tempDir];
 
   try {

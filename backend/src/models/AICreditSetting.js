@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const creditPackSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
+    googlePlayProductId: { type: String, default: '' },
     name: { type: String, required: true },
     nameKey: { type: String, default: '' },
     descKey: { type: String, default: '' },

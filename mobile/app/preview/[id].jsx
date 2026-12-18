@@ -22,6 +22,14 @@ import { useCreationStore } from '../../src/store/useCreationStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { uploadUserMedia } from '../../src/utils/upload';
 import { checkCanAccessTemplate } from '../../src/utils/subscription';
+import { BRAND } from '../../src/constants/brand';
+import {
+  POSTER_UNLOCK_SKU,
+  fetchPlayProducts,
+  purchaseGooglePlayProduct,
+  formatPlayBillingError,
+  isUserCancelledPlayError,
+} from '../../src/services/playBilling';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -42,7 +50,21 @@ export default function PreviewScreen() {
   const [alertInfo, setAlertInfo] = useState(null); // { kind: 'saved' | 'failed', message? }
   const [paidConfirmInfo, setPaidConfirmInfo] = useState(null); // { action: 'download' | 'share' }
   const [payingPaid, setPayingPaid] = useState(false);
+  const [posterPlayPrice, setPosterPlayPrice] = useState(null);
   const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let mounted = true;
+    fetchPlayProducts([POSTER_UNLOCK_SKU], 'in-app').then((products) => {
+      if (mounted && products?.[POSTER_UNLOCK_SKU]?.displayPrice) {
+        setPosterPlayPrice(products[POSTER_UNLOCK_SKU].displayPrice);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [showDownloadShareModal, setShowDownloadShareModal] = useState(false);
   const [modalActionType, setModalActionType] = useState('download');
   const [modalLoadingOption, setModalLoadingOption] = useState(null); // 'personalized' | 'clean' | null
@@ -243,7 +265,7 @@ export default function PreviewScreen() {
         try {
           const a = document.createElement('a');
           a.href = downloadUrl;
-          a.download = `statuspix_${Date.now()}.${ext}`;
+          a.download = `${BRAND.filePrefix}${Date.now()}.${ext}`;
           a.target = '_blank';
           document.body.appendChild(a);
           a.click();
@@ -255,7 +277,7 @@ export default function PreviewScreen() {
       } else {
         // Native iOS / Android download flow
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}statuspix_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(downloadUrl);
           const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
           targetUri = downloaded.uri;
@@ -400,7 +422,7 @@ export default function PreviewScreen() {
               });
             } else {
               await Share.share({
-                message: `Check out my custom status created with StatusPix!`,
+                message: `Check out my custom status created with ${BRAND.name}!`,
               });
             }
             if (activeTemplate?._id) {
@@ -528,8 +550,8 @@ export default function PreviewScreen() {
       if (Platform.OS === 'web') {
         if (typeof navigator !== 'undefined' && navigator.share) {
           await navigator.share({
-            title: activeTemplate.name || 'StatusPix Creation',
-            text: 'Check out my custom status created with StatusPix!',
+            title: activeTemplate.name || `${BRAND.name} Creation`,
+            text: `Check out my custom status created with ${BRAND.name}!`,
             url: downloadUrl,
           });
         } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -541,7 +563,7 @@ export default function PreviewScreen() {
         }
       } else {
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}statuspix_share_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(downloadUrl);
           const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
           targetUri = downloaded.uri;
@@ -555,7 +577,7 @@ export default function PreviewScreen() {
           });
         } else {
           await Share.share({
-            message: `Check out my custom status created with StatusPix! ${downloadUrl}`,
+            message: `Check out my custom status created with ${BRAND.name}! ${downloadUrl}`,
           });
         }
       }
@@ -651,14 +673,27 @@ export default function PreviewScreen() {
 
     setPayingPaid(true);
     try {
-      const res = await API.post('/payments/create', {
-        templateId: activeTemplate._id,
-        amount: activeTemplate.price || 49,
+      const targetId = activeTemplate._id || id;
+      const { backendResult } = await purchaseGooglePlayProduct({
+        sku: POSTER_UNLOCK_SKU,
+        isConsumable: true,
+        preferredType: 'in-app',
+        userId: user?._id,
+        context: { templateId: targetId },
+        verifyWithBackend: async (googlePlay) => {
+          const res = await API.post('/payments/create', {
+            templateId: targetId,
+            googlePlay,
+          });
+          if (!res.data?.success) {
+            throw new Error(res.data?.message || 'Payment verification failed');
+          }
+          return res.data;
+        },
       });
 
-      if (res.data?.success) {
+      if (backendResult?.success) {
         hapticSuccess();
-        const targetId = activeTemplate._id || id;
         useAuthStore.getState().addPurchasedTemplate(targetId);
         setIsEntitled(true);
         setEntitlementStatus(true);
@@ -670,17 +705,15 @@ export default function PreviewScreen() {
         } else {
           handleDownloadHD();
         }
-      } else {
-        setAlertInfo({
-          kind: 'failed',
-          message: res.data?.message || 'Payment failed. Please try again.',
-        });
       }
     } catch (err) {
+      if (isUserCancelledPlayError(err)) {
+        return;
+      }
       console.warn('Payment error in preview:', err);
       setAlertInfo({
         kind: 'failed',
-        message: err.response?.data?.message || 'Payment failed. Please try again.',
+        message: formatPlayBillingError(err, t),
       });
     } finally {
       setPayingPaid(false);
@@ -827,7 +860,7 @@ export default function PreviewScreen() {
                 </View>
                 <View style={styles.unlockTextWrap}>
                   <Text style={styles.unlockLabel}>{t('hd_export')}</Text>
-                  <Text style={styles.unlockPrice}>₹{activeTemplate.price || 49}</Text>
+                  <Text style={styles.unlockPrice}>{posterPlayPrice || `₹${activeTemplate.price || 49}`}</Text>
                 </View>
                 <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
               </PressableScale>
@@ -914,6 +947,7 @@ export default function PreviewScreen() {
           visible={paidConfirmInfo !== null}
           template={activeTemplate}
           action={paidConfirmInfo?.action || 'download'}
+          displayPrice={posterPlayPrice}
           loading={payingPaid}
           onConfirm={handleConfirmPaid}
           onCancel={() => setPaidConfirmInfo(null)}

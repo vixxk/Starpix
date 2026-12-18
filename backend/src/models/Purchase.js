@@ -28,7 +28,7 @@ const purchaseSchema = new mongoose.Schema(
     },
     productId: {
       type: String,
-      default: 'statuspix_single_unlock',
+      default: 'poster_unlock',
     },
     amount: {
       type: Number,
@@ -45,11 +45,27 @@ const purchaseSchema = new mongoose.Schema(
     },
     paymentProvider: {
       type: String,
-      default: 'development',
+      default: 'google_play',
     },
     transactionId: {
       type: String,
       required: true,
+    },
+    orderId: {
+      type: String,
+      default: '',
+    },
+    purchaseToken: {
+      type: String,
+      default: undefined,
+    },
+    packageName: {
+      type: String,
+      default: '',
+    },
+    verificationState: {
+      type: String,
+      default: '',
     },
     finalAssetUrl: {
       type: String,
@@ -63,5 +79,12 @@ const purchaseSchema = new mongoose.Schema(
 
 purchaseSchema.index({ userId: 1, templateId: 1, status: 1 });
 purchaseSchema.index({ createdAt: -1 });
+purchaseSchema.index(
+  { purchaseToken: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { purchaseToken: { $type: 'string', $gt: '' } },
+  }
+);
 
 module.exports = mongoose.model('Purchase', purchaseSchema);

@@ -15,6 +15,7 @@ import { fontScale, wp, hp, SCREEN_PAD, GRID_GAP, CARD_SHADOW } from '../src/uti
 import API from '../src/utils/api';
 import { useCreationStore } from '../src/store/useCreationStore';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { STORAGE_KEYS } from '../src/constants/brand';
 import { resolveMediaUrl } from '../src/utils/media';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,7 +67,7 @@ export default function FavoritesScreen() {
         if (currentUser) {
           const newUser = { ...currentUser, favorites: fullFavs };
           useAuthStore.setState({ user: newUser });
-          AsyncStorage.setItem('statuspix_user_data', JSON.stringify(newUser)).catch(() => {});
+          AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(newUser)).catch(() => {});
         }
       }
     } catch (err) {
@@ -124,7 +125,7 @@ export default function FavoritesScreen() {
       );
       const newUser = { ...storeUser, favorites: updatedStoreFavs };
       useAuthStore.setState({ user: newUser });
-      AsyncStorage.setItem('statuspix_user_data', JSON.stringify(newUser)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(newUser)).catch(() => {});
     }
 
     // 3. Backend API sync with rollback on failure
@@ -135,7 +136,7 @@ export default function FavoritesScreen() {
       setFavorites(prevFavorites);
       if (prevStoreUser) {
         useAuthStore.setState({ user: prevStoreUser });
-        AsyncStorage.setItem('statuspix_user_data', JSON.stringify(prevStoreUser)).catch(() => {});
+        AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(prevStoreUser)).catch(() => {});
       }
       showToast(t('failed_update_favorite'));
       console.error('Error unfavoriting:', err);

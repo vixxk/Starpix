@@ -19,6 +19,7 @@ import { fontScale, wp, hp } from '../utils/responsive';
 import { hapticTap, hapticSuccess, hapticImpact } from '../utils/haptics';
 import PressableScale from './PressableScale';
 import API from '../utils/api';
+import { BRAND } from '../constants/brand';
 
 const FEEDBACK_CATEGORIES = [
   { id: 'feature_suggestion', key: 'cat_feature_suggestion', label: 'Feature Suggestion', icon: 'bulb-outline' },
@@ -152,7 +153,7 @@ export default function IssueFeedbackModal({
                   {t('settings_issues_feedbacks') || 'Issues & Feedback'}
                 </Text>
                 <Text style={styles.modalSubtitle} numberOfLines={1}>
-                  {t('feedback_header_subtitle') || 'Help us improve StatusPix'}
+                  {t('feedback_header_subtitle') || `Help us improve ${BRAND.name}`}
                 </Text>
               </View>
             </View>
@@ -323,7 +324,7 @@ export default function IssueFeedbackModal({
                 placeholder={
                   submissionType === 'issue'
                     ? (t('feedback_placeholder_issue') || 'Describe what happened...')
-                    : (t('feedback_placeholder_idea') || 'Describe your idea or what you love about StatusPix...')
+                    : (t('feedback_placeholder_idea') || `Describe your idea or what you love about ${BRAND.name}...`)
                 }
                 placeholderTextColor="#94A3B8"
                 multiline

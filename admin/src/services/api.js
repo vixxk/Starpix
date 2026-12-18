@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { BRAND } from '../config/brand';
 
 const getBaseUrl = () => {
   return import.meta.env.VITE_API_URL || '';
@@ -9,7 +10,9 @@ const API = axios.create({
 });
 
 API.interceptors.request.use((config) => {
-  const token = localStorage.getItem('statuspix_admin_token');
+  const token =
+    localStorage.getItem(`${BRAND.storagePrefix}admin_token`) ||
+    localStorage.getItem(`${BRAND.legacyStoragePrefix}admin_token`);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -20,9 +23,12 @@ API.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      localStorage.removeItem('statuspix_admin_token');
-      localStorage.removeItem('statuspix_admin_user');
-      localStorage.removeItem('statuspix_admin_expiry');
+      localStorage.removeItem(`${BRAND.storagePrefix}admin_token`);
+      localStorage.removeItem(`${BRAND.storagePrefix}admin_user`);
+      localStorage.removeItem(`${BRAND.storagePrefix}admin_expiry`);
+      localStorage.removeItem(`${BRAND.legacyStoragePrefix}admin_token`);
+      localStorage.removeItem(`${BRAND.legacyStoragePrefix}admin_user`);
+      localStorage.removeItem(`${BRAND.legacyStoragePrefix}admin_expiry`);
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

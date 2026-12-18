@@ -23,6 +23,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
 import { removeBackground, getCachedCutout } from '../src/services/selfieSegmentation';
+import { STORAGE_KEYS, getStorageItemWithFallback } from '../src/constants/brand';
 
 import AppBackground from '../src/components/AppBackground';
 import PressableScale from '../src/components/PressableScale';
@@ -92,19 +93,19 @@ export default function EditProfileScreen() {
           setIsBgRemoved(false);
           setInitialIsBgRemoved(false);
           AsyncStorage.multiRemove([
-            'statuspix_user_original_photo',
-            'statuspix_user_cutout_photo',
-            'statuspix_user_cutout_source',
-            'statuspix_default_user_photo',
-            'statuspix_user_bg_removed_enabled',
+            STORAGE_KEYS.ORIGINAL_PHOTO,
+            STORAGE_KEYS.CUTOUT_PHOTO,
+            STORAGE_KEYS.CUTOUT_SOURCE,
+            STORAGE_KEYS.DEFAULT_USER_PHOTO,
+            STORAGE_KEYS.BG_REMOVED_ENABLED,
           ]).catch(() => {});
           return;
         }
 
-        const savedSource = await AsyncStorage.getItem('statuspix_user_cutout_source');
-        const savedOriginal = await AsyncStorage.getItem('statuspix_user_original_photo');
-        const savedCutout = await AsyncStorage.getItem('statuspix_user_cutout_photo');
-        const savedEnabled = await AsyncStorage.getItem('statuspix_user_bg_removed_enabled');
+        const savedSource = await getStorageItemWithFallback(AsyncStorage, 'user_cutout_source');
+        const savedOriginal = await getStorageItemWithFallback(AsyncStorage, 'user_original_photo');
+        const savedCutout = await getStorageItemWithFallback(AsyncStorage, 'user_cutout_photo');
+        const savedEnabled = await getStorageItemWithFallback(AsyncStorage, 'user_bg_removed_enabled');
 
         if (!isMounted) return;
 
@@ -133,9 +134,9 @@ export default function EditProfileScreen() {
 
           if (savedSource && savedSource !== currentUserPhoto) {
             AsyncStorage.multiRemove([
-              'statuspix_user_original_photo',
-              'statuspix_user_cutout_photo',
-              'statuspix_user_cutout_source',
+              STORAGE_KEYS.ORIGINAL_PHOTO,
+              STORAGE_KEYS.CUTOUT_PHOTO,
+              STORAGE_KEYS.CUTOUT_SOURCE,
             ]).catch(() => {});
           }
         }
@@ -376,24 +377,24 @@ export default function EditProfileScreen() {
       try {
         if (isPhotoRemoved) {
           await AsyncStorage.multiRemove([
-            'statuspix_user_original_photo',
-            'statuspix_user_cutout_photo',
-            'statuspix_user_cutout_source',
-            'statuspix_default_user_photo',
-            'statuspix_user_bg_removed_enabled',
+            STORAGE_KEYS.ORIGINAL_PHOTO,
+            STORAGE_KEYS.CUTOUT_PHOTO,
+            STORAGE_KEYS.CUTOUT_SOURCE,
+            STORAGE_KEYS.DEFAULT_USER_PHOTO,
+            STORAGE_KEYS.BG_REMOVED_ENABLED,
           ]);
         } else {
-          await AsyncStorage.setItem('statuspix_user_bg_removed_enabled', isBgRemoved ? 'true' : 'false');
+          await AsyncStorage.setItem(STORAGE_KEYS.BG_REMOVED_ENABLED, isBgRemoved ? 'true' : 'false');
           if (uploadedPhotoUrl) {
-            await AsyncStorage.setItem('statuspix_user_cutout_source', uploadedPhotoUrl);
+            await AsyncStorage.setItem(STORAGE_KEYS.CUTOUT_SOURCE, uploadedPhotoUrl);
           }
           if (uploadedPhotoUrl) {
-            await AsyncStorage.setItem('statuspix_user_original_photo', uploadedPhotoUrl);
+            await AsyncStorage.setItem(STORAGE_KEYS.ORIGINAL_PHOTO, uploadedPhotoUrl);
           }
           if (isBgRemoved && uploadedPhotoUrl) {
-            await AsyncStorage.setItem('statuspix_user_cutout_photo', uploadedPhotoUrl);
+            await AsyncStorage.setItem(STORAGE_KEYS.CUTOUT_PHOTO, uploadedPhotoUrl);
           } else {
-            await AsyncStorage.removeItem('statuspix_user_cutout_photo');
+            await AsyncStorage.removeItem(STORAGE_KEYS.CUTOUT_PHOTO);
           }
         }
       } catch (storageErr) {

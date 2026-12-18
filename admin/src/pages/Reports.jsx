@@ -4,6 +4,7 @@ import PageHead from '../components/PageHead';
 import Skeleton from '../components/Skeleton';
 import TableScroll from '../components/TableScroll';
 import { printDocument } from '../utils/print';
+import { BRAND } from '../config/brand';
 import {
   ChartPieSlice,
   CurrencyInr,
@@ -415,7 +416,7 @@ export default function Reports() {
           {/* Footer (prints) */}
           <div className="flex items-center justify-between border-2 border-ink bg-paper-50 px-5 py-3.5">
             <p className="text-[10px] text-ink-mute">
-              StatusPix Digital Status Platform · Revenue Report · {rangeText(from, to)}
+              {BRAND.name} Digital Status Platform · Revenue Report · {rangeText(from, to)}
             </p>
             <p className="font-mono text-[10px] font-bold text-ink-mute uppercase tracking-wider">
               Total {inr(totalRevenue)}

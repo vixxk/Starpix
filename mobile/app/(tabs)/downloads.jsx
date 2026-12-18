@@ -22,6 +22,7 @@ import API from '../../src/utils/api';
 import { resolveMediaUrl } from '../../src/utils/media';
 import { useCreationStore } from '../../src/store/useCreationStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
+import { BRAND } from '../../src/constants/brand';
 
 import {
   styles,
@@ -352,7 +353,7 @@ export default function DownloadsScreen() {
       if (!localExists && (fileOrUrl.startsWith('http://') || fileOrUrl.startsWith('https://'))) {
         try {
           const proxyUrl = resolveMediaUrl(fileOrUrl);
-          const fileUri = `${FileSystem.documentDirectory}statuspix_share_${Date.now()}.${ext}`;
+          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
           let downloaded = await FileSystem.downloadAsync(proxyUrl, fileUri);
           if (downloaded.status !== 200 && proxyUrl !== fileOrUrl) {
             downloaded = await FileSystem.downloadAsync(fileOrUrl, fileUri);
@@ -368,7 +369,7 @@ export default function DownloadsScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(shareUri, {
           mimeType,
-          dialogTitle: 'Share StatusPix Creation',
+          dialogTitle: `Share ${BRAND.name} Creation`,
         });
       } else {
         setShareAlert(true);
@@ -430,7 +431,7 @@ export default function DownloadsScreen() {
         localPath = uri;
 
         if (uri.startsWith('http://') || uri.startsWith('https://')) {
-          const targetPath = `${FileSystem.documentDirectory}statuspix_dl_${Date.now()}.${ext}`;
+          const targetPath = `${FileSystem.documentDirectory}${BRAND.filePrefix}dl_${Date.now()}.${ext}`;
           const downloadSourceUrl = resolveMediaUrl(uri);
           let downloaded = await FileSystem.downloadAsync(downloadSourceUrl, targetPath);
           if (downloaded.status !== 200 && downloadSourceUrl !== uri) {

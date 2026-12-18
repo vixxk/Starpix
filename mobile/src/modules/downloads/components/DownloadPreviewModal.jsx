@@ -15,6 +15,7 @@ import { useAuthStore } from '../../../store/useAuthStore';
 import { useCreationStore } from '../../../store/useCreationStore';
 import { isVideoMedia, getCardThumbnail } from '../constants';
 import { styles } from '../styles';
+import { BRAND } from '../../../constants/brand';
 
 export default function DownloadPreviewModal({
   item,
@@ -92,6 +93,7 @@ export default function DownloadPreviewModal({
       cleanMedia.includes('/ai-creations/') ||
       cleanMedia.includes('status_') ||
       cleanMedia.includes('creation_') ||
+      cleanMedia.includes('starpix_') ||
       cleanMedia.includes('statuspix_') ||
       cleanMedia.includes('reel_') ||
       cleanMedia.startsWith('file:') ||
@@ -142,7 +144,7 @@ export default function DownloadPreviewModal({
   const localizedTitle =
     getLocalizedName(displayItem.activeTemplate || displayItem.aiTemplate || displayItem.template, i18n.language) ||
     displayItem.title ||
-    'StatusPix Creation';
+    `${BRAND.name} Creation`;
 
   const maxW = wp(0.92);
   const maxH = hp(0.68);

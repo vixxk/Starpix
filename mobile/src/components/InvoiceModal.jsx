@@ -12,6 +12,7 @@ import PressableScale from './PressableScale';
 import BrutalCard from './BrutalCard';
 import ConfirmModal from './ConfirmModal';
 import { useTranslation } from 'react-i18next';
+import { BRAND } from '../constants/brand';
 
 import {
   inr,
@@ -151,7 +152,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                   <Text style={styles.brandBadgeLetter}>S</Text>
                 </View>
                 <View>
-                  <Text style={styles.brandName}>STATUSPIX</Text>
+                  <Text style={styles.brandName}>{BRAND.upper}</Text>
                   <Text style={styles.brandSub}>DIGITAL STATUS PLATFORM</Text>
                 </View>
               </View>
@@ -165,13 +166,13 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
             <View style={styles.metaGrid}>
               <View style={styles.billedCol}>
                 <Text style={styles.sectionLabel}>BILLED BY</Text>
-                <Text style={styles.metaTitle}>StatusPix Digital Media</Text>
+                <Text style={styles.metaTitle}>{BRAND.digitalMediaName}</Text>
                 <Text style={styles.metaSmall}>Mobile Status Platform</Text>
-                <Text style={styles.metaSmall}>support@statuspix.com</Text>
+                <Text style={styles.metaSmall}>{BRAND.supportEmail}</Text>
               </View>
               <View style={styles.billedCol}>
                 <Text style={styles.sectionLabel}>BILLED TO</Text>
-                <Text style={styles.metaTitle}>{user?.name || 'StatusPix User'}</Text>
+                <Text style={styles.metaTitle}>{user?.name || BRAND.defaultUserName}</Text>
                 <Text style={styles.metaSmallMono}>
                   {displayPhone}
                 </Text>
@@ -210,7 +211,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                     paid: 'Paid Template Unlock',
                     vip: 'VIP Exclusive Template',
                   }[template?.accessType] || 'Premium Template Unlock'}{' '}
-                  · {purchase?.productId || 'statuspix_single_unlock'}
+                  · {purchase?.productId || BRAND.singleUnlockFallbackId}
                 </Text>
               </View>
               <Text style={[styles.cellQty, styles.itemQty]}>1</Text>
@@ -258,7 +259,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
 
             {/* Payment trail */}
             <View style={styles.trailRow}>
-              <Row label="PROVIDER" value={purchase?.paymentProvider || 'Development'} />
+              <Row label="PROVIDER" value={purchase?.paymentProvider === 'google_play' ? 'Google Play' : (purchase?.paymentProvider || 'Google Play')} />
               <Row label="PAYMENT" value={purchase?.status || 'successful'} />
               <View style={styles.trailRef}>
                 <Text style={styles.metaLabel}>TRANSACTION REF</Text>
@@ -269,7 +270,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
             {/* Footer */}
             <View style={styles.footer}>
               <Text style={styles.footerText}>
-                This is a computer-generated invoice for the StatusPix digital status platform.
+                This is a computer-generated invoice for the {BRAND.name} digital status platform.
               </Text>
               <Text style={styles.footerText}>
                 Generated {fmtDate(new Date().toISOString())}

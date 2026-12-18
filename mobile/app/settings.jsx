@@ -28,6 +28,7 @@ import Toast from '../src/components/Toast';
 import { hapticTap, hapticImpact } from '../src/utils/haptics';
 import * as Haptics from 'expo-haptics';
 import API, { getPublicWebUrl } from '../src/utils/api';
+import { BRAND } from '../src/constants/brand';
 
 function SettingItem({ icon, label, sublabel, badge, onPress, isLast = false, isDestructive = false }) {
   return (
@@ -97,7 +98,7 @@ export default function SettingsScreen() {
       await Share.share({
         message:
           t('share_app_message') ||
-          'Download StatusPix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.statuspix.app',
+          `Download ${BRAND.name} App for beautiful status, festival & greeting posts! ${BRAND.playStoreUrl}`,
       });
     } catch (err) {
       console.warn('Share app error:', err);

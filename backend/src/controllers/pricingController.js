@@ -4,6 +4,7 @@ const PricingSetting = require('../models/PricingSetting');
 const DEFAULT_PLANS = [
   {
     id: '7days',
+    googlePlayProductId: 'vip_pack_7days',
     name: '7 Days Access',
     price: 29,
     durationDays: 7,
@@ -22,6 +23,7 @@ const DEFAULT_PLANS = [
   },
   {
     id: '30days',
+    googlePlayProductId: 'vip_pack_30days',
     name: '30 Days Access',
     price: 99,
     durationDays: 30,
@@ -41,6 +43,7 @@ const DEFAULT_PLANS = [
   },
   {
     id: '1year',
+    googlePlayProductId: 'vip_pack_1year',
     name: '1 Year Access',
     price: 599,
     durationDays: 365,
@@ -139,20 +142,24 @@ const updateAdminPricing = asyncHandler(async (req, res) => {
   setting.currency = 'INR';
 
   if (Array.isArray(plans)) {
-    setting.plans = plans.map((p, idx) => ({
-      id: p.id || `pack_${idx + 1}`,
-      name: p.name || `Plan ${idx + 1}`,
-      price: Math.max(0, Number(p.price) || 0),
-      durationDays: Math.max(1, Number(p.durationDays) || 30),
-      periodKey: p.periodKey || '',
-      ctaKey: p.ctaKey || '',
-      badgeText: p.badgeText || '',
-      badgeType: p.badgeType || '',
-      badgeKey: p.badgeKey || '',
-      features: Array.isArray(p.features) ? p.features.filter((f) => typeof f === 'string' && f.trim() !== '') : [],
-      isActive: p.isActive !== undefined ? Boolean(p.isActive) : true,
-      sortOrder: Number(p.sortOrder) || idx + 1,
-    }));
+    setting.plans = plans.map((p, idx) => {
+      const planId = p.id || `pack_${idx + 1}`;
+      return {
+        id: planId,
+        googlePlayProductId: (p.googlePlayProductId || `vip_pack_${planId}`).trim(),
+        name: p.name || `Plan ${idx + 1}`,
+        price: Math.max(0, Number(p.price) || 0),
+        durationDays: Math.max(1, Number(p.durationDays) || 30),
+        periodKey: p.periodKey || '',
+        ctaKey: p.ctaKey || '',
+        badgeText: p.badgeText || '',
+        badgeType: p.badgeType || '',
+        badgeKey: p.badgeKey || '',
+        features: Array.isArray(p.features) ? p.features.filter((f) => typeof f === 'string' && f.trim() !== '') : [],
+        isActive: p.isActive !== undefined ? Boolean(p.isActive) : true,
+        sortOrder: Number(p.sortOrder) || idx + 1,
+      };
+    });
   }
 
   if (Array.isArray(posters)) {
@@ -194,11 +201,20 @@ const getPublicPlans = asyncHandler(async (req, res) => {
     .filter((p) => p.isActive)
     .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 
+  const rawPlans = activePlans.length > 0 ? activePlans : DEFAULT_PLANS;
+  const normalizedPlans = rawPlans.map((p) => {
+    const plain = typeof p.toObject === 'function' ? p.toObject() : { ...p };
+    return {
+      ...plain,
+      googlePlayProductId: plain.googlePlayProductId || `vip_pack_${plain.id}`,
+    };
+  });
+
   res.status(200).json({
     success: true,
     currency: 'INR',
     currencySymbol: '₹',
-    data: activePlans.length > 0 ? activePlans : DEFAULT_PLANS,
+    data: normalizedPlans,
     posters: Array.isArray(setting.posters) && setting.posters.length > 0 ? setting.posters : DEFAULT_POSTERS,
     checklist: Array.isArray(setting.checklist) && setting.checklist.length > 0 ? setting.checklist : DEFAULT_CHECKLIST,
     previewProtectionEnabled: setting.previewProtectionEnabled,

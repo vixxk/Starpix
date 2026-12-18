@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BRAND } = require('../config/brand');
 
 const userSchema = new mongoose.Schema(
   {
@@ -14,7 +15,7 @@ const userSchema = new mongoose.Schema(
     },
     name: {
       type: String,
-      default: 'StatusPix User',
+      default: () => BRAND.defaultUserName, // BRAND_SWITCH: Starpix User <-> StatusPix User
       trim: true,
     },
     profilePhoto: {

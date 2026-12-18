@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { BRAND } = require('../config/brand');
 const {
   getHomePage,
   getPrivacyPolicy,
@@ -18,7 +19,7 @@ router.get('/', (req, res, next) => {
     return res.status(200).json({
       success: true,
       status: 'online',
-      app: 'StatusPix Backend API',
+      app: `${BRAND.name} Backend API`,
       version: '1.0.0',
       timestamp: new Date().toISOString(),
     });

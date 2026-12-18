@@ -5,10 +5,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { BRAND } = require('../config/brand');
 
-let STATUSPIX_LOGO_URI = '/uploads/statuspix.png';
+let STATUSPIX_LOGO_URI = BRAND.fallbackLogoUrl;
 try {
-  const logoPath = path.join(__dirname, '../../uploads/statuspix-logo.png');
+  const logoPath = path.join(__dirname, '../../uploads', BRAND.logoFile);
   if (fs.existsSync(logoPath)) {
     const base64Data = fs.readFileSync(logoPath).toString('base64');
     STATUSPIX_LOGO_URI = `data:image/png;base64,${base64Data}`;
@@ -31,12 +32,12 @@ const getWebHeader = (activePage = '') => {
   return `
   <header class="site-header">
     <div class="header-inner">
-      <a href="/" class="brand-link" title="StatusPix Home">
+      <a href="/" class="brand-link" title="${BRAND.name} Home">
         <div class="brand-logo-wrap">
-          <img src="${STATUSPIX_LOGO_URI}" alt="StatusPix Logo" class="brand-logo-img">
+          <img src="${STATUSPIX_LOGO_URI}" alt="${BRAND.name} Logo" class="brand-logo-img">
         </div>
         <div class="brand-text-wrap">
-          <span class="brand-name">STATUSPIX</span>
+          <span class="brand-name">${BRAND.upper}</span>
           <span class="brand-sub">Poster & Branding</span>
         </div>
       </a>
@@ -53,7 +54,7 @@ const getWebHeader = (activePage = '') => {
       </nav>
 
       <div class="header-actions">
-        <a href="https://play.google.com/store/apps/details?id=com.statuspix.app" target="_blank" rel="noopener noreferrer" class="btn-playstore-pill">
+        <a href="${BRAND.playStoreUrl}" target="_blank" rel="noopener noreferrer" class="btn-playstore-pill">
           <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor">
             <path d="M3.609 1.814L13.792 12 3.61 22.186a2.02 2.02 0 0 1-.61-1.48V3.294c0-.58.225-1.11.609-1.48zm11.604 11.607l2.25 2.25-11.83 6.74 9.58-8.99zm2.97-1.74l2.67 1.52c.86.49.86 1.29 0 1.78l-2.67 1.52-2.3-2.3 2.3-2.52zm-2.97-1.74l-9.58-8.99 11.83 6.74-2.25 2.25z"/>
           </svg>
@@ -72,10 +73,10 @@ const getWebFooter = () => {
         <div class="footer-col footer-col-brand">
           <div class="brand-link">
             <div class="brand-logo-wrap">
-              <img src="${STATUSPIX_LOGO_URI}" alt="StatusPix Logo" class="brand-logo-img">
+              <img src="${STATUSPIX_LOGO_URI}" alt="${BRAND.name} Logo" class="brand-logo-img">
             </div>
             <div class="brand-text-wrap">
-              <span class="brand-name">STATUSPIX</span>
+              <span class="brand-name">${BRAND.upper}</span>
               <span class="brand-sub">Poster & Branding</span>
             </div>
           </div>
@@ -105,7 +106,7 @@ const getWebFooter = () => {
           <h4 class="footer-heading">Support &amp; Help</h4>
           <ul class="footer-links">
             <li><a href="/contact">Help Center &amp; FAQs</a></li>
-            <li><a href="mailto:support@statuspix.co">support@statuspix.co</a></li>
+            <li><a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a></li>
             <li><a href="/delete-account">Request Data Purge</a></li>
             <li><span class="support-hours">Turnaround: 24–48 Hours</span></li>
           </ul>
@@ -123,7 +124,7 @@ const getWebFooter = () => {
 
       <div class="footer-bottom">
         <p class="copyright">
-          &copy; ${new Date().getFullYear()} StatusPix. All rights reserved. Google Play and the Google Play logo are trademarks of Google LLC.
+          &copy; ${new Date().getFullYear()} ${BRAND.name}. All rights reserved. Google Play and the Google Play logo are trademarks of Google LLC.
         </p>
         <div class="footer-bottom-links">
           <a href="/privacy">Privacy</a>
@@ -696,10 +697,10 @@ const renderWebPage = (res, { title, activePage, contentHtml, extraCss = '' }) =
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>${title} | StatusPix</title>
+  <title>${title} | ${BRAND.name}</title>
   <link rel="icon" type="image/png" href="${STATUSPIX_LOGO_URI}">
   <link rel="shortcut icon" href="${STATUSPIX_LOGO_URI}" type="image/png">
-  <meta name="description" content="StatusPix official policies, terms, refund guide, account deletion portal, and customer help center.">
+  <meta name="description" content="${BRAND.name} official policies, terms, refund guide, account deletion portal, and customer help center.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">

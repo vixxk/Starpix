@@ -4,6 +4,7 @@ const AICreditSetting = require('../models/AICreditSetting');
 const DEFAULT_AI_CREDIT_PACKS = [
   {
     id: 'starter',
+    googlePlayProductId: 'credits_starter',
     name: 'Starter Pack',
     nameKey: 'pack_starter',
     descKey: 'pack_starter_desc',
@@ -22,6 +23,7 @@ const DEFAULT_AI_CREDIT_PACKS = [
   },
   {
     id: 'value',
+    googlePlayProductId: 'credits_value',
     name: 'Value Pack',
     nameKey: 'pack_value',
     descKey: 'pack_value_desc',
@@ -40,6 +42,7 @@ const DEFAULT_AI_CREDIT_PACKS = [
   },
   {
     id: 'creator',
+    googlePlayProductId: 'credits_creator',
     name: 'Creator Pack',
     nameKey: 'pack_creator',
     descKey: 'pack_creator_desc',
@@ -58,6 +61,7 @@ const DEFAULT_AI_CREDIT_PACKS = [
   },
   {
     id: 'pro',
+    googlePlayProductId: 'credits_pro',
     name: 'Pro Pack',
     nameKey: 'pack_pro',
     descKey: 'pack_pro_desc',
@@ -76,6 +80,7 @@ const DEFAULT_AI_CREDIT_PACKS = [
   },
   {
     id: 'power',
+    googlePlayProductId: 'credits_power',
     name: 'Power Pack',
     nameKey: 'pack_power',
     descKey: 'pack_power_desc',
@@ -94,6 +99,7 @@ const DEFAULT_AI_CREDIT_PACKS = [
   },
   {
     id: 'ultimate',
+    googlePlayProductId: 'credits_ultimate',
     name: 'Ultimate Pack',
     nameKey: 'pack_ultimate',
     descKey: 'pack_ultimate_desc',
@@ -206,7 +212,16 @@ const getOrInitAICreditSetting = async () => {
 const getAICredits = asyncHandler(async (req, res) => {
   const setting = await getOrInitAICreditSetting();
   // Filter active packs for mobile user
-  const activePacks = (setting.packs || []).filter((p) => p.isActive !== false).sort((a, b) => a.sortOrder - b.sortOrder);
+  const activePacks = (setting.packs || [])
+    .filter((p) => p.isActive !== false)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((p) => {
+      const plain = typeof p.toObject === 'function' ? p.toObject() : { ...p };
+      return {
+        ...plain,
+        googlePlayProductId: plain.googlePlayProductId || `credits_${plain.id}`,
+      };
+    });
   const activeGuide = (setting.usageGuide || []).sort((a, b) => a.sortOrder - b.sortOrder);
 
   res.status(200).json({
@@ -243,7 +258,14 @@ const updateAdminAICredits = asyncHandler(async (req, res) => {
   }
 
   if (Array.isArray(packs)) {
-    setting.packs = packs;
+    setting.packs = packs.map((p, idx) => {
+      const packId = p.id || `pack_${idx + 1}`;
+      return {
+        ...p,
+        id: packId,
+        googlePlayProductId: (p.googlePlayProductId || `credits_${packId}`).trim(),
+      };
+    });
   }
   if (heroBanner && typeof heroBanner === 'object') {
     setting.heroBanner = {

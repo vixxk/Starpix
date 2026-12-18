@@ -1,4 +1,4 @@
-name: Deploy StatusPix Backend to AWS EC2
+name: Deploy Starpix Backend to AWS EC2 # BRAND_SWITCH: Starpix <-> StatusPix
 
 on:
   push:

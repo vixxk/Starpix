@@ -15,6 +15,7 @@ import { Anton_400Regular } from '@expo-google-fonts/anton';
 import { useAuthStore } from '../src/store/useAuthStore';
 import { hydrateDownloadedCreations } from '../src/store/useCreationStore';
 import { checkHasActiveSubscription } from '../src/utils/subscription';
+import { initPlayBilling, endPlayBilling, recoverUnfinishedPurchases } from '../src/services/playBilling';
 import { BRUTAL } from '../src/constants/colors';
 import * as SplashScreen from 'expo-splash-screen';
 import { setAudioModeAsync } from 'expo-audio';
@@ -100,6 +101,7 @@ function AuthGate({ children }) {
 export default function RootLayout() {
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
   const hasActiveSub = checkHasActiveSubscription(user);
 
   useFonts({
@@ -116,7 +118,17 @@ export default function RootLayout() {
     SplashScreen.hideAsync().catch(() => {});
     initializeAuth();
     hydrateDownloadedCreations();
+    initPlayBilling();
+    return () => {
+      endPlayBilling();
+    };
   }, [initializeAuth]);
+
+  useEffect(() => {
+    if (token) {
+      recoverUnfinishedPurchases();
+    }
+  }, [token]);
 
   return (
     <AuthGate>

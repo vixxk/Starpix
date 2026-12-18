@@ -6,6 +6,10 @@ const subscriptionPlanSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    googlePlayProductId: {
+      type: String,
+      default: '',
+    },
     name: {
       type: String,
       required: true,

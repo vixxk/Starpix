@@ -1,39 +1,37 @@
 {
   "expo": {
-    "name": "StatusPix",
-    "slug": "statuspix",
-    "owner": "vixxk",
+    "name": "Starpix",
+    "slug": "starpix",
+    "owner": "sampletestingwork",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "statuspix",
+    "scheme": "starpix",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.statuspix.app"
+      "bundleIdentifier": "com.starpix.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.statuspix.app",
+      "package": "com.starpix.app",
       "versionCode": 1,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.android.vending.BILLING"
       ],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO"
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -45,19 +43,28 @@
       "expo-sharing",
       "expo-status-bar",
       "expo-video",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow StatusPix to access and save created posters and videos to your gallery.",
-          "savePhotosPermission": "Allow StatusPix to save your festival posters and videos to your device gallery.",
-          "granularPermissions": ["audio"]
+          "photosPermission": "Allow Starpix to access and save created posters and videos to your gallery.",
+          "savePhotosPermission": "Allow Starpix to save your festival posters and videos to your device gallery.",
+          "granularPermissions": [
+            "audio"
+          ]
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "StatusPix needs access to your photos so you can select profile photos and business logos for posters."
+          "photosPermission": "Starpix needs access to your photos so you can select profile photos and business logos for posters."
         }
       ],
       [
@@ -69,7 +76,15 @@
           "backgroundColor": "#FFFFFF"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-iap",
+        {
+          "android": {
+            "store": "play"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {
@@ -78,7 +93,7 @@
         }
       },
       "eas": {
-        "projectId": "2d1c027c-fd13-4bae-861b-b54f2dd25df1"
+        "projectId": "1588ccb8-05f3-4530-a49a-2dea4ce16fca"
       }
     }
   }

@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import API from '../utils/api';
+import {
+  STORAGE_KEYS,
+  getStorageItemWithFallback,
+  removeStorageItemBoth,
+} from '../constants/brand';
 
 export const useAuthStore = create((set, get) => ({
   user: null,
@@ -11,8 +16,8 @@ export const useAuthStore = create((set, get) => ({
 
   initializeAuth: async () => {
     try {
-      const savedToken = await AsyncStorage.getItem('statuspix_user_token');
-      const savedUser = await AsyncStorage.getItem('statuspix_user_data');
+      const savedToken = await getStorageItemWithFallback(AsyncStorage, 'user_token');
+      const savedUser = await getStorageItemWithFallback(AsyncStorage, 'user_data');
 
       if (savedToken && savedUser) {
         const parsed = JSON.parse(savedUser);
@@ -32,15 +37,16 @@ export const useAuthStore = create((set, get) => ({
           const res = await API.get('/auth/me');
           if (res.data && res.data.success) {
             set({ user: res.data.data });
-            await AsyncStorage.setItem('statuspix_user_data', JSON.stringify(res.data.data));
+            await AsyncStorage.setItem(STORAGE_KEYS.USER_TOKEN, savedToken);
+            await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(res.data.data));
             const { useCreationStore } = require('./useCreationStore');
             useCreationStore.getState().setDefaultUserNameText(res.data.data.name || '');
             useCreationStore.getState().setDefaultUserPhotoUri(res.data.data.profilePhoto || null);
           }
         } catch (e) {
           if (e.response && e.response.status === 401) {
-            await AsyncStorage.removeItem('statuspix_user_token');
-            await AsyncStorage.removeItem('statuspix_user_data');
+            await removeStorageItemBoth(AsyncStorage, 'user_token');
+            await removeStorageItemBoth(AsyncStorage, 'user_data');
             try {
               const { useCreationStore } = require('./useCreationStore');
               useCreationStore.getState().resetUserSession();
@@ -69,7 +75,7 @@ export const useAuthStore = create((set, get) => ({
         const photo = (u?.profilePhoto && u.profilePhoto.trim() !== '') ? u.profilePhoto.trim() : '';
         const cleanUser = { ...u, profilePhoto: photo };
         set({ user: cleanUser });
-        await AsyncStorage.setItem('statuspix_user_data', JSON.stringify(cleanUser));
+        await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(cleanUser));
         try {
           const { useCreationStore } = require('./useCreationStore');
           useCreationStore.getState().setDefaultUserNameText(cleanUser.name || '');
@@ -102,14 +108,14 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  verifyOtp: async (phoneNumber, countryCode = '+91', otp = '123456', name = '', isNewUser = false, email = '', profilePhoto = '') => {
+  verifyOtp: async (phoneNumber, countryCode = '+91', otp = '', name = '', isNewUser = false, email = '', profilePhoto = '') => {
     set({ isAuthenticating: true, error: null });
     try {
       const res = await API.post('/auth/verify-otp', { phoneNumber, countryCode, otp, name, email, isNewUser, profilePhoto });
       const { user, token } = res.data.data;
 
-      await AsyncStorage.setItem('statuspix_user_token', token);
-      await AsyncStorage.setItem('statuspix_user_data', JSON.stringify(user));
+      await AsyncStorage.setItem(STORAGE_KEYS.USER_TOKEN, token);
+      await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(user));
 
       const { useCreationStore } = require('./useCreationStore');
       useCreationStore.getState().setDefaultUserNameText(user?.name || '');
@@ -137,8 +143,8 @@ export const useAuthStore = create((set, get) => ({
       const { balanceSSEClient } = require('../services/balanceSSEClient');
       balanceSSEClient.disconnect();
     } catch (e) {}
-    await AsyncStorage.removeItem('statuspix_user_token');
-    await AsyncStorage.removeItem('statuspix_user_data');
+    await removeStorageItemBoth(AsyncStorage, 'user_token');
+    await removeStorageItemBoth(AsyncStorage, 'user_data');
     try {
       const { useCreationStore } = require('./useCreationStore');
       useCreationStore.getState().resetUserSession();
@@ -149,7 +155,7 @@ export const useAuthStore = create((set, get) => ({
   setUser: (userData) => {
     set({ user: userData });
     if (userData) {
-      AsyncStorage.setItem('statuspix_user_data', JSON.stringify(userData)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(userData)).catch(() => {});
       try {
         const { useCreationStore } = require('./useCreationStore');
         useCreationStore.getState().setDefaultUserNameText(userData.name || '');
@@ -168,7 +174,7 @@ export const useAuthStore = create((set, get) => ({
     if (currentUser) {
       const updatedUser = { ...currentUser, credits: Number(credits) };
       set({ user: updatedUser });
-      AsyncStorage.setItem('statuspix_user_data', JSON.stringify(updatedUser)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(updatedUser)).catch(() => {});
     }
   },
 
@@ -192,7 +198,7 @@ export const useAuthStore = create((set, get) => ({
           profilePhoto: nextPhoto,
         };
         set({ user: nextUser });
-        AsyncStorage.setItem('statuspix_user_data', JSON.stringify(nextUser)).catch(() => {});
+        AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(nextUser)).catch(() => {});
         try {
           const { useCreationStore } = require('./useCreationStore');
           useCreationStore.getState().setDefaultUserPhotoUri(nextPhoto || null);
@@ -211,7 +217,7 @@ export const useAuthStore = create((set, get) => ({
           : (serverUser?.profilePhoto !== undefined ? serverUser.profilePhoto : (updatedData.profilePhoto || ''));
         const mergedUser = { ...serverUser, profilePhoto: finalPhoto };
         set({ user: mergedUser });
-        await AsyncStorage.setItem('statuspix_user_data', JSON.stringify(mergedUser));
+        await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(mergedUser));
         try {
           const { useCreationStore } = require('./useCreationStore');
           useCreationStore.getState().setDefaultUserPhotoUri(finalPhoto || null);
@@ -240,7 +246,7 @@ export const useAuthStore = create((set, get) => ({
         const updatedList = [...existing, tid];
         const updatedUser = { ...currentUser, purchasedTemplates: updatedList };
         set({ user: updatedUser });
-        AsyncStorage.setItem('statuspix_user_data', JSON.stringify(updatedUser)).catch(() => {});
+        AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(updatedUser)).catch(() => {});
       }
     }
   },

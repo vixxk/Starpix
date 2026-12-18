@@ -3,6 +3,7 @@ const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const path = require('path');
 const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
+const { BRAND } = require('../config/brand');
 
 const isMockS3 = !process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID.includes('mock');
 
@@ -11,7 +12,7 @@ const isMockS3 = !process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID
 const getBucketName = () =>
   process.env.AWS_S3_BUCKET ||
   process.env.AWS_S3_BUCKET_NAME ||
-  'statuspix-media-bucket';
+  BRAND.s3BucketFallback;
 
 let s3Client = null;
 if (!isMockS3) {
@@ -85,7 +86,7 @@ const getSignedDownloadUrl = async (objectKeyOrUrl, expiresInSeconds = 300) => {
   if (isMockS3 || objectKeyOrUrl.startsWith('http')) {
     // Return direct URL or simulated signed URL with token parameter
     const separator = objectKeyOrUrl.includes('?') ? '&' : '?';
-    return `${objectKeyOrUrl}${separator}token=statuspix_signed_dev_${Date.now()}&expiresIn=${expiresInSeconds}`;
+    return `${objectKeyOrUrl}${separator}token=${BRAND.signedTokenPrefix}${Date.now()}&expiresIn=${expiresInSeconds}`;
   }
 
   const bucketName = getBucketName();

@@ -31,6 +31,7 @@ import { useCreationStore } from '../../src/store/useCreationStore';
 import { resolveMediaUrl } from '../../src/utils/media';
 import { SUPPORTED_LANGUAGES } from '../../src/i18n';
 import API, { getPublicWebUrl } from '../../src/utils/api';
+import { BRAND } from '../../src/constants/brand';
 
 function SettingItem({ icon, label, sublabel, badge, onPress, isLast = false, isDestructive = false }) {
   return (
@@ -151,7 +152,7 @@ export default function SettingsScreen() {
       await Share.share({
         message:
           t('share_app_message') ||
-          'Download StatusPix App for beautiful status, festival & greeting posts! https://play.google.com/store/apps/details?id=com.statuspix.app',
+          `Download ${BRAND.name} App for beautiful status, festival & greeting posts! ${BRAND.playStoreUrl}`,
       });
     } catch (err) {
       console.warn('Share app error:', err);
@@ -212,7 +213,7 @@ export default function SettingsScreen() {
 
                 <View style={styles.identity}>
                   <Text style={styles.userName} numberOfLines={1} ellipsizeMode="tail">
-                    {user.name || 'StatusPix User'}
+                    {user.name || BRAND.defaultUserName}
                   </Text>
                   <Text style={styles.userPhone}>{user.phoneNumber || '+91'}</Text>
                 </View>

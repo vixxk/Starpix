@@ -1,5 +1,5 @@
 {
-  "name": "statuspix-mobile",
+  "name": "starpix-mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
@@ -22,6 +22,7 @@
     "expo-file-system": "~58.0.13",
     "expo-font": "~58.0.11",
     "expo-haptics": "~58.0.7",
+    "expo-iap": "^6.7.3",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.15",

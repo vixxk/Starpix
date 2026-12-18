@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, Modal, StyleSheet, Animated, Pressable, Dimensions } from 'react-native';
+import { View, Text, Modal, StyleSheet, Animated, Pressable, Dimensions, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, FONTS } from '../constants/colors';
 import { fontScale, wp, hp } from '../utils/responsive';
 import API from '../utils/api';
 import { hapticSuccess } from '../utils/haptics';
+import {
+  POSTER_UNLOCK_SKU,
+  fetchPlayProducts,
+  purchaseGooglePlayProduct,
+  formatPlayBillingError,
+  isUserCancelledPlayError,
+} from '../services/playBilling';
 import AppButton from './AppButton';
 import PressableScale from './PressableScale';
 
@@ -18,6 +25,7 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
   const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [playPrice, setPlayPrice] = useState(null);
   const router = useRouter();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
@@ -42,6 +50,13 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
     if (visible) {
       setError(null);
       animateIn();
+      if (Platform.OS === 'android') {
+        fetchPlayProducts([POSTER_UNLOCK_SKU], 'in-app').then((products) => {
+          if (products?.[POSTER_UNLOCK_SKU]?.displayPrice) {
+            setPlayPrice(products[POSTER_UNLOCK_SKU].displayPrice);
+          }
+        });
+      }
     }
   }, [visible, animateIn]);
 
@@ -51,29 +66,48 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
 
   if (!template) return null;
 
+  const displayPriceLabel = playPrice || `₹${template.price || 49}`;
+
   const handleUnlockSingle = async () => {
     setLoading(true);
     setError(null);
     try {
-      // Backend createPayment auto-grants the entitlement in development mode
-      const res = await API.post('/payments/create', {
-        templateId: template._id,
-        amount: template.price || 49,
+      const { useAuthStore } = require('../store/useAuthStore');
+      const currentUser = useAuthStore.getState().user;
+      if (!currentUser) {
+        setError(t('login_required_to_purchase', { defaultValue: 'Please log in to purchase this template.' }));
+        return;
+      }
+
+      const { backendResult } = await purchaseGooglePlayProduct({
+        sku: POSTER_UNLOCK_SKU,
+        isConsumable: true,
+        preferredType: 'in-app',
+        userId: currentUser._id,
+        context: { templateId: template._id },
+        verifyWithBackend: async (googlePlay) => {
+          const res = await API.post('/payments/create', {
+            templateId: template._id,
+            googlePlay,
+          });
+          if (!res.data?.success) {
+            throw new Error(res.data?.message || 'Payment verification failed');
+          }
+          return res.data;
+        },
       });
 
-      if (res.data.success) {
-        hapticSuccess();
-        try {
-          const { useAuthStore } = require('../store/useAuthStore');
-          useAuthStore.getState().addPurchasedTemplate(template._id);
-        } catch (e) {}
-        animateOut(() => {
-          onSuccess && onSuccess(res.data.data);
-          onClose();
-        });
-      }
+      hapticSuccess();
+      useAuthStore.getState().addPurchasedTemplate(template._id);
+      animateOut(() => {
+        onSuccess && onSuccess(backendResult?.data);
+        onClose();
+      });
     } catch (err) {
-      setError((err.response && err.response.data && err.response.data.message) || 'Error processing unlock request. Please try again.');
+      if (isUserCancelledPlayError(err)) {
+        return;
+      }
+      setError(formatPlayBillingError(err, t));
     } finally {
       setLoading(false);
     }
@@ -113,7 +147,7 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
                   <Text style={styles.optionTitle}>{t('pay_to_unlock')}</Text>
                   <Text style={styles.optionDesc}>HD Export</Text>
                 </View>
-                <Text style={styles.optionPrice}>₹{template.price || 49}</Text>
+                <Text style={styles.optionPrice}>{displayPriceLabel}</Text>
               </View>
             </View>
 
@@ -140,7 +174,7 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
           </View>
 
           <AppButton
-            title={loading ? '...' : `${t('pay_to_unlock')} (₹${template.price || 49})`}
+            title={loading ? '...' : `${t('pay_to_unlock')} (${displayPriceLabel})`}
             onPress={handleUnlockSingle}
             loading={loading}
             style={{ marginTop: 20 }}
@@ -148,7 +182,9 @@ export default function PaywallModal({ visible, template, onClose, onSuccess }) 
 
           {error && <Text style={styles.errorText}>{error}</Text>}
 
-          <Text style={styles.devNotice}>⚡ Development Mode · Instant Auto-Unlock</Text>
+          <Text style={styles.devNotice}>
+            {t('play_billing_secure_note', { defaultValue: 'Secured by Google Play Billing' })}
+          </Text>
         </Animated.View>
       </View>
     </Modal>

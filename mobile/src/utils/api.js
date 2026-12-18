@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { BRAND, STORAGE_KEYS, getStorageItemWithFallback, removeStorageItemBoth } from '../constants/brand';
 
 const formatApiUrl = (url) => {
   if (!url) return '';
@@ -49,7 +50,7 @@ const getBaseUrl = () => {
 
 const API_BASE_URL = getBaseUrl();
 if (__DEV__) {
-  console.log(`[StatusPix Mobile API] Connecting to backend at: ${API_BASE_URL}`);
+  console.log(`[${BRAND.apiLogTag}] Connecting to backend at: ${API_BASE_URL}`);
 }
 
 const API = axios.create({
@@ -59,11 +60,11 @@ const API = axios.create({
 
 API.interceptors.request.use(async (config) => {
   try {
-    const token = await AsyncStorage.getItem('statuspix_user_token');
+    const token = await getStorageItemWithFallback(AsyncStorage, 'user_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    const lang = await AsyncStorage.getItem('statuspix_user_language');
+    const lang = await getStorageItemWithFallback(AsyncStorage, 'user_language');
     if (lang) {
       config.headers['Accept-Language'] = lang;
     }
@@ -77,8 +78,8 @@ API.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response && error.response.status === 401) {
-      await AsyncStorage.removeItem('statuspix_user_token');
-      await AsyncStorage.removeItem('statuspix_user_data');
+      await removeStorageItemBoth(AsyncStorage, 'user_token');
+      await removeStorageItemBoth(AsyncStorage, 'user_data');
       try {
         const { useAuthStore } = require('../store/useAuthStore');
         useAuthStore.getState().logout();
