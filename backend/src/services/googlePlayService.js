@@ -223,6 +223,32 @@ async function acknowledgeOneTimeProduct({ packageName, productId, purchaseToken
 }
 
 /**
+ * Consume a Google Play one-time consumable product server-side so it can be purchased again.
+ */
+async function consumeOneTimeProduct({ packageName, productId, purchaseToken, accessToken, fetchImpl = fetch }) {
+  const url = `${ANDROID_PUBLISHER_BASE_URL}/${encodeURIComponent(packageName)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`;
+  const result = await callPlayApi(url, accessToken, { method: 'POST', body: {}, fetchImpl });
+  return result.ok;
+}
+
+/**
+ * Best-effort server-side consumption after entitlement has been saved in MongoDB.
+ */
+async function consumeOneTimeProductIfNeeded({ packageName, productId, purchaseToken, fetchImpl = fetch }) {
+  const credentials = loadServiceAccountCredentials();
+  if (!credentials || !purchaseToken || !productId) return false;
+  const cleanPkg = (typeof packageName === 'string' && packageName.trim()) ? packageName.trim() : getExpectedPackageName();
+  const accessToken = await getAccessToken(credentials, fetchImpl);
+  return consumeOneTimeProduct({
+    packageName: cleanPkg,
+    productId: String(productId).trim(),
+    purchaseToken: String(purchaseToken).trim(),
+    accessToken,
+    fetchImpl,
+  });
+}
+
+/**
  * Verify a Google Play purchase token against the Google Play Developer API (androidpublisher v3).
  * Supports both one-time products ('inapp') and auto-renewing/prepaid subscriptions ('subs').
  */
@@ -398,5 +424,7 @@ module.exports = {
   verifyGooglePlayPurchase,
   acknowledgeSubscriptionIfNeeded,
   acknowledgeOneTimeProduct,
+  consumeOneTimeProduct,
+  consumeOneTimeProductIfNeeded,
 };
 

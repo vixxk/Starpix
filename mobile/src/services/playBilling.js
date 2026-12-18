@@ -271,6 +271,14 @@ export async function fetchPlayProducts(skus = [], preferredType = 'all') {
   return found;
 }
 
+function resolvePurchaseType(purchase, sku, fallbackType = 'in-app') {
+  const cached = getCachedPlayProduct(sku);
+  if (cached?.type === 'subs') return 'subs';
+  if (cached?.type === 'in-app' || cached?.type === 'inapp') return 'in-app';
+  if (purchase?.autoRenewingAndroid === true || purchase?.isAutoRenewing === true) return 'subs';
+  return fallbackType === 'subs' ? 'subs' : 'in-app';
+}
+
 function buildGooglePlayVerificationPayload(purchase, resolvedType) {
   return {
     purchaseToken: purchase?.purchaseToken || '',
@@ -336,8 +344,7 @@ async function handleIncomingPurchase(purchase) {
       clearTimeout(checkout.timeoutId);
 
       try {
-        const cached = getCachedPlayProduct(sku);
-        const resolvedType = cached?.type === 'subs' || purchase.autoRenewingAndroid != null ? 'subs' : checkout.productType || 'in-app';
+        const resolvedType = resolvePurchaseType(purchase, sku, checkout.productType || 'in-app');
         const googlePlay = buildGooglePlayVerificationPayload(purchase, resolvedType);
 
         const backendResult = await checkout.verifyWithBackend(googlePlay, purchase);
@@ -383,8 +390,7 @@ async function recoverSinglePurchase(purchase) {
 
   const sku = purchase.productId || '';
   const pendingCtx = await readPendingContext();
-  const resolvedType =
-    getCachedPlayProduct(sku)?.type === 'subs' || purchase.autoRenewingAndroid != null ? 'subs' : 'in-app';
+  const resolvedType = resolvePurchaseType(purchase, sku, 'in-app');
   const isConsumable = resolvedType !== 'subs';
   const googlePlay = buildGooglePlayVerificationPayload(purchase, resolvedType);
 

@@ -10,6 +10,7 @@ const {
   GooglePlayVerificationError,
   getExpectedPackageName,
   verifyGooglePlayPurchase,
+  consumeOneTimeProductIfNeeded,
 } = require('../services/googlePlayService');
 const { v4: uuidv4 } = require('uuid');
 const { BRAND } = require('../config/brand');
@@ -49,6 +50,8 @@ async function resolvePurchaseByTokenOrVerify({
   expectedProductId,
   payload,
   expectedPurchaseType = 'inapp',
+  strictPurchaseType = false,
+  allowSubsToInappFallback = false,
 }) {
   if (!payload.purchaseToken) {
     res.status(400).json({
@@ -83,13 +86,38 @@ async function resolvePurchaseByTokenOrVerify({
     }
   }
 
+  const requestedPurchaseType = strictPurchaseType
+    ? expectedPurchaseType
+    : payload.purchaseType || expectedPurchaseType;
+
   try {
-    const verified = await verifyGooglePlayPurchase({
-      productId: expectedProductId,
-      purchaseToken: payload.purchaseToken,
-      packageName: payload.packageName,
-      purchaseType: payload.purchaseType || expectedPurchaseType,
-    });
+    let verified;
+    try {
+      verified = await verifyGooglePlayPurchase({
+        productId: expectedProductId,
+        purchaseToken: payload.purchaseToken,
+        packageName: payload.packageName,
+        purchaseType: requestedPurchaseType,
+      });
+    } catch (verifyErr) {
+      // Older clients may mistakenly label one-time products as 'subs' when autoRenewingAndroid is false.
+      if (
+        allowSubsToInappFallback &&
+        requestedPurchaseType === 'subs' &&
+        verifyErr instanceof GooglePlayVerificationError &&
+        verifyErr.code === 'PLAY_SUBSCRIPTION_REJECTED' &&
+        verifyErr.statusCode === 400
+      ) {
+        verified = await verifyGooglePlayPurchase({
+          productId: expectedProductId,
+          purchaseToken: payload.purchaseToken,
+          packageName: payload.packageName,
+          purchaseType: 'inapp',
+        });
+      } else {
+        throw verifyErr;
+      }
+    }
     return { handled: false, existingPurchase: null, verified };
   } catch (err) {
     if (err instanceof GooglePlayVerificationError) {
@@ -125,6 +153,7 @@ const createPayment = asyncHandler(async (req, res) => {
     expectedProductId,
     payload,
     expectedPurchaseType: 'inapp',
+    strictPurchaseType: true,
   });
   if (check.handled) return;
 
@@ -225,6 +254,16 @@ const createPayment = asyncHandler(async (req, res) => {
     { $addToSet: { purchasedTemplates: templateId } },
     { new: true }
   );
+
+  try {
+    await consumeOneTimeProductIfNeeded({
+      packageName: check.verified.packageName,
+      productId: expectedProductId,
+      purchaseToken: payload.purchaseToken,
+    });
+  } catch (consumeErr) {
+    console.warn('[Payment] Server-side consume warning (poster_unlock):', consumeErr.message);
+  }
 
   res.status(200).json({
     success: true,
@@ -416,7 +455,8 @@ const subscribeVip = asyncHandler(async (req, res) => {
     userId,
     expectedProductId,
     payload: { ...payload, productId: payload.productId || expectedProductId },
-    expectedPurchaseType: payload.purchaseType || 'inapp',
+    expectedPurchaseType: 'inapp',
+    allowSubsToInappFallback: true,
   });
   if (check.handled) return;
 
@@ -565,6 +605,18 @@ const subscribeVip = asyncHandler(async (req, res) => {
     await user.save();
   }
 
+  if (check.verified?.purchaseType === 'inapp') {
+    try {
+      await consumeOneTimeProductIfNeeded({
+        packageName: check.verified.packageName,
+        productId: expectedProductId,
+        purchaseToken: payload.purchaseToken,
+      });
+    } catch (consumeErr) {
+      console.warn('[Payment] Server-side consume warning (vip):', consumeErr.message);
+    }
+  }
+
   res.status(200).json({
     success: true,
     message: `Subscribed to ${plan.name} successfully`,
@@ -630,6 +682,7 @@ const buyCredits = asyncHandler(async (req, res) => {
     expectedProductId,
     payload: { ...payload, productId: payload.productId || expectedProductId },
     expectedPurchaseType: 'inapp',
+    strictPurchaseType: true,
   });
   if (check.handled) return;
 
@@ -733,6 +786,16 @@ const buyCredits = asyncHandler(async (req, res) => {
     } catch (sseErr) {
       console.warn('[Payment] SSE broadcast error:', sseErr.message);
     }
+  }
+
+  try {
+    await consumeOneTimeProductIfNeeded({
+      packageName: check.verified.packageName,
+      productId: expectedProductId,
+      purchaseToken: payload.purchaseToken,
+    });
+  } catch (consumeErr) {
+    console.warn('[Payment] Server-side consume warning (credits):', consumeErr.message);
   }
 
   res.status(200).json({
