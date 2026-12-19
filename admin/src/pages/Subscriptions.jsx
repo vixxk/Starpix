@@ -11,8 +11,13 @@ import { BRAND } from '../config/brand';
 import TableScroll from '../components/TableScroll';
 import ModalPortal from '../components/ModalPortal';
 import { resolveMediaUrl } from '../utils/media';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import {
   Crown,
+  ShieldSlash,
   MagnifyingGlass,
   FunnelSimple,
   ArrowClockwise,
@@ -28,6 +33,7 @@ import {
   X,
   Sparkle,
   Tag,
+  Printer,
 } from '@phosphor-icons/react';
 
 export default function SubscriptionsPage() {
@@ -39,6 +45,7 @@ export default function SubscriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,6 +64,7 @@ export default function SubscriptionsPage() {
           limit: 10,
           status: statusFilter,
           search,
+          ...getDateFilterParams(dateFilter),
         },
       });
 
@@ -78,11 +86,11 @@ export default function SubscriptionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, toast]);
+  }, [statusFilter, search, dateFilter, toast]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, dateFilter]);
 
   useEffect(() => {
     fetchSubscriptions(page);
@@ -95,81 +103,102 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      {/* Page Header */}
-      <PageHead
-        icon={<Crown className="w-6 h-6 text-amber-500" weight="duotone" />}
-        title={currentTab === 'plans' ? 'Subscription Plans & Paywall' : 'User Subscriptions'}
-        subtitle={
-          currentTab === 'plans'
-            ? 'Configure mobile subscription packs, hero posters, and VIP benefits checklist'
-            : `Showing page ${pagination.page} of ${pagination.totalPages} (${summary.totalSubscriptions} total subscribers)`
-        }
-        actions={
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            {currentTab === 'plans' ? (
-              <button
-                type="button"
-                onClick={() => setSearchParams({ tab: 'subscribers' })}
-                className="btn-secondary w-full sm:w-auto flex items-center justify-center gap-1.5"
-              >
-                <Crown className="w-4 h-4" weight="bold" />
-                View Subscribers List
-              </button>
-            ) : (
-              <>
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        {/* Page Header */}
+        <PageHead
+          icon={<Crown className="w-6 h-6 text-amber-500" weight="duotone" />}
+          title={currentTab === 'plans' ? 'Subscription Plans & Paywall' : 'User Subscriptions'}
+          subtitle={
+            currentTab === 'plans'
+              ? 'Configure mobile subscription packs, hero posters, and VIP benefits checklist'
+              : `Showing page ${pagination.page} of ${pagination.totalPages} (${summary.totalSubscriptions} total subscribers)`
+          }
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              {currentTab === 'plans' ? (
                 <button
                   type="button"
-                  onClick={() => setSearchParams({ tab: 'plans' })}
-                  className="btn-primary w-full sm:w-auto flex items-center justify-center gap-1.5"
-                >
-                  <Tag className="w-4 h-4" weight="bold" />
-                  Configure Plans & Paywall
-                </button>
-                <button
-                  onClick={() => fetchSubscriptions(page)}
+                  onClick={() => setSearchParams({ tab: 'subscribers' })}
                   className="btn-secondary w-full sm:w-auto flex items-center justify-center gap-1.5"
                 >
-                  <ArrowClockwise className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                  Refresh Data
+                  <Crown className="w-4 h-4" weight="bold" />
+                  View Subscribers List
                 </button>
-              </>
-            )}
-          </div>
-        }
-      />
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => printFilteredPage('landscape')}
+                    disabled={loading || subscriptions.length === 0}
+                    className="btn-secondary w-full sm:w-auto flex items-center justify-center gap-1.5"
+                  >
+                    <Printer className="w-4 h-4" weight="bold" />
+                    Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchParams({ tab: 'plans' })}
+                    className="btn-primary w-full sm:w-auto flex items-center justify-center gap-1.5"
+                  >
+                    <Tag className="w-4 h-4" weight="bold" />
+                    Configure Plans & Paywall
+                  </button>
+                  <button
+                    onClick={() => fetchSubscriptions(page)}
+                    className="btn-secondary w-full sm:w-auto flex items-center justify-center gap-1.5"
+                  >
+                    <ArrowClockwise className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                    Refresh Data
+                  </button>
+                </>
+              )}
+            </div>
+          }
+        />
 
-      {/* Top Level Section Tabs: Subscribers vs Plans & Paywall */}
-      <div className="flex border-b-2 border-ink bg-paper-100 p-1.5 gap-2 rounded-[2px]">
-        <button
-          type="button"
-          onClick={() => setSearchParams({ tab: 'subscribers' })}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
-            currentTab !== 'plans'
-              ? 'bg-ink text-paper-50 shadow-hard'
-              : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
-          }`}
-        >
-          <Crown className="w-4 h-4" weight={currentTab !== 'plans' ? 'fill' : 'bold'} />
-          All Subscribers ({summary.totalSubscriptions})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSearchParams({ tab: 'plans' })}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
-            currentTab === 'plans'
-              ? 'bg-ink text-paper-50 shadow-hard'
-              : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
-          }`}
-        >
-          <Tag className="w-4 h-4" weight={currentTab === 'plans' ? 'fill' : 'bold'} />
-          Subscription Plans, Posters & Checklist
-        </button>
+        {/* Top Level Section Tabs: Subscribers vs Plans & Paywall */}
+        <div className="flex border-b-2 border-ink bg-paper-100 p-1.5 gap-2 rounded-[2px]">
+          <button
+            type="button"
+            onClick={() => setSearchParams({ tab: 'subscribers' })}
+            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+              currentTab !== 'plans'
+                ? 'bg-ink text-paper-50 shadow-hard'
+                : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
+            }`}
+          >
+            <Crown className="w-4 h-4" weight={currentTab !== 'plans' ? 'fill' : 'bold'} />
+            All Subscribers ({summary.totalSubscriptions})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchParams({ tab: 'plans' })}
+            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+              currentTab === 'plans'
+                ? 'bg-ink text-paper-50 shadow-hard'
+                : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
+            }`}
+          >
+            <Tag className="w-4 h-4" weight={currentTab === 'plans' ? 'fill' : 'bold'} />
+            Subscription Plans, Posters & Checklist
+          </button>
+        </div>
       </div>
 
       {currentTab === 'plans' ? (
         <Pricing embedded={true} />
       ) : (
-        <>
+        <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+          <PrintHeader
+            title="User Subscriptions"
+            subtitle="Filtered VIP memberships & subscription activity"
+            filters={[
+              { label: 'Date', value: formatDateFilterSummary(dateFilter) },
+              statusFilter !== 'all' ? { label: 'Status', value: statusFilter.toUpperCase() } : null,
+              search ? { label: 'Search', value: search } : null,
+            ]}
+            count={subscriptions.length}
+          />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -201,33 +230,36 @@ export default function SubscriptionsPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
-        {/* Search */}
-        <div className="flex-1 relative">
-          <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search subscribed user by name or phone number..."
-            className="input pl-10"
-          />
-        </div>
+      <div className="panel p-2.5 sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          {/* Search */}
+          <div className="flex-1 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search subscribed user by name or phone number..."
+              className="input pl-10"
+            />
+          </div>
 
-        {/* Status filter */}
-        <div className="relative">
-          <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="select pl-10 sm:w-48 font-bold text-xs uppercase"
-          >
-            <option value="all">All Statuses</option>
-            <option value="active">Active VIP</option>
-            <option value="expired">Expired</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          {/* Status filter */}
+          <div className="relative">
+            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select pl-10 sm:w-48 font-bold text-xs uppercase"
+            >
+              <option value="all">All Statuses</option>
+              <option value="active">Active VIP</option>
+              <option value="expired">Expired</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
         </div>
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* Subscriptions Table */}
@@ -249,7 +281,7 @@ export default function SubscriptionsPage() {
                   <th>Subscribed Date</th>
                   <th>Total Purchases / Spent</th>
                   <th>Latest Transaction</th>
-                  <th className="text-right">Actions</th>
+                  <th className="text-right print:hidden">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -365,13 +397,24 @@ export default function SubscriptionsPage() {
                       </td>
 
                       {/* Action */}
-                      <td className="text-right">
-                        <button
-                          onClick={() => handleOpenVipModal(u)}
-                          className={`btn-xs ${isActive ? 'bg-red-500/10 text-red-600 border-red-500/30 hover:bg-red-500/20' : 'btn-primary'}`}
-                        >
-                          {isActive ? 'Revoke VIP' : 'Grant VIP'}
-                        </button>
+                      <td className="text-right print:hidden">
+                        {isActive ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenVipModal(u)}
+                            className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                          >
+                            <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenVipModal(u)}
+                            className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                          >
+                            <Crown className="w-3.5 h-3.5" weight="fill" /> Grant VIP
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -381,13 +424,17 @@ export default function SubscriptionsPage() {
           </TableScroll>
 
           {/* Pagination */}
-          <Pagination
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            limit={pagination.limit}
-            onPageChange={(newPage) => setPage(newPage)}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              limit={pagination.limit}
+              onPageChange={(newPage) => setPage(newPage)}
+            />
+          </div>
+        </div>
+      )}
         </div>
       )}
 
@@ -462,8 +509,6 @@ export default function SubscriptionsPage() {
             </div>
           </div>
         </ModalPortal>
-      )}
-        </>
       )}
     </div>
   );

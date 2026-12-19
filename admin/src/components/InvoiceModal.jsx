@@ -10,6 +10,7 @@ import {
   Clock,
   XCircle,
   Crown,
+  Sparkle,
   Fingerprint,
   DeviceMobile,
   UserCircle,
@@ -18,14 +19,104 @@ import {
 const inr = (n) =>
   '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const formatDate = (d) =>
-  new Date(d).toLocaleString('en-IN', {
+const formatDate = (d) => {
+  if (!d) return '—';
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return dt.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+};
+
+export function formatProvider(provider) {
+  const key = String(provider || '').trim().toLowerCase();
+  if (key === 'google_play' || key === 'play') return 'Google Play';
+  if (key === 'apple' || key === 'app_store' || key === 'apple_iap') return 'Apple App Store';
+  if (key === 'development' || key === 'dev' || key === 'mock') return 'Development / Sandbox';
+  if (key === 'admin') return 'Admin Grant';
+  if (key === 'razorpay') return 'Razorpay';
+  if (key === 'upi') return 'UPI';
+  return provider ? String(provider).replace(/_/g, ' ') : 'Google Play';
+}
+
+export function formatDisplayPhone(rawPhone, countryCode = '+91') {
+  if (!rawPhone) return '—';
+  const clean = String(rawPhone).trim();
+  if (!clean) return '—';
+  if (clean.startsWith('+')) return clean;
+  return `${countryCode || '+91'} ${clean}`;
+}
+
+export function resolveInvoiceMeta(purchase) {
+  const productId = String(purchase?.productId || '').trim();
+  const type = String(purchase?.purchaseType || '').trim().toLowerCase();
+  const isCreditPack =
+    type === 'ai_credits_pack' || /^credits_/i.test(productId);
+  const isVipSub =
+    type === 'vip_subscription' ||
+    /^vip_/i.test(productId) ||
+    productId === 'starpix_vip_unlock' ||
+    productId === 'statuspix_vip_unlock';
+
+  if (isCreditPack) {
+    const title = purchase?.planName || 'AI Credits Pack';
+    const parts = ['AI Credits Pack'];
+    if (purchase?.planId) parts.push(`${purchase.planId} pack`);
+    if (productId) parts.push(productId);
+    return {
+      category: 'credits',
+      headerSub: 'AI Credits Pack',
+      itemTitle: title,
+      itemSub: parts.join(' · '),
+      freeLabel: 'COMPLIMENTARY CREDITS · NO CHARGE',
+      showAssetPreview: false,
+      assetUrl: null,
+    };
+  }
+
+  if (isVipSub || !purchase?.templateId) {
+    const title = purchase?.planName || 'VIP Subscription Pass';
+    const parts = ['VIP Subscription Plan'];
+    if (purchase?.planId) parts.push(`${purchase.planId} pass`);
+    if (productId) parts.push(productId);
+    return {
+      category: 'vip',
+      headerSub: 'VIP Subscription',
+      itemTitle: title,
+      itemSub: parts.join(' · '),
+      freeLabel: 'COMPLIMENTARY VIP · NO CHARGE',
+      showAssetPreview: false,
+      assetUrl: null,
+    };
+  }
+
+  const tpl = purchase?.templateId;
+  const tplAccessLabel =
+    {
+      free: 'Free Template',
+      premium: 'Premium Template',
+      paid: 'Paid Template',
+      vip: 'VIP Template',
+    }[tpl?.accessType] || 'Legacy Template Purchase';
+  const parts = [tplAccessLabel];
+  if (productId) parts.push(productId);
+  const assetUrl =
+    purchase?.finalAssetUrl || tpl?.thumbnail || tpl?.previewAsset || tpl?.mainMedia || null;
+
+  return {
+    category: 'template',
+    headerSub: 'Digital Template',
+    itemTitle: tpl?.name || purchase?.planName || 'Status Template',
+    itemSub: parts.join(' · '),
+    freeLabel: 'FREE ITEM · NO CHARGE',
+    showAssetPreview: Boolean(assetUrl),
+    assetUrl,
+  };
+}
 
 function StatusStamp({ status }) {
   if (status === 'successful') {
@@ -50,17 +141,24 @@ function StatusStamp({ status }) {
 }
 
 function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
-  const amount = Number(purchase?.amount) || 0;
+  const amount = Math.max(0, Number(purchase?.amount) || 0);
   const taxable = Math.round((amount / 1.18) * 100) / 100;
   const gst = Math.round((amount - taxable) * 100) / 100;
   const cgst = Math.round((gst / 2) * 100) / 100;
   const sgst = Math.round((gst - cgst) * 100) / 100;
 
-  const invoiceNo = `INV/${purchase?.transactionId || '—'}`;
-  const userPhone = purchase?.userId?.phoneNumber || '—';
-  const countryCode = purchase?.userId?.countryCode || '+91';
-  const templateName = purchase?.templateId?.name || 'Status Template';
+  const meta = resolveInvoiceMeta(purchase);
+  const txId = purchase?.transactionId || '—';
+  const orderId = purchase?.orderId && purchase.orderId !== purchase.transactionId ? purchase.orderId : null;
+  const invoiceNo = `INV/${purchase?.orderId || purchase?.transactionId || '—'}`;
+  const userObj = typeof purchase?.userId === 'object' && purchase?.userId !== null ? purchase.userId : null;
+  const displayPhone = formatDisplayPhone(userObj?.phoneNumber, userObj?.countryCode);
+  const userEmail = userObj?.email || '';
+  const uid = userObj?._id || (typeof purchase?.userId === 'string' ? purchase.userId : '—');
   const issuedAt = purchase?.createdAt || Date.now();
+  const providerLabel = formatProvider(purchase?.paymentProvider);
+  const currency = purchase?.currency || 'INR';
+  const status = purchase?.status || 'successful';
 
   return (
     <div id={isPrintArea ? 'invoice-print-area' : undefined} className="bg-white text-ink">
@@ -68,7 +166,11 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
       <div className="invoice-ink-slab break-inside-avoid bg-ink text-paper-50 px-7 py-5 flex items-center justify-between border-b-2 border-ink">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 bg-flame-500 border-2 border-paper-100 flex items-center justify-center">
-            <Crown className="w-5 h-5 text-ink" weight="fill" />
+            {meta.category === 'credits' ? (
+              <Sparkle className="w-5 h-5 text-ink" weight="fill" />
+            ) : (
+              <Crown className="w-5 h-5 text-ink" weight="fill" />
+            )}
           </div>
           <div>
             <h4 className="display text-2xl text-white leading-none tracking-wide">{BRAND.upper}</h4>
@@ -78,9 +180,9 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
           </div>
         </div>
         <div className="text-right">
-          <p className="display text-3xl text-white tracking-wide">INVOICE</p>
-          <p className="font-mono text-[10px] text-paper-100/70 uppercase tracking-widest mt-1">
-            Template Unlock
+          <p className="display text-3xl text-white tracking-wide">TAX INVOICE</p>
+          <p className="font-mono text-[10px] text-paper-100/80 uppercase tracking-widest mt-1">
+            {meta.headerSub}
           </p>
         </div>
       </div>
@@ -91,7 +193,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
         <div>
           <p className="label !text-ink/60 mb-2">Billed By</p>
           <p className="font-bold text-ink text-sm">{BRAND.digitalMediaName}</p>
-          <p className="text-xs text-ink-mute mt-1">Mobile Status &amp; Creative Quote Platform</p>
+          <p className="text-xs text-ink-mute mt-1">Mobile Status &amp; AI Creative Platform</p>
           <p className="text-xs text-ink-mute">{BRAND.supportEmail}</p>
         </div>
 
@@ -100,32 +202,29 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
           <p className="label !text-ink/60 mb-2 flex items-center gap-1.5">
             <UserCircle className="w-3.5 h-3.5" /> Billed To
           </p>
-          <p className="font-bold text-ink text-sm">{purchase?.userId?.name || BRAND.defaultUserName}</p>
-          <p className="font-mono text-xs text-ink-mute mt-1">
-            {countryCode} {userPhone}
-          </p>
-          <p className="font-mono text-[10px] text-ink-mute mt-0.5">
-            UID · {purchase?.userId?._id || '—'}
-          </p>
+          <p className="font-bold text-ink text-sm">{userObj?.name || BRAND.defaultUserName}</p>
+          <p className="font-mono text-xs text-ink-mute mt-1">{displayPhone}</p>
+          {userEmail && <p className="text-xs text-ink-mute mt-0.5 break-all">{userEmail}</p>}
+          <p className="font-mono text-[10px] text-ink-mute mt-0.5 break-all">UID · {uid}</p>
         </div>
 
         {/* Invoice meta */}
-        <div className="col-span-2 grid grid-cols-4 gap-4 pt-1 grid-meta-info">
-          <div>
+        <div className="col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1 grid-meta-info">
+          <div className="min-w-0">
             <p className="label !text-ink/60 mb-1">Invoice No.</p>
-            <p className="font-mono text-xs font-bold text-ink">{invoiceNo}</p>
+            <p className="font-mono text-xs font-bold text-ink break-all">{invoiceNo}</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="label !text-ink/60 mb-1">Issue Date</p>
             <p className="font-mono text-xs font-semibold text-ink-soft">{formatDate(issuedAt)}</p>
           </div>
-          <div>
-            <p className="label !text-ink/60 mb-1">Transaction</p>
-            <p className="font-mono text-xs font-bold text-ink">{purchase?.transactionId || '—'}</p>
+          <div className="min-w-0">
+            <p className="label !text-ink/60 mb-1">{orderId ? 'Order ID' : 'Transaction ID'}</p>
+            <p className="font-mono text-xs font-bold text-ink break-all">{orderId || txId}</p>
           </div>
           <div>
             <p className="label !text-ink/60 mb-1">Status</p>
-            <StatusStamp status={purchase?.status || 'successful'} />
+            <StatusStamp status={status} />
           </div>
         </div>
       </div>
@@ -153,51 +252,37 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
           <tbody>
             <tr>
               <td className="px-3 py-3 border-2 border-ink/20">
-                <p className="font-semibold text-ink">{templateName}</p>
-                <p className="text-[11px] text-ink-mute mt-0.5 capitalize">
-                  {{
-                    free: 'Free Template',
-                    premium: 'Premium Template Unlock',
-                    paid: 'Paid Template Unlock',
-                    vip: 'VIP Exclusive Template',
-                  }[purchase?.templateId?.accessType] || 'Premium Template Unlock'}{' '}
-                  · {purchase?.productId || BRAND.singleUnlockFallbackId}
-                </p>
+                <p className="font-semibold text-ink">{meta.itemTitle}</p>
+                <p className="text-[11px] text-ink-mute mt-0.5 break-all">{meta.itemSub}</p>
               </td>
               <td className="text-center px-3 py-3 border-2 border-ink/20 font-bold text-ink">1</td>
               <td className="text-right px-3 py-3 border-2 border-ink/20 font-semibold text-ink tabular-nums">
-                {inr(taxable)}
+                {inr(amount > 0 ? taxable : 0)}
               </td>
               <td className="text-right px-3 py-3 border-2 border-ink/20 font-semibold text-ink tabular-nums">
-                {inr(taxable)}
+                {inr(amount > 0 ? taxable : 0)}
               </td>
             </tr>
           </tbody>
         </table>
 
-        {/* Generated AI Content Preview Block for Non-Zero Costings */}
-        {amount > 0 && (
+        {/* Preview block only for legacy template purchases that actually carry a real asset */}
+        {amount > 0 && meta.showAssetPreview && meta.assetUrl && (
           <div className="mt-4 p-3 bg-paper-50 border-2 border-ink rounded-[2px] flex items-center gap-3.5">
             <div className="w-14 aspect-[9/14] bg-ink border-2 border-ink overflow-hidden shrink-0 flex items-center justify-center">
               <img
-                src={purchase?.finalAssetUrl || purchase?.templateId?.thumbnail || purchase?.templateId?.previewAsset || purchase?.templateId?.mainMedia || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80'}
-                alt="Generated AI Content"
+                src={meta.assetUrl}
+                alt={meta.itemTitle}
                 className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80';
-                }}
               />
             </div>
             <div className="flex-1 min-w-0">
               <span className="inline-block px-1.5 py-0.5 bg-flame-500 text-ink font-mono text-[9px] font-bold uppercase tracking-wider border border-ink">
-                Generated AI Content Asset
+                Digital Template Asset
               </span>
-              <p className="font-bold text-ink text-xs truncate mt-1">
-                {templateName}
-              </p>
+              <p className="font-bold text-ink text-xs truncate mt-1">{meta.itemTitle}</p>
               <p className="text-[10px] text-ink-mute font-mono truncate mt-0.5">
-                Licensed High-Resolution Asset · Ref: {purchase?.transactionId || '—'}
+                Ref: {txId}
               </p>
             </div>
           </div>
@@ -221,38 +306,43 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
                   <span className="font-semibold tabular-nums">{inr(sgst)}</span>
                 </div>
                 <div className="flex items-center justify-between !bg-ink !text-white px-4 py-3 border-2 border-ink mt-1">
-                  <span className="font-bold text-sm tracking-wide !text-white uppercase">Total Paid</span>
+                  <span className="font-bold text-sm tracking-wide !text-white uppercase">
+                    {status === 'successful' ? 'Total Paid' : 'Order Total'}
+                  </span>
                   <span className="font-mono text-lg font-bold tracking-wide !text-white tabular-nums">{inr(amount)}</span>
                 </div>
                 <p className="text-[10px] text-ink-mute text-right pt-0.5">
-                  Inclusive of all taxes · {purchase?.currency || 'INR'}
+                  Inclusive of 18% GST · {currency}
                 </p>
               </>
             ) : (
               <div className="flex items-center justify-center bg-emerald-100 text-emerald-900 border-2 border-emerald-700 px-4 py-3">
-                <span className="display text-sm tracking-wide">FREE UNLOCK · NO CHARGE</span>
+                <span className="display text-xs tracking-wide text-center">{meta.freeLabel}</span>
               </div>
             )}
           </div>
         </div>
 
         {/* Payment trail */}
-        <div className="mt-6 pt-4 border-t-2 border-ink/15 grid grid-cols-4 gap-4 grid-trail">
+        <div className="mt-6 pt-4 border-t-2 border-ink/15 grid grid-cols-2 sm:grid-cols-4 gap-4 grid-trail">
           <div>
             <p className="label !text-ink/60 mb-1">Provider</p>
-            <p className="text-xs font-semibold text-ink-soft capitalize">
-              {purchase?.paymentProvider || 'In-App Purchase'}
-            </p>
+            <p className="text-xs font-semibold text-ink-soft">{providerLabel}</p>
           </div>
           <div>
-            <p className="label !text-ink/60 mb-1">Payment</p>
-            <p className="font-mono text-xs font-semibold text-ink-soft">{purchase?.status || 'successful'}</p>
+            <p className="label !text-ink/60 mb-1">Payment Status</p>
+            <p className="font-mono text-xs font-semibold text-ink-soft capitalize">{status}</p>
           </div>
           <div className="col-span-2">
             <p className="label !text-ink/60 mb-1 flex items-center gap-1.5">
               <Fingerprint className="w-3 h-3" /> Transaction Ref
             </p>
-            <p className="font-mono text-xs font-semibold text-ink-soft break-all">{purchase?.transactionId || '—'}</p>
+            <p className="font-mono text-xs font-semibold text-ink-soft break-all">{txId}</p>
+            {orderId && (
+              <p className="font-mono text-[10px] text-ink-mute break-all mt-0.5">
+                Order: {orderId}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -270,19 +360,13 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
   );
 }
 
-/**
- * Single unified invoice modal component.
- * On desktop screen: renders preview inside interactive modal card.
- * On mobile screen: hidden from UI backdrop.
- * For printing: renders a SINGLE off-screen invoice target (id="invoice-print-area")
- * to prevent duplicate printing across desktop and mobile.
- */
 export default function InvoiceModal({ purchase, onClose }) {
   const [copied, setCopied] = useState(false);
 
   const copyId = () => {
-    if (!purchase?.transactionId) return;
-    navigator.clipboard?.writeText(purchase.transactionId).then(() => {
+    const ref = purchase?.transactionId || purchase?.orderId;
+    if (!ref) return;
+    navigator.clipboard?.writeText(ref).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     });
@@ -293,8 +377,15 @@ export default function InvoiceModal({ purchase, onClose }) {
   return (
     <ModalPortal>
       {/* Desktop Viewport Modal Overlay (Screen-only; print:hidden prevents duplication) */}
-      <div className="fixed inset-0 z-[100] bg-ink/70 hidden sm:flex items-center justify-center p-4 overflow-y-auto print:hidden">
-        <div id="invoice-modal-card" className="modal-card max-w-3xl">
+      <div
+        className="fixed inset-0 z-[120] bg-ink/70 hidden sm:flex items-center justify-center p-4 overflow-y-auto print:hidden"
+        onClick={onClose}
+      >
+        <div
+          id="invoice-modal-card"
+          className="modal-card max-w-3xl"
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* Toolbar */}
           <div className="px-6 py-4 border-b-2 border-ink flex items-center justify-between bg-ink">
             <h3 className="display text-lg text-paper-50 flex items-center gap-2.5">
@@ -337,7 +428,7 @@ export default function InvoiceModal({ purchase, onClose }) {
         </div>
       </div>
 
-      {/* Single Unified Print Container (Off-screen at w-768px, left -9999px) */}
+      {/* Single Unified Print Container */}
       <div className="fixed top-0 -left-[9999px] w-[768px] bg-white pointer-events-none print:static print:left-auto print:top-auto print:w-full print:pointer-events-auto">
         <InvoiceDocumentContent purchase={purchase} isPrintArea={true} />
       </div>

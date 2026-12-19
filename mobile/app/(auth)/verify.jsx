@@ -9,7 +9,9 @@ import {
   TouchableOpacity,
   ScrollView,
   Linking,
+  AppState,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +36,8 @@ export default function VerifyScreen() {
   // 6 separate digits
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const inputRefs = useRef([]);
+  const lastAutoPastedRef = useRef('');
+  const appStateRef = useRef(AppState.currentState);
 
   const [alertMessage, setAlertMessage] = useState(null);
   const [resendTimer, setResendTimer] = useState(24);
@@ -56,6 +60,48 @@ export default function VerifyScreen() {
     };
   }, [resendTimer]);
 
+  // Auto-paste 6-digit OTP from clipboard when screen opens or user returns from SMS app
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+
+    let cancelled = false;
+    const tryAutoPasteFromClipboard = async () => {
+      try {
+        const hasText = await Clipboard.hasStringAsync();
+        if (!hasText || cancelled) return;
+
+        const text = await Clipboard.getStringAsync();
+        if (!text || cancelled) return;
+
+        const match = String(text).match(/\b(\d{6})\b/);
+        const code = match ? match[1] : '';
+        if (!code || code === lastAutoPastedRef.current) return;
+
+        lastAutoPastedRef.current = code;
+        setDigits(code.split(''));
+        inputRefs.current[5]?.focus();
+        hapticTap();
+      } catch (_) {
+        // Ignore clipboard permission denials or transient OS errors
+      }
+    };
+
+    tryAutoPasteFromClipboard();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prevState.match(/inactive|background/) && nextState === 'active') {
+        tryAutoPasteFromClipboard();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, []);
+
   // Mask phone number: e.g. +91 98XXXXXX21
   const maskedPhone = React.useMemo(() => {
     const raw = String(phone || '').replace(/[^0-9]/g, '');
@@ -68,24 +114,36 @@ export default function VerifyScreen() {
   }, [phone, countryCode]);
 
   const handleDigitChange = (val, index) => {
-    // If user pasted a multi-digit string
-    const cleaned = val.replace(/[^0-9]/g, '');
-    if (cleaned.length > 1) {
-      const newDigits = [...digits];
+    const raw = String(val || '');
+    const sixDigitMatch = raw.match(/\b(\d{6})\b/);
+    const cleaned = raw.replace(/[^0-9]/g, '');
+
+    // If user pasted a full SMS message or 6-digit OTP
+    if (sixDigitMatch || cleaned.length > 2 || (cleaned.length > 1 && !digits[index])) {
+      const code = sixDigitMatch ? sixDigitMatch[1] : cleaned.slice(0, 6);
+      const newDigits = ['', '', '', '', '', ''];
       for (let i = 0; i < 6; i++) {
-        newDigits[i] = cleaned[i] || '';
+        newDigits[i] = code[i] || '';
       }
       setDigits(newDigits);
-      const nextFocus = Math.min(cleaned.length, 5);
+      const nextFocus = Math.min(Math.max(code.length - 1, 0), 5);
       inputRefs.current[nextFocus]?.focus();
       return;
     }
 
+    // Normal single-digit typing (handles replacing an existing digit when maxLength={6})
+    let single = cleaned;
+    if (cleaned.length === 2 && digits[index]) {
+      single = cleaned.startsWith(digits[index]) ? cleaned[1] : cleaned[0];
+    } else if (cleaned.length > 1) {
+      single = cleaned.slice(-1);
+    }
+
     const newDigits = [...digits];
-    newDigits[index] = cleaned;
+    newDigits[index] = single;
     setDigits(newDigits);
 
-    if (cleaned && index < 5) {
+    if (single && index < 5) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -189,7 +247,9 @@ export default function VerifyScreen() {
                     onChangeText={(val) => handleDigitChange(val, idx)}
                     onKeyPress={(e) => handleKeyPress(e, idx)}
                     keyboardType="number-pad"
-                    maxLength={1}
+                    textContentType={idx === 0 ? 'oneTimeCode' : 'none'}
+                    autoComplete={idx === 0 ? 'sms-otp' : 'off'}
+                    maxLength={6}
                     selectTextOnFocus
                     style={styles.digitInput}
                   />

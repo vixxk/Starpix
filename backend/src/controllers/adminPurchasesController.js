@@ -1,5 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const Purchase = require('../models/Purchase');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 // @desc    Get all transactions / purchases for Admin Panel
 // @route   GET /api/admin/purchases
@@ -7,13 +8,15 @@ const Purchase = require('../models/Purchase');
 const getAllPurchases = asyncHandler(async (req, res) => {
   const { search, status } = req.query;
 
-  let query = {};
-  if (status) {
+  const query = {
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
+  if (status && status !== 'all') {
     query.status = status;
   }
 
   const purchases = await Purchase.find(query)
-    .populate('userId', 'name phoneNumber isPremium')
+    .populate('userId', 'name phoneNumber countryCode email isPremium')
     .populate('templateId', 'name thumbnail price accessType previewAsset mainMedia')
     .sort({ createdAt: -1 });
 
@@ -24,8 +27,10 @@ const getAllPurchases = asyncHandler(async (req, res) => {
     filtered = purchases.filter(
       (p) =>
         p.transactionId?.toLowerCase().includes(term) ||
+        p.orderId?.toLowerCase().includes(term) ||
         p.userId?.name?.toLowerCase().includes(term) ||
         p.userId?.phoneNumber?.includes(term) ||
+        p.userId?.email?.toLowerCase().includes(term) ||
         p.templateId?.name?.toLowerCase().includes(term) ||
         p.planName?.toLowerCase().includes(term) ||
         p.planId?.toLowerCase().includes(term) ||
@@ -38,6 +43,8 @@ const getAllPurchases = asyncHandler(async (req, res) => {
     .reduce((acc, p) => acc + (p.amount || 0), 0);
 
   const successfulCount = filtered.filter((p) => p.status === 'successful').length;
+  const pendingCount = filtered.filter((p) => p.status === 'pending').length;
+  const failedCount = filtered.filter((p) => p.status === 'failed').length;
   const avgOrderValue = successfulCount > 0 ? (totalRevenue / successfulCount).toFixed(1) : 0;
 
   res.status(200).json({
@@ -47,6 +54,8 @@ const getAllPurchases = asyncHandler(async (req, res) => {
       metrics: {
         totalCount: filtered.length,
         successfulCount,
+        pendingCount,
+        failedCount,
         totalRevenue,
         avgOrderValue,
       },
@@ -58,18 +67,12 @@ const getAllPurchases = asyncHandler(async (req, res) => {
 // @route   GET /api/admin/reports/revenue?from=YYYY-MM-DD&to=YYYY-MM-DD
 // @access  Private (Admin)
 const getRevenueReport = asyncHandler(async (req, res) => {
-  const { from, to } = req.query;
+  const { date, from, to } = req.query;
 
-  const match = { status: 'successful' };
-  if (from || to) {
-    match.createdAt = {};
-    if (from) match.createdAt.$gte = new Date(from);
-    if (to) {
-      const end = new Date(to);
-      end.setHours(23, 59, 59, 999);
-      match.createdAt.$lte = end;
-    }
-  }
+  const match = {
+    status: 'successful',
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
 
   const [monthly, byTemplate, byVipPack] = await Promise.all([
     // Totals per calendar month
@@ -142,7 +145,7 @@ const getRevenueReport = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      range: { from: from || null, to: to || null },
+      range: { date: date || null, from: from || null, to: to || null },
       summary: {
         totalRevenue,
         totalTransactions,

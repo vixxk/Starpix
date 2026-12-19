@@ -1,5 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const Report = require('../models/Report');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 // @desc    Get all user reports and issues for admin
 // @route   GET /api/admin/reports
@@ -11,7 +12,8 @@ const getAdminReports = asyncHandler(async (req, res) => {
 
   const { status, type, search } = req.query;
 
-  let query = {};
+  const dateQuery = buildDateQuery(req.query, 'createdAt');
+  let query = { ...dateQuery };
   if (status && status !== 'all') {
     query.status = status;
   }
@@ -32,15 +34,18 @@ const getAdminReports = asyncHandler(async (req, res) => {
     ];
   }
 
-  const baseTypeQuery = query.type ? { type: query.type } : {};
+  const baseTypeQuery = {
+    ...dateQuery,
+    ...(query.type ? { type: query.type } : {}),
+  };
   const [total, pendingCount, inProgressCount, resolvedCount, rejectedCount, issuesCount, feedbackCount, globalTotal, globalPending] = await Promise.all([
     Report.countDocuments(query),
     Report.countDocuments({ ...baseTypeQuery, status: 'pending' }),
     Report.countDocuments({ ...baseTypeQuery, status: 'in_progress' }),
     Report.countDocuments({ ...baseTypeQuery, status: 'resolved' }),
     Report.countDocuments({ ...baseTypeQuery, status: 'rejected' }),
-    Report.countDocuments({ type: { $in: ['issue', 'template'] } }),
-    Report.countDocuments({ type: 'feedback' }),
+    Report.countDocuments({ ...dateQuery, type: { $in: ['issue', 'template'] } }),
+    Report.countDocuments({ ...dateQuery, type: 'feedback' }),
     Report.countDocuments({}),
     Report.countDocuments({ status: 'pending' }),
   ]);

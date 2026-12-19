@@ -1,11 +1,13 @@
 const asyncHandler = require('../utils/asyncHandler');
 const Campaign = require('../models/Campaign');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 // @desc    Get all campaigns (Admin view & list)
 // @route   GET /api/campaigns
 // @access  Public
 const getCampaigns = asyncHandler(async (req, res) => {
-  const campaigns = await Campaign.find({})
+  const query = buildDateQuery(req.query, 'createdAt');
+  const campaigns = await Campaign.find(query)
     .populate('featuredTemplates')
     .populate('featuredCategories')
     .sort({ active: -1, createdAt: -1 });

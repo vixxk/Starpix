@@ -21,6 +21,11 @@ import {
   ArrowDown,
 } from '@phosphor-icons/react';
 import MultilingualNameModal from '../components/MultilingualNameModal';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
+import { Printer } from '@phosphor-icons/react';
 
 // Preset emoji set for category icons — matches the categories used across the app
 const CATEGORY_ICONS = [
@@ -104,11 +109,13 @@ export default function Categories() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
 
   const fetchCategories = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/categories');
+      const params = getDateFilterParams(dateFilter);
+      const res = await API.get('/categories', { params });
       const cats = Array.isArray(res.data?.data) ? res.data.data : [];
       cats.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
       setCategories(cats);
@@ -121,7 +128,8 @@ export default function Categories() {
 
   useEffect(() => {
     fetchCategories();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter]);
 
   const handleOpenCreate = () => {
     setEditingCategory(null);
@@ -185,23 +193,47 @@ export default function Categories() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <PageHead
-        icon={<FolderSimple className="w-6 h-6" weight="duotone" />}
-        title="Categories"
-        subtitle={`${categories.length} content groupings`}
-        actions={
-          <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
-            <Plus className="w-4 h-4" weight="bold" /> Add Category
-          </button>
-        }
-      />
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        <PageHead
+          icon={<FolderSimple className="w-6 h-6" weight="duotone" />}
+          title="Categories"
+          subtitle={`${categories.length} content groupings`}
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printFilteredPage('landscape')}
+                disabled={loading || categories.length === 0}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" weight="bold" /> Print
+              </button>
+              <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
+                <Plus className="w-4 h-4" weight="bold" /> Add Category
+              </button>
+            </div>
+          }
+        />
+
+        <div className="panel p-2.5 sm:p-4">
+          <DateFilterBar value={dateFilter} onChange={setDateFilter} compact />
+        </div>
+      </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title="Categories"
+          subtitle="Filtered content groupings"
+          filters={[{ label: 'Date', value: formatDateFilterSummary(dateFilter) }]}
+          count={categories.length}
+        />
 
       {loading ? (
         <GridSkeleton count={8} />
       ) : categories.length === 0 ? (
         <div className="panel p-12 text-center">
           <FolderSimple className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-          <p className="text-sm text-ink-mute font-medium">No categories yet</p>
+          <p className="text-sm text-ink-mute font-medium">No categories match the selected date filter</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
@@ -231,7 +263,7 @@ export default function Categories() {
                 <p className="hidden sm:block text-xs text-ink-soft mt-2.5 line-clamp-2 min-h-[2rem]">{c.description || 'No description'}</p>
               </div>
 
-              <div className="mt-2.5 sm:mt-5 pt-2 sm:pt-4 border-t border-paper-200 flex items-center justify-between gap-1">
+              <div className="mt-2.5 sm:mt-5 pt-2 sm:pt-4 border-t border-paper-200 flex items-center justify-between gap-1 print:hidden">
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="text-[10px] sm:text-xs font-mono font-bold bg-paper-100 border border-paper-300 px-1.5 py-0.5 rounded-[2px] text-ink" title="Display Order Index">
                     #{idx + 1}
@@ -271,6 +303,7 @@ export default function Categories() {
           ))}
         </div>
       )}
+      </div>
 
       {isModalOpen && (
         <ModalPortal>

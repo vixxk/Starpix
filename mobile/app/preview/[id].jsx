@@ -8,9 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppBackground from '../../src/components/AppBackground';
 import PressableScale from '../../src/components/PressableScale';
 import TemplateRenderer from '../../src/components/TemplateRenderer';
-import PaywallModal from '../../src/components/PaywallModal';
 import ConfirmModal from '../../src/components/ConfirmModal';
-import PaidTemplateConfirmModal from '../../src/components/PaidTemplateConfirmModal';
 import DownloadShareModal from '../../src/components/DownloadShareModal';
 import Skeleton from '../../src/components/Skeleton';
 import BackButton from '../../src/components/BackButton';
@@ -23,13 +21,6 @@ import { useAuthStore } from '../../src/store/useAuthStore';
 import { uploadUserMedia } from '../../src/utils/upload';
 import { checkCanAccessTemplate } from '../../src/utils/subscription';
 import { BRAND } from '../../src/constants/brand';
-import {
-  POSTER_UNLOCK_SKU,
-  fetchPlayProducts,
-  purchaseGooglePlayProduct,
-  formatPlayBillingError,
-  isUserCancelledPlayError,
-} from '../../src/services/playBilling';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -43,28 +34,11 @@ export default function PreviewScreen() {
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams();
-  const [paywallVisible, setPaywallVisible] = useState(false);
   const [isEntitled, setIsEntitled] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [alertInfo, setAlertInfo] = useState(null); // { kind: 'saved' | 'failed', message? }
-  const [paidConfirmInfo, setPaidConfirmInfo] = useState(null); // { action: 'download' | 'share' }
-  const [payingPaid, setPayingPaid] = useState(false);
-  const [posterPlayPrice, setPosterPlayPrice] = useState(null);
   const [isMuted, setIsMuted] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    let mounted = true;
-    fetchPlayProducts([POSTER_UNLOCK_SKU], 'in-app').then((products) => {
-      if (mounted && products?.[POSTER_UNLOCK_SKU]?.displayPrice) {
-        setPosterPlayPrice(products[POSTER_UNLOCK_SKU].displayPrice);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
   const [showDownloadShareModal, setShowDownloadShareModal] = useState(false);
   const [modalActionType, setModalActionType] = useState('download');
   const [modalLoadingOption, setModalLoadingOption] = useState(null); // 'personalized' | 'clean' | null
@@ -118,9 +92,6 @@ export default function PreviewScreen() {
         if (res.data?.success && res.data.data?.isUnlocked) {
           setIsEntitled(true);
           setEntitlementStatus(true);
-          if (res.data.data.isPurchased || res.data.data.lifetimeAccess) {
-            useAuthStore.getState().addPurchasedTemplate(targetId);
-          }
         }
       } catch (err) {
         console.error(err);
@@ -369,7 +340,7 @@ export default function PreviewScreen() {
 
   const handleDownloadHD = () => {
     if (!isEntitled) {
-      setPaidConfirmInfo({ action: 'download' });
+      router.push('/vip');
       return;
     }
     setModalActionType('download');
@@ -640,7 +611,7 @@ export default function PreviewScreen() {
 
   const handleShareDirect = () => {
     if (!isEntitled) {
-      setPaidConfirmInfo({ action: 'share' });
+      router.push('/vip');
       return;
     }
     setModalActionType('share');
@@ -660,63 +631,6 @@ export default function PreviewScreen() {
     } finally {
       setModalLoadingOption(null);
       setShowDownloadShareModal(false);
-    }
-  };
-
-  const handleConfirmPaid = async () => {
-    if (!activeTemplate) return;
-    if (!user) {
-      setPaidConfirmInfo(null);
-      router.push('/login');
-      return;
-    }
-
-    setPayingPaid(true);
-    try {
-      const targetId = activeTemplate._id || id;
-      const { backendResult } = await purchaseGooglePlayProduct({
-        sku: POSTER_UNLOCK_SKU,
-        isConsumable: true,
-        preferredType: 'in-app',
-        userId: user?._id,
-        context: { templateId: targetId },
-        verifyWithBackend: async (googlePlay) => {
-          const res = await API.post('/payments/create', {
-            templateId: targetId,
-            googlePlay,
-          });
-          if (!res.data?.success) {
-            throw new Error(res.data?.message || 'Payment verification failed');
-          }
-          return res.data;
-        },
-      });
-
-      if (backendResult?.success) {
-        hapticSuccess();
-        useAuthStore.getState().addPurchasedTemplate(targetId);
-        setIsEntitled(true);
-        setEntitlementStatus(true);
-        const pendingAction = paidConfirmInfo?.action;
-        setPaidConfirmInfo(null);
-
-        if (pendingAction === 'share') {
-          handleShareDirect();
-        } else {
-          handleDownloadHD();
-        }
-      }
-    } catch (err) {
-      if (isUserCancelledPlayError(err)) {
-        return;
-      }
-      console.warn('Payment error in preview:', err);
-      setAlertInfo({
-        kind: 'failed',
-        message: formatPlayBillingError(err, t),
-      });
-    } finally {
-      setPayingPaid(false);
     }
   };
 
@@ -836,35 +750,22 @@ export default function PreviewScreen() {
         {/* Footer */}
         <View style={styles.footer}>
           {!isEntitled ? (
-            activeTemplate.accessType === 'vip' ? (
-              <PressableScale
-                onPress={() => router.push('/vip')}
-                scaleTo={0.97}
-                haptic="impact"
-                style={[styles.unlockBtn, styles.vipBtn]}
-                contentStyle={styles.unlockContent}
-              >
-                <View style={styles.unlockIconWrap}>
-                  <Ionicons name="diamond" size={20} color={COLORS.gold} />
-                </View>
-                <View style={styles.unlockTextWrap}>
-                  <Text style={styles.unlockLabel}>{t('vip_title')}</Text>
-                  <Text style={styles.unlockPrice}>{t('subscribe_now')} · {t('from_price_prefix', { defaultValue: 'From ₹29' })}</Text>
-                </View>
-                <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
-              </PressableScale>
-            ) : (
-              <PressableScale onPress={() => setPaywallVisible(true)} scaleTo={0.97} haptic="impact" style={styles.unlockBtn} contentStyle={styles.unlockContent}>
-                <View style={styles.unlockIconWrap}>
-                  <Ionicons name="crown" size={20} color={COLORS.gold} />
-                </View>
-                <View style={styles.unlockTextWrap}>
-                  <Text style={styles.unlockLabel}>{t('hd_export')}</Text>
-                  <Text style={styles.unlockPrice}>{posterPlayPrice || `₹${activeTemplate.price || 49}`}</Text>
-                </View>
-                <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
-              </PressableScale>
-            )
+            <PressableScale
+              onPress={() => router.push('/vip')}
+              scaleTo={0.97}
+              haptic="impact"
+              style={[styles.unlockBtn, styles.vipBtn]}
+              contentStyle={styles.unlockContent}
+            >
+              <View style={styles.unlockIconWrap}>
+                <Ionicons name="diamond" size={20} color={COLORS.gold} />
+              </View>
+              <View style={styles.unlockTextWrap}>
+                <Text style={styles.unlockLabel}>{t('vip_title')}</Text>
+                <Text style={styles.unlockPrice}>{t('subscribe_now')} · {t('from_price_prefix', { defaultValue: 'From ₹29' })}</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
+            </PressableScale>
           ) : (
             <View style={styles.unlockedRow}>
               <PressableScale
@@ -940,29 +841,6 @@ export default function PreviewScreen() {
           }}
           onSelect={handleModalOptionSelect}
           loadingOption={modalLoadingOption}
-        />
-
-        <PaidTemplateConfirmModal
-          key={`paid_confirm_${i18n.language}`}
-          visible={paidConfirmInfo !== null}
-          template={activeTemplate}
-          action={paidConfirmInfo?.action || 'download'}
-          displayPrice={posterPlayPrice}
-          loading={payingPaid}
-          onConfirm={handleConfirmPaid}
-          onCancel={() => setPaidConfirmInfo(null)}
-        />
-
-        <PaywallModal
-          visible={paywallVisible}
-          template={activeTemplate}
-          onClose={() => setPaywallVisible(false)}
-          onSuccess={() => {
-            const targetId = activeTemplate._id || id;
-            useAuthStore.getState().addPurchasedTemplate(targetId);
-            setIsEntitled(true);
-            setEntitlementStatus(true);
-          }}
         />
 
         {/* Themed Alert (replaces native Alert) */}

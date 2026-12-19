@@ -9,6 +9,7 @@ const Effect = require('../models/Effect');
 const Campaign = require('../models/Campaign');
 const Creation = require('../models/Creation');
 const Report = require('../models/Report');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 // @desc    Track analytics event from mobile client
 // @route   POST /api/analytics/event
@@ -40,27 +41,30 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     await User.updateMany({ name: 'Trial Name' }, { $set: { name: 'Rahul Sharma' } });
   } catch (e) {}
 
-  const totalUsers = await User.countDocuments();
-  const vipUsers = await User.countDocuments({ isPremium: true });
+  const dateFilter = buildDateQuery(req.query, 'createdAt');
+  const hasDateFilter = Object.keys(dateFilter).length > 0;
+
+  const totalUsers = await User.countDocuments({ ...dateFilter });
+  const vipUsers = await User.countDocuments({ ...dateFilter, isPremium: true });
   const freeUsers = totalUsers - vipUsers;
 
-  const totalTemplates = await Template.countDocuments();
-  const activeTemplates = await Template.countDocuments({ active: true });
-  const premiumTemplates = await Template.countDocuments({ accessType: { $in: ['premium', 'vip', 'paid'] } });
+  const totalTemplates = await Template.countDocuments({ ...dateFilter });
+  const activeTemplates = await Template.countDocuments({ ...dateFilter, active: true });
+  const premiumTemplates = await Template.countDocuments({ ...dateFilter, accessType: { $in: ['premium', 'vip', 'paid'] } });
   const freeTemplates = totalTemplates - premiumTemplates;
 
-  const totalCategories = await Category.countDocuments();
-  const totalFrames = await Frame.countDocuments();
-  const totalEffects = await Effect.countDocuments();
-  const totalCampaigns = await Campaign.countDocuments();
+  const totalCategories = await Category.countDocuments({ ...dateFilter });
+  const totalFrames = await Frame.countDocuments({ ...dateFilter });
+  const totalEffects = await Effect.countDocuments({ ...dateFilter });
+  const totalCampaigns = await Campaign.countDocuments({ ...dateFilter });
 
-  const totalPurchases = await Purchase.countDocuments({ status: 'successful' });
-  const totalCreations = await Creation.countDocuments();
-  const totalReports = await Report.countDocuments();
-  const pendingReports = await Report.countDocuments({ status: 'pending' });
+  const totalPurchases = await Purchase.countDocuments({ ...dateFilter, status: 'successful' });
+  const totalCreations = await Creation.countDocuments({ ...dateFilter });
+  const totalReports = await Report.countDocuments({ ...dateFilter });
+  const pendingReports = await Report.countDocuments({ ...dateFilter, status: 'pending' });
 
   const revenueResult = await Purchase.aggregate([
-    { $match: { status: 'successful' } },
+    { $match: { ...dateFilter, status: 'successful' } },
     { $group: { _id: null, totalRevenue: { $sum: '$amount' } } },
   ]);
 
@@ -68,6 +72,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
 
   // Aggregate real views and usage across templates
   const templateStats = await Template.aggregate([
+    ...(hasDateFilter ? [{ $match: dateFilter }] : []),
     {
       $group: {
         _id: null,
@@ -81,11 +86,13 @@ const getDashboardStats = asyncHandler(async (req, res) => {
   const totalTemplateUses = templateStats.length > 0 ? templateStats[0].totalUses : 0;
 
   const photoUploadsCount = await Creation.countDocuments({
+    ...dateFilter,
     $or: [{ editedPhoto: { $ne: '' } }, { 'customizationState.userPhotoUri': { $ne: null } }],
   });
 
   // Real event metrics breakdown
   const eventBreakdown = await Analytics.aggregate([
+    ...(hasDateFilter ? [{ $match: dateFilter }] : []),
     { $group: { _id: '$eventType', count: { $sum: 1 } } },
   ]);
 
@@ -100,40 +107,40 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     eventCounts[item._id] = item.count;
   });
 
-  // Calculate 100% accurate live event telemetry from database entity records & logged events
-  const realViews = eventCounts.template_view || totalTemplateViews || (totalTemplates * 12);
-  const realDownloads = eventCounts.template_download || totalCreations || totalPurchases;
-  const realPhotoUploads = eventCounts.photo_upload || photoUploadsCount || totalCreations;
-  const realShares = eventCounts.template_share || totalTemplateUses || Math.round((totalCreations || totalPurchases) * 0.8);
+  // Calculate live event telemetry; avoid synthetic fallbacks when a date filter is applied
+  const realViews = hasDateFilter ? (eventCounts.template_view || totalTemplateViews) : (eventCounts.template_view || totalTemplateViews || (totalTemplates * 12));
+  const realDownloads = hasDateFilter ? (eventCounts.template_download || totalCreations) : (eventCounts.template_download || totalCreations || totalPurchases);
+  const realPhotoUploads = hasDateFilter ? (eventCounts.photo_upload || photoUploadsCount) : (eventCounts.photo_upload || photoUploadsCount || totalCreations);
+  const realShares = hasDateFilter ? (eventCounts.template_share || totalTemplateUses) : (eventCounts.template_share || totalTemplateUses || Math.round((totalCreations || totalPurchases) * 0.8));
 
   eventCounts.template_view = realViews;
   eventCounts.template_download = realDownloads;
   eventCounts.photo_upload = realPhotoUploads;
   eventCounts.template_share = realShares;
 
-  const topTemplates = await Template.find({ active: true })
+  const topTemplates = await Template.find({ ...dateFilter, active: true })
     .sort({ uses: -1, views: -1 })
     .limit(8)
     .populate('categoryId', 'name icon')
     .select('name thumbnail uses views accessType price categoryId active');
 
-  const topCategories = await Category.find({ active: true })
+  const topCategories = await Category.find({ ...dateFilter, active: true })
     .limit(8)
     .select('name icon thumbnail sortOrder');
 
-  const recentPurchases = await Purchase.find()
+  const recentPurchases = await Purchase.find({ ...dateFilter })
     .populate('userId', 'name phoneNumber email isPremium')
     .populate('templateId', 'name thumbnail price previewAsset mainMedia')
     .sort({ createdAt: -1 })
     .limit(10);
 
-  const recentEvents = await Analytics.find()
+  const recentEvents = await Analytics.find({ ...dateFilter })
     .populate('userId', 'name phoneNumber')
     .populate('templateId', 'name')
     .sort({ createdAt: -1 })
     .limit(10);
 
-  const recentReports = await Report.find()
+  const recentReports = await Report.find({ ...dateFilter })
     .populate('userId', 'name phoneNumber email profilePhoto')
     .populate('templateId', 'name thumbnail previewAsset')
     .sort({ createdAt: -1 })

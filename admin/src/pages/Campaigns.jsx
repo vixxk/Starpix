@@ -6,6 +6,10 @@ import ModalPortal from '../components/ModalPortal';
 import MediaUploadZone from '../components/MediaUploadZone';
 import { GridSkeleton } from '../components/Skeleton';
 import { useToast } from '../context/ToastContext';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import {
   MegaphoneSimple,
   Plus,
@@ -20,6 +24,7 @@ import {
   Star,
   Image as ImageIcon,
   MusicNote,
+  Printer,
 } from '@phosphor-icons/react';
 
 export default function Campaigns() {
@@ -34,6 +39,7 @@ export default function Campaigns() {
   const [toggleActiveTarget, setToggleActiveTarget] = useState(null);
   const [toggling, setToggling] = useState(false);
   const [templateSearch, setTemplateSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
 
   const [formData, setFormData] = useState({
     name: '',
@@ -48,7 +54,8 @@ export default function Campaigns() {
   const fetchCampaigns = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/campaigns');
+      const params = getDateFilterParams(dateFilter);
+      const res = await API.get('/campaigns', { params });
       setCampaigns(res.data.data);
     } catch (err) {
       console.error(err);
@@ -68,6 +75,10 @@ export default function Campaigns() {
 
   useEffect(() => {
     fetchCampaigns();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter]);
+
+  useEffect(() => {
     fetchAvailableTemplates();
   }, []);
 
@@ -181,23 +192,47 @@ export default function Campaigns() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <PageHead
-        icon={<MegaphoneSimple className="w-6 h-6" weight="duotone" />}
-        title="Campaigns"
-        subtitle="App launch experiences & featured template collections"
-        actions={
-          <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
-            <Plus className="w-4 h-4" weight="bold" /> New Campaign
-          </button>
-        }
-      />
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        <PageHead
+          icon={<MegaphoneSimple className="w-6 h-6" weight="duotone" />}
+          title="Campaigns"
+          subtitle="App launch experiences & featured template collections"
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printFilteredPage('landscape')}
+                disabled={loading || campaigns.length === 0}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" weight="bold" /> Print
+              </button>
+              <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
+                <Plus className="w-4 h-4" weight="bold" /> New Campaign
+              </button>
+            </div>
+          }
+        />
+
+        <div className="panel p-2.5 sm:p-4">
+          <DateFilterBar value={dateFilter} onChange={setDateFilter} compact />
+        </div>
+      </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title="Campaigns"
+          subtitle="Filtered app launch experiences & featured template collections"
+          filters={[{ label: 'Date', value: formatDateFilterSummary(dateFilter) }]}
+          count={campaigns.length}
+        />
 
       {loading ? (
         <GridSkeleton count={4} />
       ) : campaigns.length === 0 ? (
         <div className="panel p-12 text-center">
           <MegaphoneSimple className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-          <p className="text-sm text-ink-mute font-medium">No campaigns created yet</p>
+          <p className="text-sm text-ink-mute font-medium">No campaigns match the selected date filter</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
@@ -282,7 +317,7 @@ export default function Campaigns() {
                   </div>
                 </div>
 
-                <div className="pt-2 sm:pt-3 border-t border-paper-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-2 sm:pt-3 border-t border-paper-200 flex flex-wrap items-center justify-between gap-2 print:hidden">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setToggleActiveTarget(c)}
@@ -328,6 +363,7 @@ export default function Campaigns() {
           })}
         </div>
       )}
+      </div>
 
       {/* Modal for Creating / Editing Campaign */}
       {isModalOpen && (

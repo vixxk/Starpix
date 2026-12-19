@@ -15,6 +15,8 @@ import {
 import Pagination from '../../components/Pagination';
 import TableScroll from '../../components/TableScroll';
 import { TableSkeleton } from '../../components/Skeleton';
+import DateFilterBar from '../../components/DateFilterBar';
+import { DEFAULT_DATE_FILTER } from '../../utils/dateFilter';
 
 export default function CreationsTable({
   creations,
@@ -23,6 +25,8 @@ export default function CreationsTable({
   setSearch,
   typeFilter,
   setTypeFilter,
+  dateFilter = DEFAULT_DATE_FILTER,
+  setDateFilter,
   page,
   setPage,
   pagination,
@@ -34,29 +38,40 @@ export default function CreationsTable({
   return (
     <div className="space-y-4">
       {/* Content Toolbar */}
-      <div className="panel p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
-        <div className="flex-1 relative">
-          <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-          <input
-            type="text"
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input pl-10 h-10 text-xs sm:text-sm"
+      <div className="panel p-3 sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
+          <div className="flex-1 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+            <input
+              type="text"
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input pl-10 h-10 text-xs sm:text-sm"
+            />
+          </div>
+          <div className="relative shrink-0">
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="select pl-9 pr-8 h-10 text-xs font-semibold uppercase tracking-wider"
+            >
+              <option value="all">All Media Types</option>
+              <option value="video">Videos Only (.mp4)</option>
+              <option value="image">Photos Only (.png/.jpg)</option>
+            </select>
+            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 top-3 pointer-events-none" />
+          </div>
+        </div>
+        {setDateFilter && (
+          <DateFilterBar
+            value={dateFilter}
+            onChange={(next) => {
+              setDateFilter(next);
+              setPage(1);
+            }}
           />
-        </div>
-        <div className="relative shrink-0">
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="select pl-9 pr-8 h-10 text-xs font-semibold uppercase tracking-wider"
-          >
-            <option value="all">All Media Types</option>
-            <option value="video">Videos Only (.mp4)</option>
-            <option value="image">Photos Only (.png/.jpg)</option>
-          </select>
-          <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 top-3 pointer-events-none" />
-        </div>
+        )}
       </div>
 
       {/* Content Feed Table */}
@@ -78,7 +93,7 @@ export default function CreationsTable({
                 <th>Created By User</th>
                 <th>Media Type</th>
                 <th>Created At</th>
-                <th className="text-right">Action</th>
+                <th className="text-right print:hidden">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -183,24 +198,26 @@ export default function CreationsTable({
                         })}</span>
                       </div>
                     </td>
-                    <td>
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="print:hidden">
+                      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onPreview(previewData)}
-                          className="btn-xs border border-ink bg-white hover:bg-paper-100 text-ink font-bold flex items-center gap-1 shadow-sm active:translate-y-[1px]"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-white hover:bg-paper-100 text-ink px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all cursor-pointer"
                           title="Preview full creation"
                         >
-                          <Eye className="w-3.5 h-3.5" weight="bold" /> Preview
+                          <Eye className="w-3.5 h-3.5 shrink-0" weight="bold" />
+                          <span>Preview</span>
                         </button>
                         <a
                           href={c.imageUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="btn-xs bg-flame-500 text-ink border border-ink hover:bg-flame-400 font-bold flex items-center gap-1 shadow-sm active:translate-y-[1px]"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-flame-500 hover:bg-flame-400 text-ink px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all"
                           title="Open original file on S3"
                         >
-                          <ArrowSquareOut className="w-3.5 h-3.5" weight="bold" /> Open S3
+                          <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" weight="bold" />
+                          <span>Open S3</span>
                         </a>
                       </div>
                     </td>
@@ -213,13 +230,15 @@ export default function CreationsTable({
       )}
 
       {/* Creations Pagination */}
-      <Pagination
-        page={pagination.page}
-        totalPages={pagination.totalPages}
-        totalItems={pagination.totalItems}
-        limit={pagination.limit}
-        onPageChange={setPage}
-      />
+      <div className="print:hidden">
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          limit={pagination.limit}
+          onPageChange={setPage}
+        />
+      </div>
     </div>
   );
 }

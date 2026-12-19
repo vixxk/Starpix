@@ -4,7 +4,6 @@ import * as ExpoIap from 'expo-iap';
 import API from '../utils/api';
 import { BRAND, STORAGE_KEYS } from '../constants/brand';
 
-export const POSTER_UNLOCK_SKU = 'poster_unlock';
 export const ANDROID_PACKAGE_NAME = BRAND.androidPackage; // BRAND_SWITCH: 'com.starpix.app' <-> 'com.statuspix.app'
 export const DEFAULT_VIP_SKUS = ['vip_pack_7days', 'vip_pack_30days', 'vip_pack_1year'];
 export const DEFAULT_CREDIT_SKUS = [
@@ -127,6 +126,27 @@ function isMissingNativeIapError(error) {
   );
 }
 
+function reportPlayAttemptFailure({ sku, context = {}, orderId = '', purchaseToken = '', code = '', message = '', status = 'failed' }) {
+  try {
+    const inferredType =
+      context?.packId || String(sku || '').startsWith('credits_')
+        ? 'ai_credits_pack'
+        : 'vip_subscription';
+    API.post('/payments/log-attempt', {
+      purchaseType: inferredType,
+      planId: context?.planId || '',
+      packId: context?.packId || '',
+      productId: sku || '',
+      orderId: orderId || '',
+      purchaseToken: purchaseToken || '',
+      packageName: ANDROID_PACKAGE_NAME,
+      status,
+      failureCode: String(code || '').slice(0, 64),
+      failureReason: String(message || '').slice(0, 300),
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function attachListeners() {
   if (listenersAttached) return;
 
@@ -140,12 +160,24 @@ function attachListeners() {
       activeCheckout = null;
       clearTimeout(pending.timeoutId);
       if (isUserCancelledPlayError(error)) {
+        reportPlayAttemptFailure({
+          sku: pending.sku,
+          context: pending.context,
+          code: 'USER_CANCELLED',
+          message: 'User cancelled the Google Play billing sheet.',
+        });
         const cancelErr = new Error('Purchase cancelled');
         cancelErr.code = 'USER_CANCELLED';
         cancelErr.cancelled = true;
         pending.reject(cancelErr);
         return;
       }
+      reportPlayAttemptFailure({
+        sku: pending.sku,
+        context: pending.context,
+        code: error?.code || 'PLAY_BILLING_ERROR',
+        message: error?.message || 'Google Play billing error.',
+      });
       pending.reject(error);
     }
   });
@@ -321,6 +353,15 @@ async function handleIncomingPurchase(purchase) {
 
   // Pending payments (e.g., cash / delayed UPI) must NOT be consumed or unlocked yet.
   if (purchase.purchaseState === 'pending') {
+    reportPlayAttemptFailure({
+      sku,
+      context: activeCheckout?.context || {},
+      orderId: purchase?.transactionId || purchase?.id || '',
+      purchaseToken: token,
+      code: 'PAYMENT_PENDING',
+      message: 'Google Play payment is pending confirmation.',
+      status: 'pending',
+    });
     if (activeCheckout && (!sku || sku === activeCheckout.sku)) {
       const pending = activeCheckout;
       activeCheckout = null;
@@ -397,17 +438,7 @@ async function recoverSinglePurchase(purchase) {
   let recovered = false;
 
   try {
-    if (sku === POSTER_UNLOCK_SKU) {
-      const templateId = pendingCtx?.sku === POSTER_UNLOCK_SKU ? pendingCtx.templateId : null;
-      if (templateId) {
-        const res = await API.post('/payments/create', { templateId, googlePlay });
-        if (res.data?.success) {
-          const { useAuthStore } = require('../store/useAuthStore');
-          useAuthStore.getState().addPurchasedTemplate(templateId);
-          recovered = true;
-        }
-      }
-    } else if (sku.startsWith('vip_')) {
+    if (sku.startsWith('vip_')) {
       const planId =
         pendingCtx?.sku === sku && pendingCtx.planId
           ? pendingCtx.planId
@@ -595,6 +626,7 @@ export async function purchaseGooglePlayProduct({
 
     activeCheckout = {
       sku,
+      context,
       productType,
       isConsumable,
       verifyWithBackend,
@@ -637,12 +669,24 @@ export async function purchaseGooglePlayProduct({
         activeCheckout = null;
       }
       if (isUserCancelledPlayError(reqErr)) {
+        reportPlayAttemptFailure({
+          sku,
+          context,
+          code: 'USER_CANCELLED',
+          message: 'User cancelled the Google Play billing sheet.',
+        });
         const cancelErr = new Error('Purchase cancelled');
         cancelErr.code = 'USER_CANCELLED';
         cancelErr.cancelled = true;
         reject(cancelErr);
         return;
       }
+      reportPlayAttemptFailure({
+        sku,
+        context,
+        code: reqErr?.code || 'PLAY_REQUEST_ERROR',
+        message: reqErr?.message || 'Failed to start Google Play checkout.',
+      });
       reject(reqErr);
     }
   });

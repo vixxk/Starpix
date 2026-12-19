@@ -15,6 +15,13 @@ export function generateInvoiceHtml({
   purchase,
   template,
   templateName,
+  headerSub = 'VIP SUBSCRIPTION',
+  itemSub = '',
+  providerLabel = 'Google Play',
+  orderId = null,
+  assetUrl = null,
+  freeLabel = 'COMPLIMENTARY · NO CHARGE',
+  userEmail = '',
   transactionId,
   invoiceNo,
   displayPhone,
@@ -24,6 +31,11 @@ export function generateInvoiceHtml({
   cgst,
   sgst,
 }) {
+  const status = String(purchase?.status || 'successful').toLowerCase();
+  const statusBg = status === 'successful' ? '#DCFCE7' : status === 'pending' ? '#FEF3C7' : '#FEE2E2';
+  const statusBorder = status === 'successful' ? '#15803D' : status === 'pending' ? '#D97706' : '#DC2626';
+  const statusFg = status === 'successful' ? '#14532D' : status === 'pending' ? '#78350F' : '#7F1D1D';
+  const resolvedSub = itemSub || purchase?.productId || 'Subscription Plan';
   return `
     <!DOCTYPE html>
     <html>
@@ -214,7 +226,7 @@ export function generateInvoiceHtml({
             </td>
             <td class="invoice-title-cell">
               <div class="invoice-title">TAX INVOICE</div>
-              <div class="invoice-sub">TEMPLATE UNLOCK</div>
+              <div class="invoice-sub">${headerSub}</div>
             </td>
           </tr>
         </table>
@@ -230,6 +242,7 @@ export function generateInvoiceHtml({
             <div class="meta-label">BILLED TO</div>
             <div class="meta-value">${user?.name || BRAND.defaultUserName}</div>
             <div class="meta-small">${displayPhone}</div>
+            ${userEmail ? `<div class="meta-small">${userEmail}</div>` : ''}
           </div>
         </div>
 
@@ -247,7 +260,7 @@ export function generateInvoiceHtml({
             <div class="meta-label">ISSUE DATE & STATUS</div>
             <div class="meta-value">
               ${fmtDate(purchase?.createdAt)} &nbsp;
-              <span class="badge-success">${(purchase?.status || 'successful').toUpperCase()}</span>
+              <span class="badge-success" style="background:${statusBg};border-color:${statusBorder};color:${statusFg};">${status.toUpperCase()}</span>
             </div>
           </div>
         </div>
@@ -265,26 +278,27 @@ export function generateInvoiceHtml({
               <td>
                 <strong>${templateName}</strong><br/>
                 <span style="font-size:12px; color:#666;">
-                  ${purchase?.productId || BRAND.singleUnlockFallbackId} · ${template?.accessType || 'Premium'} Unlock
+                  ${resolvedSub}
                 </span>
               </td>
               <td class="text-center">1</td>
-              <td class="text-right">${inr(taxable)}</td>
+              <td class="text-right">${inr(amount > 0 ? taxable : 0)}</td>
             </tr>
           </tbody>
         </table>
 
-        ${amount > 0 ? `
+        ${amount > 0 && assetUrl ? `
           <div style="margin-bottom: 20px; padding: 12px; border: 2px solid #17120C; background: #F5F1E8; display: flex; align-items: center; gap: 14px;">
-            <img src="${purchase?.finalAssetUrl || template?.thumbnail || template?.previewAsset || template?.mainMedia || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80'}" style="width: 50px; height: 75px; object-fit: cover; border: 2px solid #17120C;" />
+            <img src="${assetUrl}" style="width: 50px; height: 75px; object-fit: cover; border: 2px solid #17120C;" />
             <div>
-              <span style="background: #FF5500; color: #FFFFFF; font-size: 9px; font-weight: 800; padding: 2px 6px; letter-spacing: 1px; text-transform: uppercase;">GENERATED AI ASSET</span>
+              <span style="background: #FF5500; color: #FFFFFF; font-size: 9px; font-weight: 800; padding: 2px 6px; letter-spacing: 1px; text-transform: uppercase;">DIGITAL TEMPLATE ASSET</span>
               <div style="font-size: 13px; font-weight: 700; color: #17120C; margin-top: 4px;">${templateName}</div>
-              <div style="font-size: 10px; color: #666; font-family: monospace; margin-top: 2px;">Licensed High-Resolution Asset · Ref: ${transactionId}</div>
+              <div style="font-size: 10px; color: #666; font-family: monospace; margin-top: 2px;">Ref: ${transactionId}</div>
             </div>
           </div>
         ` : ''}
 
+        ${amount > 0 ? `
         <table class="totals-table">
           <tr>
             <td>Taxable Value:</td>
@@ -299,14 +313,19 @@ export function generateInvoiceHtml({
             <td class="text-right">${inr(sgst)}</td>
           </tr>
           <tr class="total-row">
-            <td>TOTAL PAID:</td>
+            <td>${status === 'successful' ? 'TOTAL PAID:' : 'ORDER TOTAL:'}</td>
             <td class="text-right">${inr(amount)}</td>
           </tr>
         </table>
+        ` : `
+        <div style="margin-left:auto; width:280px; text-align:center; background:#DCFCE7; border:2px solid #15803D; color:#14532D; font-weight:800; font-size:12px; padding:12px; margin-bottom:24px;">
+          ${freeLabel}
+        </div>
+        `}
 
         <div class="footer">
           This is an official computer-generated tax invoice for ${BRAND.name} digital status platform.<br/>
-          Transaction Ref: ${transactionId} · Generated ${new Date().toLocaleString()}
+          Provider: ${providerLabel} · Transaction Ref: ${transactionId}${orderId ? ` · Order: ${orderId}` : ''} · Generated ${fmtDate(new Date().toISOString())}
         </div>
       </div>
     </body>

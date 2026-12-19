@@ -6,7 +6,7 @@ import ModalPortal from './ModalPortal';
 import { BRAND } from '../config/brand';
 import {
   ChartBar,
-  Sparkle,
+  Layout,
   VideoCamera,
   FolderSimple,
   MegaphoneSimple,
@@ -24,7 +24,7 @@ import {
 
 const navigation = [
   { name: 'Overview', href: '/', icon: ChartBar },
-  { name: 'Templates', href: '/templates', icon: Sparkle },
+  { name: 'Templates', href: '/templates', icon: Layout },
   { name: 'AI Content Studio', href: '/ai-video-templates', icon: VideoCamera },
   { name: 'Categories', href: '/categories', icon: FolderSimple },
   { name: 'Campaigns', href: '/campaigns', icon: MegaphoneSimple },

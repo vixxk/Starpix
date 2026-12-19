@@ -3,12 +3,17 @@ import API from '../services/api';
 import PageHead from '../components/PageHead';
 import ConfirmModal from '../components/ConfirmModal';
 import GrantVipModal from '../components/GrantVipModal';
+import UserDetailModal from '../components/UserDetailModal';
 import ModalPortal from '../components/ModalPortal';
 import { useToast } from '../context/ToastContext';
 import { TableSkeleton } from '../components/Skeleton';
 import { BRAND } from '../config/brand';
 import Pagination from '../components/Pagination';
 import TableScroll from '../components/TableScroll';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import {
   UsersThree,
   CrownSimple,
@@ -24,6 +29,11 @@ import {
   Clock,
   ArrowSquareOut,
   X,
+  ShieldSlash,
+  Coins,
+  Eye,
+  ArrowCounterClockwise,
+  Printer,
 } from '@phosphor-icons/react';
 import { resolveMediaUrl } from '../utils/media';
 
@@ -34,12 +44,16 @@ export default function UsersPage() {
   // Photo Lightbox Preview State
   const [selectedPhotoUser, setSelectedPhotoUser] = useState(null);
 
+  // Full User Detail Modal State
+  const [detailUser, setDetailUser] = useState(null);
+
   // User Directory State
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterVip, setFilterVip] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'active', 'deleted'
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
 
@@ -47,6 +61,7 @@ export default function UsersPage() {
   const [deletionLogs, setDeletionLogs] = useState([]);
   const [delLoading, setDelLoading] = useState(false);
   const [delSearch, setDelSearch] = useState('');
+  const [delDateFilter, setDelDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [delPage, setDelPage] = useState(1);
   const [delPagination, setDelPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
 
@@ -61,7 +76,7 @@ export default function UsersPage() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const params = { page, limit: 10 };
+      const params = { page, limit: 10, ...getDateFilterParams(dateFilter) };
       if (search) params.search = search;
       if (filterVip === 'vip') params.isPremium = 'true';
       if (filterVip === 'free') params.isPremium = 'false';
@@ -89,7 +104,7 @@ export default function UsersPage() {
   const fetchDeletionLogs = async () => {
     setDelLoading(true);
     try {
-      const params = { page: delPage, limit: 10 };
+      const params = { page: delPage, limit: 10, ...getDateFilterParams(delDateFilter) };
       if (delSearch) params.search = delSearch;
 
       const res = await API.get('/admin/deletion-logs', { params });
@@ -113,23 +128,25 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, filterVip, filterStatus]);
+  }, [search, filterVip, filterStatus, dateFilter]);
 
   useEffect(() => {
     if (activeTab === 'directory') {
       fetchUsers();
     }
-  }, [page, search, filterVip, filterStatus, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, filterVip, filterStatus, dateFilter, activeTab]);
 
   useEffect(() => {
     setDelPage(1);
-  }, [delSearch]);
+  }, [delSearch, delDateFilter]);
 
   useEffect(() => {
     if (activeTab === 'deletions') {
       fetchDeletionLogs();
     }
-  }, [delPage, delSearch, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [delPage, delSearch, delDateFilter, activeTab]);
 
   const handleOpenVipModal = (user) => {
     setUserToToggleVip(user);
@@ -179,81 +196,116 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <PageHead
-        icon={<UsersThree className="w-6 h-6" weight="duotone" />}
-        title="User Management & Audit Trail"
-        subtitle={
-          activeTab === 'directory'
-            ? `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} registered mobile app users)`
-            : `Showing page ${delPagination.page} of ${delPagination.totalPages} (${delPagination.totalItems} account deletion records logged)`
-        }
-      />
-
-      {/* Sub Navigation Tabs */}
-      <div className="flex border-b-2 border-ink gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('directory')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        <PageHead
+          icon={<UsersThree className="w-6 h-6" weight="duotone" />}
+          title="User Management & Audit Trail"
+          subtitle={
             activeTab === 'directory'
-              ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <UsersThree className="w-4 h-4" />
-          <span>User Directory</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('deletions')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
-            activeTab === 'deletions'
-              ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <Trash className="w-4 h-4" />
-          <span>Account Deletion Logs</span>
-        </button>
+              ? `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} registered mobile app users)`
+              : `Showing page ${delPagination.page} of ${delPagination.totalPages} (${delPagination.totalItems} account deletion records logged)`
+          }
+          actions={
+            <button
+              type="button"
+              onClick={() => printFilteredPage('landscape')}
+              disabled={activeTab === 'directory' ? loading || users.length === 0 : delLoading || deletionLogs.length === 0}
+              className="btn-secondary w-full sm:w-auto"
+            >
+              <Printer className="w-4 h-4" weight="bold" /> Print
+            </button>
+          }
+        />
+
+        {/* Sub Navigation Tabs */}
+        <div className="flex border-b-2 border-ink gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('directory')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'directory'
+                ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <UsersThree className="w-4 h-4" />
+            <span>User Directory</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('deletions')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'deletions'
+                ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <Trash className="w-4 h-4" />
+            <span>Account Deletion Logs</span>
+          </button>
+        </div>
       </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title={activeTab === 'directory' ? 'User Directory' : 'Account Deletion Logs'}
+          subtitle={activeTab === 'directory' ? 'Filtered registered mobile app users' : 'Filtered account deletion audit records'}
+          filters={
+            activeTab === 'directory'
+              ? [
+                  { label: 'Date', value: formatDateFilterSummary(dateFilter) },
+                  filterVip !== 'all' ? { label: 'VIP', value: filterVip.toUpperCase() } : null,
+                  filterStatus !== 'all' ? { label: 'Status', value: filterStatus.toUpperCase() } : null,
+                  search ? { label: 'Search', value: search } : null,
+                ]
+              : [
+                  { label: 'Date', value: formatDateFilterSummary(delDateFilter) },
+                  delSearch ? { label: 'Search', value: delSearch } : null,
+                ]
+          }
+          count={activeTab === 'directory' ? users.length : deletionLogs.length}
+        />
 
       {activeTab === 'directory' ? (
         <>
           {/* Directory Toolbar */}
-          <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
-            <div className="flex-1 relative">
-              <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-              <input
-                type="text"
-                placeholder="Search by user name or phone number..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="input pl-10"
-              />
+          <div className="panel p-2.5 sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              <div className="flex-1 relative">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  placeholder="Search by user name, phone number, or email..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="input pl-10"
+                />
+              </div>
+              <div className="relative">
+                <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+                <select
+                  value={filterVip}
+                  onChange={(e) => setFilterVip(e.target.value)}
+                  className="select pl-10 sm:w-44"
+                >
+                  <option value="all">All VIP Types</option>
+                  <option value="vip">VIP Premium Only</option>
+                  <option value="free">Free Users Only</option>
+                </select>
+              </div>
+              <div className="relative">
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="select font-bold uppercase text-xs sm:w-44"
+                >
+                  <option value="all">All Accounts</option>
+                  <option value="active">Active Members</option>
+                  <option value="deleted">Deleted Accounts</option>
+                </select>
+              </div>
             </div>
-            <div className="relative">
-              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
-              <select
-                value={filterVip}
-                onChange={(e) => setFilterVip(e.target.value)}
-                className="select pl-10 sm:w-44"
-              >
-                <option value="all">All VIP Types</option>
-                <option value="vip">VIP Premium Only</option>
-                <option value="free">Free Users Only</option>
-              </select>
-            </div>
-            <div className="relative">
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="select font-bold uppercase text-xs sm:w-44"
-              >
-                <option value="all">All Accounts</option>
-                <option value="active">Active Members</option>
-                <option value="deleted">Deleted Accounts</option>
-              </select>
-            </div>
+            <DateFilterBar value={dateFilter} onChange={setDateFilter} />
           </div>
 
           {loading ? (
@@ -274,12 +326,18 @@ export default function UsersPage() {
                     <th>Purchases</th>
                     <th>Total Spent</th>
                     <th>Joined Date</th>
-                    <th className="text-right">Actions</th>
+                    <th className="text-right print:hidden">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {users.map((u) => (
-                    <tr key={u._id} className={u.isDeleted ? 'bg-red-500/5' : ''}>
+                    <tr
+                      key={u._id}
+                      onClick={() => setDetailUser(u)}
+                      className={`cursor-pointer transition-colors ${
+                        u.isDeleted ? 'bg-red-500/5 hover:bg-red-500/10' : 'hover:bg-paper-100'
+                      }`}
+                    >
                       <td>
                         <div className="flex items-center gap-3">
                           <div className="relative group/avatar shrink-0">
@@ -287,11 +345,14 @@ export default function UsersPage() {
                               <img
                                 src={resolveMediaUrl(u.profilePhoto)}
                                 alt={u.name || 'User'}
-                                onClick={() => setSelectedPhotoUser({
-                                  name: u.name,
-                                  phone: u.phoneNumber,
-                                  photo: resolveMediaUrl(u.profilePhoto),
-                                })}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedPhotoUser({
+                                    name: u.name,
+                                    phone: u.phoneNumber,
+                                    photo: resolveMediaUrl(u.profilePhoto),
+                                  });
+                                }}
                                 title="Click to view full photo"
                                 className="w-10 h-10 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 hover:scale-105 transition-all"
                                 onError={(e) => {
@@ -318,9 +379,14 @@ export default function UsersPage() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-ink-mute flex items-center gap-1 font-mono">
-                              <UserCircle className="w-3 h-3" /> {u._id}
-                            </p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="text-[11px] text-ink-mute flex items-center gap-1 font-mono">
+                                <UserCircle className="w-3 h-3" /> {u._id}
+                              </p>
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-600/30 px-1.5 py-0.2">
+                                <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 240}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -378,21 +444,39 @@ export default function UsersPage() {
                           {new Date(u.createdAt).toLocaleDateString()}
                         </div>
                       </td>
-                      <td>
+                      <td className="print:hidden" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDetailUser(u)}
+                            title="View full user details"
+                            className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5" weight="bold" /> Details
+                          </button>
                           {u.isDeleted ? (
                             <button
+                              type="button"
                               onClick={() => handleOpenRestoreModal(u)}
-                              className="btn-xs bg-emerald-500/10 text-emerald-700 border-emerald-500/30 hover:bg-emerald-500/20 font-bold"
+                              className="inline-flex items-center gap-1 border-2 border-emerald-700 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
-                              Restore Account
+                              <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" /> Restore
+                            </button>
+                          ) : u.isPremium ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenVipModal(u)}
+                              className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                            >
+                              <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
                             </button>
                           ) : (
                             <button
+                              type="button"
                               onClick={() => handleOpenVipModal(u)}
-                              className={`btn-xs ${u.isPremium ? 'bg-red-500/10 text-red-600 border-red-500/30 hover:bg-red-500/20' : 'btn-secondary'}`}
+                              className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
-                              {u.isPremium ? 'Revoke VIP' : 'Grant VIP'}
+                              <CrownSimple className="w-3.5 h-3.5" weight="fill" /> Grant VIP
                             </button>
                           )}
                         </div>
@@ -405,28 +489,33 @@ export default function UsersPage() {
           )}
 
           {/* Directory Pagination */}
-          <Pagination
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            limit={pagination.limit}
-            onPageChange={(newPage) => setPage(newPage)}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              limit={pagination.limit}
+              onPageChange={(newPage) => setPage(newPage)}
+            />
+          </div>
         </>
       ) : (
         <>
           {/* Deletion Logs Toolbar */}
-          <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
-            <div className="flex-1 relative">
-              <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-              <input
-                type="text"
-                placeholder="Search deletion logs by phone, user name, or reason..."
-                value={delSearch}
-                onChange={(e) => setDelSearch(e.target.value)}
-                className="input pl-10"
-              />
+          <div className="panel p-2.5 sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              <div className="flex-1 relative">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  placeholder="Search deletion logs by phone, user name, or reason..."
+                  value={delSearch}
+                  onChange={(e) => setDelSearch(e.target.value)}
+                  className="input pl-10"
+                />
+              </div>
             </div>
+            <DateFilterBar value={delDateFilter} onChange={setDelDateFilter} />
           </div>
 
           {delLoading ? (
@@ -511,15 +600,18 @@ export default function UsersPage() {
           )}
 
           {/* Deletion Logs Pagination */}
-          <Pagination
-            page={delPagination.page}
-            totalPages={delPagination.totalPages}
-            totalItems={delPagination.totalItems}
-            limit={delPagination.limit}
-            onPageChange={(newDelPage) => setDelPage(newDelPage)}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={delPagination.page}
+              totalPages={delPagination.totalPages}
+              totalItems={delPagination.totalItems}
+              limit={delPagination.limit}
+              onPageChange={(newDelPage) => setDelPage(newDelPage)}
+            />
+          </div>
         </>
       )}
+      </div>
 
       {/* Restore User Confirmation Modal */}
       <ConfirmModal
@@ -548,6 +640,16 @@ export default function UsersPage() {
         onSuccess={() => {
           fetchUsers();
         }}
+      />
+
+      {/* Full User Detail Modal (view all details + edit AI credits & VIP plan) */}
+      <UserDetailModal
+        isOpen={detailUser !== null}
+        userId={detailUser?._id}
+        initialUser={detailUser}
+        onClose={() => setDetailUser(null)}
+        onUserUpdated={() => fetchUsers()}
+        onOpenPhoto={(photoInfo) => setSelectedPhotoUser(photoInfo)}
       />
 
       {/* User Profile Photo Preview Lightbox Modal */}

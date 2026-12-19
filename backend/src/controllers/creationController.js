@@ -167,21 +167,13 @@ const downloadCreation = asyncHandler(async (req, res) => {
     isAuthorized = true;
   } else if (userId) {
     const user = await User.findById(userId);
-    const hasLifetimeAccess = Boolean(
-      (user && user.purchasedTemplates && user.purchasedTemplates.some((id) => id.toString() === templateId.toString())) ||
-      await Purchase.findOne({
-        userId,
-        templateId,
-        status: 'successful',
-      })
+    const hasActiveVip = Boolean(
+      user &&
+      user.isPremium &&
+      user.subscriptionStatus === 'active' &&
+      (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > new Date())
     );
-
-    if (hasLifetimeAccess) {
-      isAuthorized = true;
-      if (user && (!user.purchasedTemplates || !user.purchasedTemplates.some((id) => id.toString() === templateId.toString()))) {
-        await User.findByIdAndUpdate(userId, { $addToSet: { purchasedTemplates: templateId } });
-      }
-    } else if (user && user.isPremium && user.subscriptionStatus === 'active') {
+    if (hasActiveVip) {
       isAuthorized = true;
     }
   }
@@ -189,8 +181,8 @@ const downloadCreation = asyncHandler(async (req, res) => {
   if (!isAuthorized) {
     return res.status(403).json({
       success: false,
-      message: 'Access denied. Purchase required to download this premium template creation.',
-      errorCode: 'ENTITLEMENT_REQUIRED',
+      message: 'Access denied. An active VIP subscription is required to download this template creation.',
+      errorCode: 'VIP_REQUIRED',
     });
   }
 

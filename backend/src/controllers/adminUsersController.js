@@ -4,6 +4,11 @@ const Purchase = require('../models/Purchase');
 const Analytics = require('../models/Analytics');
 const DeletionLog = require('../models/DeletionLog');
 const PricingSetting = require('../models/PricingSetting');
+const CreditTransaction = require('../models/CreditTransaction');
+const Creation = require('../models/Creation');
+const Report = require('../models/Report');
+const { broadcastBalanceUpdate } = require('../utils/balanceSSE');
+const { buildDateQuery, buildDateRangeCondition } = require('../utils/dateFilter');
 
 // @desc    Get all registered users with metrics and deletion status
 // @route   GET /api/admin/users
@@ -15,11 +20,14 @@ const getUsers = asyncHandler(async (req, res) => {
 
   const { search, isPremium, status } = req.query;
 
-  let query = {};
+  let query = {
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
   if (search) {
     query.$or = [
       { name: { $regex: search, $options: 'i' } },
       { phoneNumber: { $regex: search, $options: 'i' } },
+      { email: { $regex: search, $options: 'i' } },
     ];
   }
 
@@ -78,14 +86,14 @@ const toggleUserVip = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'User not found' });
   }
 
-  const { action, planId, durationDays } = req.body || {};
+  const { action, planId, durationDays, expiresAt, subscriptionStatus } = req.body || {};
 
   // If explicitly revoking or toggling an already premium user without a new grant plan
   const shouldRevoke = action === 'revoke' || (!action && user.isPremium && !planId);
 
   if (shouldRevoke) {
     user.isPremium = false;
-    user.subscriptionStatus = 'none';
+    user.subscriptionStatus = subscriptionStatus === 'cancelled' || subscriptionStatus === 'expired' ? subscriptionStatus : 'none';
     user.subscriptionPlan = '';
     user.subscriptionExpiresAt = null;
     user.subscriptionDurationDays = 0;
@@ -99,13 +107,13 @@ const toggleUserVip = asyncHandler(async (req, res) => {
     });
   }
 
-  // Granting VIP
+  // Granting or updating VIP plan
   user.isPremium = true;
   user.subscriptionStatus = 'active';
   user.vipGrantedBy = 'admin';
 
   let selectedPlanId = planId || '30days';
-  let days = Number(durationDays);
+  let days = durationDays !== undefined && durationDays !== '' ? Number(durationDays) : NaN;
 
   if (isNaN(days)) {
     if (selectedPlanId === '7days') days = 7;
@@ -122,7 +130,15 @@ const toggleUserVip = asyncHandler(async (req, res) => {
   user.subscriptionPlan = selectedPlanId;
   user.subscriptionDurationDays = days;
 
-  if (days > 0) {
+  if (expiresAt) {
+    const parsedExpiry = new Date(expiresAt);
+    if (Number.isNaN(parsedExpiry.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid expiry date provided' });
+    }
+    user.subscriptionExpiresAt = parsedExpiry;
+    const diffMs = parsedExpiry.getTime() - Date.now();
+    user.subscriptionDurationDays = Math.max(1, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
+  } else if (days > 0) {
     const exp = new Date();
     exp.setDate(exp.getDate() + days);
     user.subscriptionExpiresAt = exp;
@@ -135,14 +151,86 @@ const toggleUserVip = asyncHandler(async (req, res) => {
 
   const planLabel = selectedPlanId === 'lifetime'
     ? 'Lifetime VIP'
-    : days > 0
-    ? `${days} Days VIP Pass`
+    : user.subscriptionDurationDays > 0
+    ? `${user.subscriptionDurationDays} Days VIP Pass`
     : 'Active VIP';
 
   res.status(200).json({
     success: true,
-    message: `${planLabel} granted successfully to ${user.name || user.phoneNumber}`,
+    message: `${planLabel} updated successfully for ${user.name || user.phoneNumber}`,
     data: user,
+  });
+});
+
+// @desc    Update user AI credits (set exact balance, add, or deduct)
+// @route   PUT /api/admin/users/:id/credits
+// @access  Private (Admin)
+const updateUserCredits = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+
+  const { mode = 'set', amount, note = '' } = req.body || {};
+  const numericAmount = Number(amount);
+
+  if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide a valid non-negative credit amount.',
+    });
+  }
+
+  const roundedAmount = Math.floor(numericAmount);
+  const currentCredits =
+    user.credits !== undefined && user.credits !== null ? Number(user.credits) : 240;
+
+  let nextCredits = currentCredits;
+  if (mode === 'add') {
+    nextCredits = currentCredits + roundedAmount;
+  } else if (mode === 'deduct') {
+    nextCredits = Math.max(0, currentCredits - roundedAmount);
+  } else {
+    nextCredits = roundedAmount;
+  }
+
+  const delta = nextCredits - currentCredits;
+  user.credits = nextCredits;
+  await user.save();
+
+  const cleanNote = String(note || '').trim();
+  if (delta !== 0) {
+    await CreditTransaction.create({
+      userId: user._id,
+      type: delta > 0 ? 'credit' : 'debit',
+      amount: Math.abs(delta),
+      balanceAfter: nextCredits,
+      reason: 'admin_adjustment',
+      title: delta > 0 ? `Admin Added ${Math.abs(delta)} Credits` : `Admin Deducted ${Math.abs(delta)} Credits`,
+      description:
+        cleanNote ||
+        `Balance adjusted from ${currentCredits} to ${nextCredits} credits via Admin Control Room.`,
+      metadata: {
+        transactionId: `adm_cred_${Date.now()}`,
+      },
+    });
+  }
+
+  try {
+    broadcastBalanceUpdate(user._id, { credits: nextCredits, reason: 'admin_adjustment' });
+  } catch (sseErr) {
+    console.warn('[AdminUsers] SSE broadcast warning:', sseErr.message);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: `AI credits updated to ${nextCredits} for ${user.name || user.phoneNumber}`,
+    data: {
+      user,
+      previousCredits: currentCredits,
+      credits: nextCredits,
+      delta,
+    },
   });
 });
 
@@ -167,37 +255,92 @@ const restoreUser = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Get single user details with transaction history
+// @desc    Get single user details with full history & metrics
 // @route   GET /api/admin/users/:id
 // @access  Private (Admin)
 const getUserDetails = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findById(req.params.id).populate(
+    'favorites',
+    'name thumbnail accessType type price'
+  );
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found' });
   }
 
-  const purchases = await Purchase.find({ userId: user._id })
-    .populate('templateId', 'name thumbnail price accessType')
-    .sort({ createdAt: -1 });
+  const [
+    purchases,
+    creditTransactions,
+    creations,
+    reports,
+    analyticsEvents,
+    deletionLogs,
+    totalCreationsCount,
+    totalAiCreationsCount,
+  ] = await Promise.all([
+    Purchase.find({ userId: user._id })
+      .populate('userId', 'name phoneNumber countryCode email isPremium')
+      .populate('templateId', 'name thumbnail price accessType previewAsset mainMedia')
+      .sort({ createdAt: -1 }),
+    CreditTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50),
+    Creation.find({ userId: user._id })
+      .populate('templateId', 'name thumbnail accessType')
+      .populate('aiTemplateId', 'title thumbnailUrl sampleResultVideoUrl')
+      .sort({ createdAt: -1 })
+      .limit(30),
+    Report.find({ userId: user._id }).sort({ createdAt: -1 }).limit(20),
+    Analytics.find({ userId: user._id })
+      .populate('templateId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(20),
+    DeletionLog.find({ phoneNumber: user.phoneNumber }).sort({ createdAt: -1 }).limit(10),
+    Creation.countDocuments({ userId: user._id }),
+    Creation.countDocuments({
+      userId: user._id,
+      $or: [{ isAi: true }, { aiTemplateId: { $ne: null } }],
+    }),
+  ]);
 
-  const analyticsEvents = await Analytics.find({ userId: user._id })
-    .populate('templateId', 'name')
-    .sort({ createdAt: -1 })
-    .limit(20);
+  const successfulPurchases = purchases.filter((p) => p.status === 'successful');
+  const pendingPurchases = purchases.filter((p) => p.status === 'pending');
+  const failedPurchases = purchases.filter((p) => p.status === 'failed');
+  const totalSpent = successfulPurchases.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+  const vipPurchasesCount = successfulPurchases.filter(
+    (p) => p.purchaseType === 'vip_subscription' || /^vip_/i.test(p.productId || '')
+  ).length;
+  const creditPacksCount = successfulPurchases.filter(
+    (p) => p.purchaseType === 'ai_credits_pack' || /^credits_/i.test(p.productId || '')
+  ).length;
 
-  const totalSpent = purchases
-    .filter((p) => p.status === 'successful')
-    .reduce((acc, curr) => acc + (curr.amount || 0), 0);
+  const totalCreditsBought = creditTransactions
+    .filter((t) => t.type === 'credit')
+    .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+  const totalCreditsSpent = creditTransactions
+    .filter((t) => t.type === 'debit')
+    .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
   res.status(200).json({
     success: true,
     data: {
       user,
       purchases,
+      creditTransactions,
+      creations,
+      reports,
       analyticsEvents,
+      deletionLogs,
       metrics: {
-        totalPurchases: purchases.filter((p) => p.status === 'successful').length,
+        totalPurchases: successfulPurchases.length,
+        pendingPurchases: pendingPurchases.length,
+        failedPurchases: failedPurchases.length,
         totalSpent,
+        vipPurchasesCount,
+        creditPacksCount,
+        totalCreations: totalCreationsCount,
+        totalAiCreations: totalAiCreationsCount,
+        totalFavorites: (user.favorites || []).length,
+        totalReports: reports.length,
+        totalCreditsBought,
+        totalCreditsSpent,
       },
     },
   });
@@ -212,12 +355,16 @@ const getSubscriptions = asyncHandler(async (req, res) => {
   const skip = (page - 1) * limit;
   const { search, status = 'all' } = req.query;
 
+  const subDateCond = buildDateRangeCondition(req.query);
   let query = {
     $or: [
       { isPremium: true },
       { subscriptionStatus: { $in: ['active', 'expired', 'cancelled'] } },
     ],
   };
+  if (subDateCond) {
+    query.updatedAt = subDateCond;
+  }
 
   if (status === 'active') {
     query.subscriptionStatus = 'active';
@@ -239,7 +386,9 @@ const getSubscriptions = asyncHandler(async (req, res) => {
   }
 
   const total = await User.countDocuments(query);
-  const activeCount = await User.countDocuments({ isPremium: true, subscriptionStatus: 'active' });
+  const activeQuery = { isPremium: true, subscriptionStatus: 'active' };
+  if (subDateCond) activeQuery.updatedAt = subDateCond;
+  const activeCount = await User.countDocuments(activeQuery);
   const users = await User.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit);
 
   const usersWithSubDetails = await Promise.all(
@@ -262,14 +411,18 @@ const getSubscriptions = asyncHandler(async (req, res) => {
     })
   );
 
-  const allVipPurchases = await Purchase.find({
+  const vipPurchasesQuery = {
     status: 'successful',
     $or: [
       { purchaseType: 'vip_subscription' },
       { productId: { $regex: /vip/i } },
       { productId: { $in: ['statuspix_vip_unlock', 'starpix_vip_unlock'] } },
     ],
-  });
+  };
+  if (subDateCond) {
+    vipPurchasesQuery.createdAt = subDateCond;
+  }
+  const allVipPurchases = await Purchase.find(vipPurchasesQuery);
   const totalSubRevenue = allVipPurchases.reduce((acc, p) => acc + (p.amount || 0), 0);
 
   res.status(200).json({
@@ -298,7 +451,9 @@ const getDeletionLogs = asyncHandler(async (req, res) => {
   const skip = (page - 1) * limit;
   const { search } = req.query;
 
-  let query = {};
+  let query = {
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
   if (search) {
     query.$or = [
       { userName: { $regex: search, $options: 'i' } },
@@ -335,6 +490,15 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   const { search, mediaType, type } = req.query;
 
   const conditions = [];
+  const creationDateCond = buildDateRangeCondition(req.query);
+  if (creationDateCond) {
+    conditions.push({
+      $or: [
+        { downloadedAt: creationDateCond },
+        { downloadedAt: null, createdAt: creationDateCond },
+      ],
+    });
+  }
 
   if (type === 'ai') {
     conditions.push({
@@ -405,6 +569,7 @@ const getAdminCreations = asyncHandler(async (req, res) => {
 module.exports = {
   getUsers,
   toggleUserVip,
+  updateUserCredits,
   restoreUser,
   getUserDetails,
   getSubscriptions,

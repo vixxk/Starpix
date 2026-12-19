@@ -1,11 +1,14 @@
 const asyncHandler = require('../utils/asyncHandler');
 const Category = require('../models/Category');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 // @desc    Get all categories
 // @route   GET /api/categories
 // @access  Public
 const getCategories = asyncHandler(async (req, res) => {
-  const query = {};
+  const query = {
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
   if (req.query.active !== undefined) {
     query.active = req.query.active === 'true';
   }

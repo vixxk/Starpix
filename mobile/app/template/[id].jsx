@@ -8,7 +8,6 @@ import PressableScale from '../../src/components/PressableScale';
 import TemplateRenderer from '../../src/components/TemplateRenderer';
 import AppButton from '../../src/components/AppButton';
 import ConfirmModal from '../../src/components/ConfirmModal';
-import PaywallModal from '../../src/components/PaywallModal';
 import ReportModal from '../../src/components/ReportModal';
 import Toast from '../../src/components/Toast';
 import Skeleton from '../../src/components/Skeleton';
@@ -46,7 +45,6 @@ export default function TemplateEditorScreen() {
   const [effects, setEffects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEntitled, setIsEntitled] = useState(false);
-  const [paywallVisible, setPaywallVisible] = useState(false);
   const [alertInfo, setAlertInfo] = useState(null); // { kind: 'permission' }
   const [isFav, setIsFav] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -205,9 +203,6 @@ export default function TemplateEditorScreen() {
               if (resVerify.data && resVerify.data.success && resVerify.data.data.isUnlocked) {
                 setIsEntitled(true);
                 setEntitlementStatus(true);
-                if (resVerify.data.data.isPurchased || resVerify.data.data.lifetimeAccess) {
-                  useAuthStore.getState().addPurchasedTemplate(id);
-                }
               } else {
                 setIsEntitled(false);
                 setEntitlementStatus(false);
@@ -267,7 +262,7 @@ export default function TemplateEditorScreen() {
     if (isEntitled || activeTemplate.accessType === 'free') {
       handleProceedToPreview();
     } else {
-      setPaywallVisible(true);
+      router.push('/vip');
     }
   };
 
@@ -643,27 +638,6 @@ export default function TemplateEditorScreen() {
         onCancel={() => setAlertInfo(null)}
         onConfirm={() => setAlertInfo(null)}
       />
-
-      {/* Paywall Unlock Modal */}
-      {activeTemplate && (
-        <PaywallModal
-          visible={paywallVisible}
-          template={activeTemplate}
-          onClose={() => setPaywallVisible(false)}
-          onSuccess={() => {
-            const targetId = activeTemplate?._id || id;
-            useAuthStore.getState().addPurchasedTemplate(targetId);
-            setIsEntitled(true);
-            setEntitlementStatus(true);
-            setAlertInfo({
-              title: t('template_unlocked_title'),
-              message: `${t('template_unlocked_msg')} "${activeTemplate.name}".`,
-              icon: 'checkmark-circle-outline',
-              iconColor: COLORS.orange,
-            });
-          }}
-        />
-      )}
 
       {/* Themed Favorite Action Popup Modal */}
       <ConfirmModal

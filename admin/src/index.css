@@ -377,4 +377,89 @@
   body.printing-invoice #report-print-area .text-white {
     color: #ffffff !important;
   }
+
+  /* ============================================================
+     General filtered admin page print (body.printing-page)
+     ============================================================ */
+  @page landscape-sheet {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  html, body.printing-page {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-page.print-landscape #page-print-area {
+    page: landscape-sheet;
+  }
+
+  body.printing-page header,
+  body.printing-page aside,
+  body.printing-page .print\:hidden,
+  body.printing-page .top-scrollbar-container {
+    display: none !important;
+  }
+
+  body.printing-page main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body.printing-page #page-print-area,
+  body.printing-page #page-print-area * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  body.printing-page #page-print-area {
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-page #page-print-area .panel {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.printing-page #page-print-area .table-scroll {
+    overflow: visible !important;
+    border: 1.5px solid #17120C !important;
+    border-radius: 2px !important;
+  }
+
+  body.printing-page #page-print-area .data-table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 10px !important;
+  }
+
+  body.printing-page #page-print-area .data-table thead {
+    display: table-header-group !important;
+  }
+
+  body.printing-page #page-print-area .data-table thead th {
+    padding: 6px 8px !important;
+    font-size: 8.5px !important;
+    white-space: normal !important;
+    background-color: #F5F1E8 !important;
+  }
+
+  body.printing-page #page-print-area .data-table tbody td {
+    padding: 6px 8px !important;
+    font-size: 9.5px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    vertical-align: top !important;
+  }
+
+  body.printing-page #page-print-area .data-table tbody tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

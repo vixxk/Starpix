@@ -31,7 +31,6 @@ import PressableScale from '../../src/components/PressableScale';
 import Toast from '../../src/components/Toast';
 import ReelPersonalizationOverlay from '../../src/components/ReelPersonalizationOverlay';
 import LanguageModal from '../../src/components/LanguageModal';
-import PaidTemplateConfirmModal from '../../src/components/PaidTemplateConfirmModal';
 import AppVideo, { ResizeMode } from '../../src/components/AppVideo';
 import Skeleton from '../../src/components/Skeleton';
 import { COLORS, FONTS } from '../../src/constants/colors';
@@ -40,15 +39,8 @@ import { hapticTap, hapticImpact } from '../../src/utils/haptics';
 import API from '../../src/utils/api';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useCreationStore } from '../../src/store/useCreationStore';
-import { checkHasActiveSubscription, checkCanAccessTemplate, checkIsTemplatePurchased } from '../../src/utils/subscription';
+import { checkHasActiveSubscription } from '../../src/utils/subscription';
 import { BRAND, STORAGE_KEYS, getStorageItemWithFallback } from '../../src/constants/brand';
-import {
-  POSTER_UNLOCK_SKU,
-  fetchPlayProducts,
-  purchaseGooglePlayProduct,
-  formatPlayBillingError,
-  isUserCancelledPlayError,
-} from '../../src/services/playBilling';
 import { SUPPORTED_LANGUAGES } from '../../src/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AllCategoriesModal from '../../src/components/AllCategoriesModal';
@@ -430,80 +422,14 @@ export default function HomeScreen() {
   const [toastKey, setToastKey] = useState(0);
   const [framesList, setFramesList] = useState(FRAME_OPTIONS);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
-  const [paidConfirmState, setPaidConfirmState] = useState(null); // { item, action: 'download' | 'share' }
-  const [payingForTemplate, setPayingForTemplate] = useState(false);
-  const [posterPlayPrice, setPosterPlayPrice] = useState(null);
-  const [unlockedIds, setUnlockedIds] = useState(new Set());
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    let isMounted = true;
-    fetchPlayProducts([POSTER_UNLOCK_SKU], 'in-app').then((products) => {
-      if (isMounted && products?.[POSTER_UNLOCK_SKU]?.displayPrice) {
-        setPosterPlayPrice(products[POSTER_UNLOCK_SKU].displayPrice);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Load and sync purchased templates for lifetime access
-  useEffect(() => {
-    let isMounted = true;
-    const syncPurchased = async () => {
-      const ids = new Set();
-      // 1. From current user object
-      if (user?.purchasedTemplates && Array.isArray(user.purchasedTemplates)) {
-        user.purchasedTemplates.forEach((p) => {
-          const id = typeof p === 'object' ? String(p._id || p.id || '') : String(p || '');
-          if (id) ids.add(id);
-        });
-      }
-      // 2. From AsyncStorage backup
-      try {
-        const stored = await getStorageItemWithFallback(AsyncStorage, 'unlocked_templates');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            parsed.forEach((id) => id && ids.add(String(id)));
-          }
-        }
-      } catch (e) {}
-
-      if (isMounted && ids.size > 0) {
-        setUnlockedIds((prev) => {
-          const next = new Set(prev);
-          ids.forEach((id) => next.add(id));
-          return next;
-        });
-      }
-    };
-    syncPurchased();
-    return () => {
-      isMounted = false;
-    };
-  }, [user?.purchasedTemplates]);
 
   const isTemplateUnlocked = useCallback(
     (target) => {
       if (!target) return false;
-      const id = String(target.id || target._id || '');
-      if (!id) return false;
       if (target.accessType === 'free') return true;
-      if (checkHasActiveSubscription(user)) return true;
-      if (unlockedIds.has(id)) return true;
-      if (target.isPurchased || target.rawTemplate?.isPurchased) return true;
-      if (user?.purchasedTemplates && Array.isArray(user.purchasedTemplates)) {
-        const hasIt = user.purchasedTemplates.some((p) => {
-          const pId = typeof p === 'object' ? String(p._id || p.id || '') : String(p || '');
-          return pId === id;
-        });
-        if (hasIt) return true;
-      }
-      return false;
+      return checkHasActiveSubscription(user);
     },
-    [user, unlockedIds]
+    [user]
   );
   const viewedReelIds = useRef(new Set());
 
@@ -929,10 +855,9 @@ export default function HomeScreen() {
     const target = reelItem || activeReel;
     if (!target) return;
 
-    // Check if paid template and not yet unlocked for lifetime
+    // Require active VIP subscription for non-free templates
     if (target.isPaid && !isTemplateUnlocked(target)) {
-      // Show confirmation popup for the money required
-      setPaidConfirmState({ item: target, action: 'download' });
+      router.push('/vip');
       return;
     }
 
@@ -1185,81 +1110,15 @@ export default function HomeScreen() {
     const target = reelItem || activeReel;
     if (!target) return;
 
-    // Check if paid template and not yet unlocked for lifetime
+    // Require active VIP subscription for non-free templates
     if (target.isPaid && !isTemplateUnlocked(target)) {
-      // Show confirmation popup for the money required
-      setPaidConfirmState({ item: target, action: 'share' });
+      router.push('/vip');
       return;
     }
 
     setModalTargetItem(target);
     setModalActionType('share');
     setShowDownloadShareModal(true);
-  };
-
-  const handleConfirmPaidAction = async () => {
-    if (!paidConfirmState?.item) return;
-    const { item, action } = paidConfirmState;
-
-    if (!user) {
-      setPaidConfirmState(null);
-      showToast(t('login_required_to_purchase'));
-      router.push('/login');
-      return;
-    }
-
-    setPayingForTemplate(true);
-    try {
-      const { backendResult } = await purchaseGooglePlayProduct({
-        sku: POSTER_UNLOCK_SKU,
-        isConsumable: true,
-        preferredType: 'in-app',
-        userId: user?._id,
-        context: { templateId: item.id },
-        verifyWithBackend: async (googlePlay) => {
-          const res = await API.post('/payments/create', {
-            templateId: item.id,
-            googlePlay,
-          });
-          if (!res.data?.success) {
-            throw new Error(res.data?.message || 'Payment verification failed');
-          }
-          return res.data;
-        },
-      });
-
-      if (backendResult?.success) {
-        hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
-        const targetId = String(item.id);
-        setUnlockedIds((prev) => {
-          const next = new Set(prev).add(targetId);
-          AsyncStorage.setItem(STORAGE_KEYS.UNLOCKED_TEMPLATES, JSON.stringify([...next])).catch(() => {});
-          return next;
-        });
-        useAuthStore.getState().addPurchasedTemplate(targetId);
-        setPaidConfirmState(null);
-        showToast(t('payment_successful'));
-
-        if (action === 'share') {
-          setModalTargetItem(item);
-          setModalActionType('share');
-          setShowDownloadShareModal(true);
-        } else {
-          setModalTargetItem(item);
-          setModalActionType('download');
-          setShowDownloadShareModal(true);
-        }
-      }
-    } catch (err) {
-      if (isUserCancelledPlayError(err)) {
-        showToast(t('play_purchase_cancelled', { defaultValue: 'Purchase cancelled.' }));
-        return;
-      }
-      console.warn('Payment error:', err);
-      showToast(formatPlayBillingError(err, t));
-    } finally {
-      setPayingForTemplate(false);
-    }
   };
 
   const handleConfirmDownloadShare = async (withPersonalization) => {
@@ -1849,18 +1708,6 @@ export default function HomeScreen() {
           />
         )}
       </View>
-
-      {/* Paid Template Confirmation Modal for Download/Share */}
-      <PaidTemplateConfirmModal
-        key={`paid_modal_${i18n.language}`}
-        visible={paidConfirmState !== null}
-        template={paidConfirmState?.item}
-        action={paidConfirmState?.action || 'download'}
-        displayPrice={posterPlayPrice}
-        loading={payingForTemplate}
-        onConfirm={handleConfirmPaidAction}
-        onCancel={() => setPaidConfirmState(null)}
-      />
 
       {/* Language Switcher Modal */}
       <LanguageModal

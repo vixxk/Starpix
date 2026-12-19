@@ -6,6 +6,11 @@ import API from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { TableSkeleton } from '../components/Skeleton';
 import TableScroll from '../components/TableScroll';
+import { resolveMediaUrl } from '../utils/media';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import {
   Flag,
   ChatDots,
@@ -24,8 +29,8 @@ import {
   NotePencil,
   Bug,
   ListDashes,
+  Printer,
 } from '@phosphor-icons/react';
-import { resolveMediaUrl } from '../utils/media';
 import {
   ReportStatusBadge,
   ReplyModal,
@@ -56,6 +61,7 @@ export default function UserReports() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [typeFilter, setTypeFilter] = useState(initialTab === 'issues' ? 'issues' : (initialTab === 'feedback' ? 'feedback' : 'all'));
 
   const handleTabChange = (newTab) => {
@@ -99,6 +105,7 @@ export default function UserReports() {
           status: statusFilter,
           type: typeFilter,
           search,
+          ...getDateFilterParams(dateFilter),
         },
       });
 
@@ -117,7 +124,7 @@ export default function UserReports() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, typeFilter, search]);
+  }, [statusFilter, typeFilter, search, dateFilter]);
 
   useEffect(() => {
     fetchReports(1);
@@ -177,6 +184,7 @@ export default function UserReports() {
   return (
     <div className="space-y-4">
       {/* Top Header */}
+      <div className="print:hidden">
       <PageHead
         icon={
           activeTab === 'issues' ? (
@@ -202,18 +210,30 @@ export default function UserReports() {
             : `Tracking ${summary.globalTotal || 0} user feedbacks, bug reports & support tickets`
         }
         actions={
-          <button
-            onClick={() => fetchReports(pagination.page)}
-            className="btn-secondary w-full sm:w-auto"
-          >
-            <ArrowClockwise className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Data
-          </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <button
+              type="button"
+              onClick={() => printFilteredPage('landscape')}
+              disabled={loading || reports.length === 0}
+              className="btn-secondary w-full sm:w-auto"
+            >
+              <Printer className="w-4 h-4" weight="bold" />
+              Print
+            </button>
+            <button
+              onClick={() => fetchReports(pagination.page)}
+              className="btn-secondary w-full sm:w-auto"
+            >
+              <ArrowClockwise className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh Data
+            </button>
+          </div>
         }
       />
+      </div>
 
       {/* Primary Segregation Tabs Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b-2 border-ink pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b-2 border-ink pb-3 print:hidden">
         <button
           type="button"
           onClick={() => handleTabChange('issues')}
@@ -267,6 +287,25 @@ export default function UserReports() {
           <span>All ({summary.globalTotal})</span>
         </button>
       </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title={
+            activeTab === 'issues'
+              ? 'Issues & Bug Reports'
+              : activeTab === 'feedback'
+              ? 'User Feedbacks'
+              : 'Issues & Feedbacks'
+          }
+          subtitle="Filtered user reports, issues & feedback records"
+          filters={[
+            { label: 'Date', value: formatDateFilterSummary(dateFilter) },
+            statusFilter !== 'all' ? { label: 'Status', value: statusFilter.toUpperCase() } : null,
+            typeFilter !== 'all' ? { label: 'Type', value: typeFilter.toUpperCase() } : null,
+            search ? { label: 'Search', value: search } : null,
+          ]}
+          count={reports.length}
+        />
 
       {/* Stat Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
@@ -328,62 +367,65 @@ export default function UserReports() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
-        <div className="flex-1 relative">
-          <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by reason, description, or admin notes..."
-            className="input pl-10"
-          />
-        </div>
+      <div className="panel p-2.5 sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <div className="flex-1 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by reason, description, or admin notes..."
+              className="input pl-10"
+            />
+          </div>
 
-        <div className="relative">
-          <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="select pl-10 sm:w-44 font-bold text-xs uppercase"
-          >
-            <option value="all">All Statuses</option>
-            <option value="pending">Pending Review</option>
-            <option value="in_progress">Working On It</option>
-            <option value="resolved">Resolved</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </div>
+          <div className="relative">
+            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select pl-10 sm:w-44 font-bold text-xs uppercase"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending Review</option>
+              <option value="in_progress">Working On It</option>
+              <option value="resolved">Resolved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
 
-        <div className="relative">
-          {activeTab === 'issues' ? (
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="select sm:w-48 font-bold text-xs uppercase"
-            >
-              <option value="issues">All Issues & Bugs</option>
-              <option value="issue">General Issues / Bugs</option>
-              <option value="template">Template Reports</option>
-            </select>
-          ) : activeTab === 'feedback' ? (
-            <div className="px-3.5 py-2.5 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 text-xs font-bold uppercase rounded-[2px] flex items-center gap-1.5">
-              <ChatDots className="w-3.5 h-3.5" />
-              <span>User Feedbacks</span>
-            </div>
-          ) : (
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="select sm:w-48 font-bold text-xs uppercase"
-            >
-              <option value="all">All Types</option>
-              <option value="issues">Issues & Bugs</option>
-              <option value="feedback">User Feedback</option>
-              <option value="template">Template Reports</option>
-            </select>
-          )}
+          <div className="relative">
+            {activeTab === 'issues' ? (
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="select sm:w-48 font-bold text-xs uppercase"
+              >
+                <option value="issues">All Issues & Bugs</option>
+                <option value="issue">General Issues / Bugs</option>
+                <option value="template">Template Reports</option>
+              </select>
+            ) : activeTab === 'feedback' ? (
+              <div className="px-3.5 py-2.5 bg-emerald-50 border-2 border-emerald-500 text-emerald-800 text-xs font-bold uppercase rounded-[2px] flex items-center gap-1.5">
+                <ChatDots className="w-3.5 h-3.5" />
+                <span>User Feedbacks</span>
+              </div>
+            ) : (
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="select sm:w-48 font-bold text-xs uppercase"
+              >
+                <option value="all">All Types</option>
+                <option value="issues">Issues & Bugs</option>
+                <option value="feedback">User Feedback</option>
+                <option value="template">Template Reports</option>
+              </select>
+            )}
+          </div>
         </div>
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* Reports Table */}
@@ -412,7 +454,7 @@ export default function UserReports() {
                   <th>Status</th>
                   <th>Admin Notes</th>
                   <th>Date</th>
-                  <th className="text-right">Actions</th>
+                  <th className="text-right print:hidden">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -550,7 +592,7 @@ export default function UserReports() {
                       </td>
 
                       {/* Actions */}
-                      <td className="text-right">
+                      <td className="text-right print:hidden">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleOpenReplyModal(report)}
@@ -577,7 +619,7 @@ export default function UserReports() {
 
           {/* Pagination */}
           {pagination.pages > 1 && (
-            <div className="p-3 border-t-2 border-ink bg-paper-50 flex items-center justify-between font-mono text-xs text-ink-mute">
+            <div className="p-3 border-t-2 border-ink bg-paper-50 flex items-center justify-between font-mono text-xs text-ink-mute print:hidden">
               <span>Page {pagination.page} of {pagination.pages} ({pagination.total} total)</span>
               <div className="flex items-center gap-2">
                 <button
@@ -599,6 +641,7 @@ export default function UserReports() {
           )}
         </div>
       )}
+      </div>
 
       {/* Reply & Status Modal */}
       <ReplyModal

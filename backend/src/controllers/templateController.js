@@ -3,24 +3,21 @@ const Template = require('../models/Template');
 const Category = require('../models/Category');
 const Analytics = require('../models/Analytics');
 const { STANDARDIZED_FOOTERS, DEFAULT_CANVAS_LAYERS } = require('../constants/standardFooters');
+const { buildDateQuery } = require('../utils/dateFilter');
 
 const annotateTemplateWithUserAccess = (templateDoc, user) => {
   if (!templateDoc) return templateDoc;
   const obj = templateDoc.toObject ? templateDoc.toObject() : { ...templateDoc };
   if (!user) {
-    obj.isPurchased = false;
     obj.isUnlocked = obj.accessType === 'free';
     return obj;
   }
-  const purchasedIds = new Set((user.purchasedTemplates || []).map((id) => id.toString()));
   const isVip = Boolean(
     user.isPremium &&
     user.subscriptionStatus === 'active' &&
     (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > new Date())
   );
-  const isPurchased = purchasedIds.has(obj._id.toString());
-  obj.isPurchased = isPurchased;
-  obj.isUnlocked = obj.accessType === 'free' || isPurchased || isVip;
+  obj.isUnlocked = obj.accessType === 'free' || isVip;
   return obj;
 };
 
@@ -34,7 +31,9 @@ const getTemplates = asyncHandler(async (req, res) => {
 
   const { search, categoryId, type, accessType, filter, sort, active, includeInactive } = req.query;
 
-  const query = {};
+  const query = {
+    ...buildDateQuery(req.query, 'createdAt'),
+  };
 
   if (active === 'true' || active === 'published') {
     query.active = true;

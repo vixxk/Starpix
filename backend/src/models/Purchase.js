@@ -15,8 +15,8 @@ const purchaseSchema = new mongoose.Schema(
     },
     purchaseType: {
       type: String,
-      enum: ['template_unlock', 'vip_subscription', 'ai_credits_pack'],
-      default: 'template_unlock',
+      enum: ['vip_subscription', 'ai_credits_pack', 'template_unlock'],
+      default: 'vip_subscription',
     },
     planId: {
       type: String,
@@ -28,11 +28,11 @@ const purchaseSchema = new mongoose.Schema(
     },
     productId: {
       type: String,
-      default: 'poster_unlock',
+      default: '',
     },
     amount: {
       type: Number,
-      default: 49,
+      default: 0,
     },
     currency: {
       type: String,
@@ -64,6 +64,14 @@ const purchaseSchema = new mongoose.Schema(
       default: '',
     },
     verificationState: {
+      type: String,
+      default: '',
+    },
+    failureCode: {
+      type: String,
+      default: '',
+    },
+    failureReason: {
       type: String,
       default: '',
     },

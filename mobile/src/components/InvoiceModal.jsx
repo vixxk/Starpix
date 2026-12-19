@@ -48,24 +48,69 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
     if (visible) hapticImpact();
   }, [visible]);
 
-  const amount = Number(purchase?.amount) || 0;
+  const amount = Math.max(0, Number(purchase?.amount) || 0);
   const taxable = Math.round((amount / 1.18) * 100) / 100;
   const gst = Math.round((amount - taxable) * 100) / 100;
   const cgst = Math.round((gst / 2) * 100) / 100;
   const sgst = Math.round((gst - cgst) * 100) / 100;
 
+  const productId = String(purchase?.productId || '').trim();
+  const purchaseType = String(purchase?.purchaseType || '').trim().toLowerCase();
+  const isCreditPack = purchaseType === 'ai_credits_pack' || /^credits_/i.test(productId);
+  const isVipSub =
+    purchaseType === 'vip_subscription' ||
+    /^vip_/i.test(productId) ||
+    productId === 'starpix_vip_unlock' ||
+    productId === 'statuspix_vip_unlock';
+
   const template = purchase?.templateId;
-  const templateName = template?.name || purchase?.planName || (purchase?.purchaseType === 'ai_credits_pack' ? 'AI Credits Pack' : 'Status Template');
+  const headerSub = isCreditPack
+    ? 'AI CREDITS PACK'
+    : isVipSub || !template
+    ? 'VIP SUBSCRIPTION'
+    : 'DIGITAL TEMPLATE';
+  const itemTitle = isCreditPack
+    ? purchase?.planName || 'AI Credits Pack'
+    : isVipSub || !template
+    ? purchase?.planName || 'VIP Subscription Pass'
+    : template?.name || purchase?.planName || 'Status Template';
+  const itemSub = isCreditPack
+    ? ['AI Credits Pack', purchase?.planId ? `${purchase.planId} pack` : '', productId].filter(Boolean).join(' · ')
+    : isVipSub || !template
+    ? ['VIP Subscription Plan', purchase?.planId ? `${purchase.planId} pass` : '', productId].filter(Boolean).join(' · ')
+    : [template?.accessType || 'Template', productId].filter(Boolean).join(' · ');
+  const freeLabel = isCreditPack
+    ? 'COMPLIMENTARY CREDITS · NO CHARGE'
+    : isVipSub || !template
+    ? 'COMPLIMENTARY VIP · NO CHARGE'
+    : 'FREE ITEM · NO CHARGE';
+  const assetUrl =
+    !isCreditPack && !isVipSub && template
+      ? purchase?.finalAssetUrl || template?.thumbnail || template?.previewAsset || template?.mainMedia || null
+      : null;
+
+  const formatProviderLabel = (provider) => {
+    const k = String(provider || '').trim().toLowerCase();
+    if (k === 'google_play' || k === 'play') return 'Google Play';
+    if (k === 'apple' || k === 'app_store' || k === 'apple_iap') return 'Apple App Store';
+    if (k === 'development' || k === 'dev' || k === 'mock') return 'Development / Sandbox';
+    if (k === 'admin') return 'Admin Grant';
+    if (k === 'razorpay') return 'Razorpay';
+    if (k === 'upi') return 'UPI';
+    return provider ? String(provider).replace(/_/g, ' ') : 'Google Play';
+  };
+
   const transactionId = purchase?.transactionId || '—';
-  const invoiceNo = `INV/${transactionId}`;
+  const orderId = purchase?.orderId && purchase.orderId !== purchase.transactionId ? purchase.orderId : null;
+  const invoiceNo = `INV/${purchase?.orderId || transactionId}`;
   const rawPhone = user?.phoneNumber || (typeof purchase?.userId === 'object' ? purchase?.userId?.phoneNumber : null) || '—';
   const countryCode = user?.countryCode || '+91';
+  const userEmail = user?.email || (typeof purchase?.userId === 'object' ? purchase?.userId?.email : '') || '';
+  const providerLabel = formatProviderLabel(purchase?.paymentProvider);
 
   let displayPhone = rawPhone;
-  if (displayPhone !== '—') {
-    if (!displayPhone.startsWith('+')) {
-      displayPhone = `${countryCode} ${displayPhone}`;
-    }
+  if (displayPhone !== '—' && !displayPhone.startsWith('+')) {
+    displayPhone = `${countryCode} ${displayPhone}`;
   }
 
   const userId = user?._id || (typeof purchase?.userId === 'object' ? purchase?.userId?._id : purchase?.userId) || '—';
@@ -78,7 +123,14 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
         user,
         purchase,
         template,
-        templateName,
+        templateName: itemTitle,
+        headerSub,
+        itemSub,
+        providerLabel,
+        orderId,
+        assetUrl,
+        freeLabel,
+        userEmail,
         transactionId,
         invoiceNo,
         displayPhone,
@@ -158,7 +210,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
               </View>
               <View style={styles.invoiceTag}>
                 <Text style={styles.invoiceTagText}>INVOICE</Text>
-                <Text style={styles.invoiceTagSub}>TEMPLATE UNLOCK</Text>
+                <Text style={styles.invoiceTagSub}>{headerSub}</Text>
               </View>
             </View>
 
@@ -176,6 +228,9 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                 <Text style={styles.metaSmallMono}>
                   {displayPhone}
                 </Text>
+                {userEmail ? (
+                  <Text style={styles.metaSmall} numberOfLines={1}>{userEmail}</Text>
+                ) : null}
               </View>
             </View>
 
@@ -203,35 +258,29 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
             </View>
             <View style={styles.tableRow}>
               <View style={[styles.cellDesc]}>
-                <Text style={styles.itemName} numberOfLines={1}>{templateName}</Text>
-                <Text style={styles.itemSub} numberOfLines={1}>
-                  {{
-                    free: 'Free Template',
-                    premium: 'Premium Template Unlock',
-                    paid: 'Paid Template Unlock',
-                    vip: 'VIP Exclusive Template',
-                  }[template?.accessType] || 'Premium Template Unlock'}{' '}
-                  · {purchase?.productId || BRAND.singleUnlockFallbackId}
+                <Text style={styles.itemName} numberOfLines={1}>{itemTitle}</Text>
+                <Text style={styles.itemSub} numberOfLines={2}>
+                  {itemSub}
                 </Text>
               </View>
               <Text style={[styles.cellQty, styles.itemQty]}>1</Text>
-              <Text style={[styles.cellAmt, styles.itemAmt]}>{inr(taxable)}</Text>
+              <Text style={[styles.cellAmt, styles.itemAmt]}>{inr(amount > 0 ? taxable : 0)}</Text>
             </View>
 
-            {/* Generated AI Content Preview Card for Non-Zero Costings */}
-            {amount > 0 && (
+            {/* Asset preview only for legacy template purchases that have a real asset */}
+            {amount > 0 && assetUrl && (
               <View style={styles.aiAssetCard}>
                 <Image
-                  source={{ uri: purchase?.finalAssetUrl || template?.thumbnail || template?.previewAsset || template?.mainMedia || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80' }}
+                  source={{ uri: assetUrl }}
                   style={styles.aiAssetThumb}
                   resizeMode="cover"
                 />
                 <View style={styles.aiAssetInfo}>
                   <View style={styles.aiAssetBadge}>
-                    <Text style={styles.aiAssetBadgeText}>GENERATED AI ASSET</Text>
+                    <Text style={styles.aiAssetBadgeText}>DIGITAL TEMPLATE ASSET</Text>
                   </View>
-                  <Text style={styles.aiAssetTitle} numberOfLines={1}>{templateName}</Text>
-                  <Text style={styles.aiAssetSub} numberOfLines={1}>Licensed High-Resolution Asset · Ref: {transactionId}</Text>
+                  <Text style={styles.aiAssetTitle} numberOfLines={1}>{itemTitle}</Text>
+                  <Text style={styles.aiAssetSub} numberOfLines={1}>Ref: {transactionId}</Text>
                 </View>
               </View>
             )}
@@ -244,26 +293,29 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
                   <Row label="CGST @ 9%" value={inr(cgst)} />
                   <Row label="SGST @ 9%" value={inr(sgst)} />
                   <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>TOTAL PAID</Text>
+                    <Text style={styles.totalLabel}>{purchase?.status === 'successful' ? 'TOTAL PAID' : 'ORDER TOTAL'}</Text>
                     <Text style={styles.totalValue}>{inr(amount)}</Text>
                   </View>
-                  <Text style={styles.taxNote}>Inclusive of all taxes · {purchase?.currency || 'INR'}</Text>
+                  <Text style={styles.taxNote}>Inclusive of 18% GST · {purchase?.currency || 'INR'}</Text>
                 </>
               ) : (
                 <View style={styles.freeStamp}>
                   <Ionicons name="gift" size={14} color="#14532D" />
-                  <Text style={styles.freeStampText}>FREE UNLOCK · NO CHARGE</Text>
+                  <Text style={styles.freeStampText}>{freeLabel}</Text>
                 </View>
               )}
             </View>
 
             {/* Payment trail */}
             <View style={styles.trailRow}>
-              <Row label="PROVIDER" value={purchase?.paymentProvider === 'google_play' ? 'Google Play' : (purchase?.paymentProvider || 'Google Play')} />
+              <Row label="PROVIDER" value={providerLabel} />
               <Row label="PAYMENT" value={purchase?.status || 'successful'} />
               <View style={styles.trailRef}>
                 <Text style={styles.metaLabel}>TRANSACTION REF</Text>
                 <Text style={styles.metaValueMono} numberOfLines={2}>{transactionId}</Text>
+                {orderId ? (
+                  <Text style={styles.metaSmallMono} numberOfLines={1}>Order: {orderId}</Text>
+                ) : null}
               </View>
             </View>
 

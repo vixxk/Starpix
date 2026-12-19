@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import API from '../services/api';
 import { DashboardSkeleton } from '../components/Skeleton';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import {
   UsersThree,
   Sparkle,
@@ -21,29 +25,33 @@ import {
   FilmStrip,
   ChatDots,
   ArrowSquareOut,
+  Printer,
 } from '@phosphor-icons/react';
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
 
   useEffect(() => {
+    let active = true;
     const fetchDashboard = async () => {
+      setLoading(true);
       try {
-        const res = await API.get('/analytics/dashboard');
-        setStats(res.data.data);
+        const params = getDateFilterParams(dateFilter);
+        const res = await API.get('/analytics/dashboard', { params });
+        if (active) setStats(res.data.data);
       } catch (err) {
         console.error('Error fetching dashboard stats:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchDashboard();
-  }, []);
-
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
+    return () => {
+      active = false;
+    };
+  }, [dateFilter]);
 
   const metrics = stats?.metrics || {};
   const eventCounts = metrics.eventCounts || {};
@@ -102,8 +110,31 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-3.5 sm:space-y-6">
-      {/* Hero Banner — solid ink workbench slab */}
-      <div className="relative overflow-hidden bg-ink border-2 border-ink shadow-hard-flame">
+      {/* Filter & Print Toolbar — hidden when printing */}
+      <div className="panel p-3 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 print:hidden">
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} compact className="flex-1" />
+        <button
+          type="button"
+          onClick={() => printFilteredPage('landscape')}
+          className="btn-secondary shrink-0 w-full sm:w-auto py-2"
+        >
+          <Printer className="w-4 h-4" weight="bold" /> Print Overview
+        </button>
+      </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-6">
+        <PrintHeader
+          title="Platform Analytics Pulse"
+          subtitle="Overview of users, templates, purchases, reports & telemetry"
+          filters={[{ label: 'Date', value: formatDateFilterSummary(dateFilter) }]}
+        />
+
+        {loading ? (
+          <DashboardSkeleton />
+        ) : (
+          <>
+        {/* Hero Banner — solid ink workbench slab */}
+        <div className="relative overflow-hidden bg-ink border-2 border-ink shadow-hard-flame print:hidden">
         {/* Flame corner block */}
         <div className="absolute -right-10 -top-10 w-24 h-24 sm:w-36 sm:h-36 bg-flame-500 pointer-events-none" />
         <div className="relative p-3.5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -395,6 +426,9 @@ export default function Dashboard() {
               );
             })}
           </div>
+        )}
+      </div>
+          </>
         )}
       </div>
     </div>

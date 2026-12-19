@@ -6,9 +6,13 @@ import ConfirmModal from '../components/ConfirmModal';
 import { TableSkeleton } from '../components/Skeleton';
 import Pagination from '../components/Pagination';
 import TableScroll from '../components/TableScroll';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } from '../utils/dateFilter';
 import { useToast } from '../context/ToastContext';
 import {
-  Sparkle,
+  Layout,
   MagnifyingGlass,
   FunnelSimple,
   PencilSimple,
@@ -19,6 +23,7 @@ import {
   PushPin,
   CrownSimple,
   ImageSquare,
+  Printer,
 } from '@phosphor-icons/react';
 
 import {
@@ -41,6 +46,7 @@ export default function Templates() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'published', 'unpublished'
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -57,6 +63,7 @@ export default function Templates() {
   const [creationLoading, setCreationLoading] = useState(false);
   const [creationSearch, setCreationSearch] = useState('');
   const [creationTypeFilter, setCreationTypeFilter] = useState('all');
+  const [creationDateFilter, setCreationDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [creationPage, setCreationPage] = useState(1);
   const [creationPagination, setCreationPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
   const [previewMedia, setPreviewMedia] = useState(null);
@@ -76,7 +83,7 @@ export default function Templates() {
   const fetchTemplates = async () => {
     setLoading(true);
     try {
-      const params = { page, limit: 10 };
+      const params = { page, limit: 10, ...getDateFilterParams(dateFilter) };
       if (search) params.search = search;
       if (selectedCategory) params.categoryId = selectedCategory;
       if (statusFilter !== 'all') params.active = statusFilter;
@@ -110,6 +117,7 @@ export default function Templates() {
         page: creationPage,
         limit: 10,
         type: 'non-ai',
+        ...getDateFilterParams(creationDateFilter),
       };
       if (creationSearch) params.search = creationSearch;
       if (creationTypeFilter !== 'all') params.mediaType = creationTypeFilter;
@@ -136,19 +144,21 @@ export default function Templates() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, selectedCategory, statusFilter]);
+  }, [search, selectedCategory, statusFilter, dateFilter]);
 
   useEffect(() => {
     if (activeTab === 'templates') {
       fetchTemplates();
     }
-  }, [page, search, selectedCategory, statusFilter, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, selectedCategory, statusFilter, dateFilter, activeTab]);
 
   useEffect(() => {
     if (activeTab === 'creations') {
       fetchCreations();
     }
-  }, [activeTab, creationPage, creationSearch, creationTypeFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, creationPage, creationSearch, creationTypeFilter, creationDateFilter]);
 
   const handleOpenCreate = () => {
     setEditingTemplate(null);
@@ -272,94 +282,132 @@ export default function Templates() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <PageHead
-        icon={activeTab === 'templates' ? <Sparkle className="w-6 h-6" weight="duotone" /> : <ImageSquare className="w-6 h-6 text-flame-500" weight="duotone" />}
-        title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content'}
-        subtitle={
-          activeTab === 'templates'
-            ? `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total templates)`
-            : `Showing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} non-AI status creations generated from home page)`
-        }
-        actions={
-          activeTab === 'templates' && (
-            <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
-              <Plus className="w-4 h-4" weight="bold" /> New Template
-            </button>
-          )
-        }
-      />
-
-      {/* Sub-Navigation Tabs */}
-      <div className="flex border-b-2 border-ink gap-2">
-        <button
-          type="button"
-          onClick={() => handleTabChange('templates')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        <PageHead
+          icon={activeTab === 'templates' ? <Layout className="w-6 h-6" weight="duotone" /> : <ImageSquare className="w-6 h-6 text-flame-500" weight="duotone" />}
+          title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content'}
+          subtitle={
             activeTab === 'templates'
-              ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <Sparkle className="w-4 h-4" />
-          <span>Templates Studio ({pagination.totalItems})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('creations')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
-            activeTab === 'creations'
-              ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <ImageSquare className="w-4 h-4" weight="fill" />
-          <span>User Generated Content ({creationPagination.totalItems})</span>
-        </button>
+              ? `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total templates)`
+              : `Showing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} non-AI status creations generated from home page)`
+          }
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printFilteredPage('landscape')}
+                disabled={activeTab === 'templates' ? loading || templates.length === 0 : creationLoading || creations.length === 0}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" weight="bold" /> Print
+              </button>
+              {activeTab === 'templates' && (
+                <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
+                  <Plus className="w-4 h-4" weight="bold" /> New Template
+                </button>
+              )}
+            </div>
+          }
+        />
+
+        {/* Sub-Navigation Tabs */}
+        <div className="flex border-b-2 border-ink gap-2">
+          <button
+            type="button"
+            onClick={() => handleTabChange('templates')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'templates'
+                ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <Layout className="w-4 h-4" />
+            <span>Templates Studio ({pagination.totalItems})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('creations')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'creations'
+                ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <ImageSquare className="w-4 h-4" weight="fill" />
+            <span>User Generated Content ({creationPagination.totalItems})</span>
+          </button>
+        </div>
       </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content (Non-AI)'}
+          subtitle={activeTab === 'templates' ? 'Filtered status templates list' : 'Filtered user generated creations'}
+          filters={
+            activeTab === 'templates'
+              ? [
+                  { label: 'Date', value: formatDateFilterSummary(dateFilter) },
+                  statusFilter !== 'all' ? { label: 'Status', value: statusFilter } : null,
+                  selectedCategory
+                    ? { label: 'Category', value: categories.find((c) => c._id === selectedCategory)?.name || selectedCategory }
+                    : null,
+                  search ? { label: 'Search', value: search } : null,
+                ]
+              : [
+                  { label: 'Date', value: formatDateFilterSummary(creationDateFilter) },
+                  creationTypeFilter !== 'all' ? { label: 'Media', value: creationTypeFilter } : null,
+                  creationSearch ? { label: 'Search', value: creationSearch } : null,
+                ]
+          }
+          count={activeTab === 'templates' ? templates.length : creations.length}
+        />
 
       {activeTab === 'templates' ? (
         <>
           {/* Toolbar with Search, Category filter, and Status filter */}
-      <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2 sm:gap-3">
-        <div className="flex-1 relative">
-          <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
-          <input
-            type="text"
-            placeholder="Search templates…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input pl-10"
-          />
-        </div>
-        <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
-          <div className="relative">
-            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm"
-            >
-              <option value="">All Categories</option>
-              {categories.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.icon} {c.name}
-                </option>
-              ))}
-            </select>
+      <div className="panel p-2.5 sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <div className="flex-1 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+            <input
+              type="text"
+              placeholder="Search templates…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input pl-10"
+            />
           </div>
-          <div className="relative">
-            <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm font-semibold"
-            >
-              <option value="all">All Statuses</option>
-              <option value="published">Published Only</option>
-              <option value="unpublished">Unpublished / Hidden</option>
-            </select>
+          <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
+            <div className="relative">
+              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm"
+              >
+                <option value="">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.icon} {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="relative">
+              <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm font-semibold"
+              >
+                <option value="all">All Statuses</option>
+                <option value="published">Published Only</option>
+                <option value="unpublished">Unpublished / Hidden</option>
+              </select>
+            </div>
           </div>
         </div>
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* Data table */}
@@ -367,7 +415,7 @@ export default function Templates() {
         <TableSkeleton rows={6} cols={7} />
       ) : templates.length === 0 ? (
         <div className="panel p-12 text-center">
-          <Sparkle className="w-8 h-8 text-paper-400 mx-auto mb-2" />
+          <Layout className="w-8 h-8 text-paper-400 mx-auto mb-2" />
           <p className="text-sm text-ink-mute font-medium">No templates found</p>
           <p className="text-xs text-ink-mute mt-1">
             {statusFilter === 'unpublished'
@@ -388,7 +436,7 @@ export default function Templates() {
                 <th>Price</th>
                 <th>Uses / Views</th>
                 <th>Status</th>
-                <th className="text-right">Actions</th>
+                <th className="text-right print:hidden">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -443,7 +491,7 @@ export default function Templates() {
                       {t.active ? 'Published' : 'Hidden'}
                     </button>
                   </td>
-                  <td>
+                  <td className="print:hidden">
                     <div className="flex items-center justify-end gap-1.5">
                       {t.isPinned && <span className="badge-amber" title="Pinned"><PushPin className="w-3 h-3" weight="fill" /></span>}
                       <button onClick={() => handleOpenEdit(t)} className="p-2 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors">
@@ -462,13 +510,15 @@ export default function Templates() {
       )}
 
       {/* Pagination */}
-      <Pagination
-        page={pagination.page}
-        totalPages={pagination.totalPages}
-        totalItems={pagination.totalItems}
-        limit={pagination.limit}
-        onPageChange={(newPage) => setPage(newPage)}
-      />
+      <div className="print:hidden">
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          limit={pagination.limit}
+          onPageChange={(newPage) => setPage(newPage)}
+        />
+      </div>
         </>
       ) : (
         <CreationsTable
@@ -478,6 +528,8 @@ export default function Templates() {
           setSearch={setCreationSearch}
           typeFilter={creationTypeFilter}
           setTypeFilter={setCreationTypeFilter}
+          dateFilter={creationDateFilter}
+          setDateFilter={setCreationDateFilter}
           page={creationPage}
           setPage={setCreationPage}
           pagination={creationPagination}
@@ -487,6 +539,7 @@ export default function Templates() {
           emptySubtitle="Users have not generated or downloaded any non-AI templates yet."
         />
       )}
+      </div>
 
       {/* Full Screen Media Preview Modal */}
       <MediaPreviewModal

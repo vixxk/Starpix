@@ -26,7 +26,6 @@ import AppBackground from '../../src/components/AppBackground';
 import PressableScale from '../../src/components/PressableScale';
 import ReelPersonalizationOverlay from '../../src/components/ReelPersonalizationOverlay';
 import DownloadShareModal from '../../src/components/DownloadShareModal';
-import PaidTemplateConfirmModal from '../../src/components/PaidTemplateConfirmModal';
 import AppVideo, { ResizeMode } from '../../src/components/AppVideo';
 import Skeleton from '../../src/components/Skeleton';
 import Toast from '../../src/components/Toast';
@@ -186,8 +185,6 @@ export default function SearchScreen() {
   const [showDownloadShareModal, setShowDownloadShareModal] = useState(false);
   const [modalActionType, setModalActionType] = useState('download'); // 'download' | 'share'
   const [modalLoadingOption, setModalLoadingOption] = useState(null); // 'personalized' | 'clean' | null
-  const [paidConfirmState, setPaidConfirmState] = useState(null);
-  const [payingForTemplate, setPayingForTemplate] = useState(false);
 
   // Toast
   const [toastMessage, setToastMessage] = useState(null);

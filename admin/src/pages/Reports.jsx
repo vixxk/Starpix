@@ -4,6 +4,7 @@ import PageHead from '../components/PageHead';
 import Skeleton from '../components/Skeleton';
 import TableScroll from '../components/TableScroll';
 import { printDocument } from '../utils/print';
+import { toLocalIsoDate } from '../utils/dateFilter';
 import { BRAND } from '../config/brand';
 import {
   ChartPieSlice,
@@ -20,39 +21,49 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
-const iso = (d) => d.toISOString().slice(0, 10);
+const iso = (d) => toLocalIsoDate(d);
 
 const PRESETS = [
-  { label: 'This Month', get: () => { const n = new Date(); return { from: iso(new Date(n.getFullYear(), n.getMonth(), 1)), to: iso(n) }; } },
-  { label: 'Last 3 Months', get: () => { const n = new Date(); return { from: iso(new Date(n.getFullYear(), n.getMonth() - 2, 1)), to: iso(n) }; } },
-  { label: 'Last 6 Months', get: () => { const n = new Date(); return { from: iso(new Date(n.getFullYear(), n.getMonth() - 5, 1)), to: iso(n) }; } },
-  { label: 'This Year', get: () => { const n = new Date(); return { from: iso(new Date(n.getFullYear(), 0, 1)), to: iso(n) }; } },
-  { label: 'All Time', get: () => ({ from: '', to: '' }) },
+  { label: 'Today', get: () => { const t = iso(new Date()); return { mode: 'single', date: t, from: '', to: '' }; } },
+  { label: 'This Month', get: () => { const n = new Date(); return { mode: 'range', date: '', from: iso(new Date(n.getFullYear(), n.getMonth(), 1)), to: iso(n) }; } },
+  { label: 'Last 3 Months', get: () => { const n = new Date(); return { mode: 'range', date: '', from: iso(new Date(n.getFullYear(), n.getMonth() - 2, 1)), to: iso(n) }; } },
+  { label: 'Last 6 Months', get: () => { const n = new Date(); return { mode: 'range', date: '', from: iso(new Date(n.getFullYear(), n.getMonth() - 5, 1)), to: iso(n) }; } },
+  { label: 'This Year', get: () => { const n = new Date(); return { mode: 'range', date: '', from: iso(new Date(n.getFullYear(), 0, 1)), to: iso(n) }; } },
+  { label: 'All Time', get: () => ({ mode: 'range', date: '', from: '', to: '' }) },
 ];
 
 const monthLabel = (m) => `${MONTH_NAMES[m._id.month - 1]} ${m._id.year}`;
 
-const rangeText = (from, to) => {
+const rangeText = (mode, singleDate, from, to) => {
+  if (mode === 'single' && singleDate) return singleDate;
   if (!from && !to) return 'All Time';
   if (from && to) return `${from} → ${to}`;
   return from ? `From ${from}` : `Until ${to}`;
 };
 
 export default function Reports() {
+  const [dateMode, setDateMode] = useState('range'); // 'single' | 'range'
+  const [singleDate, setSingleDate] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activePreset, setActivePreset] = useState('Last 6 Months');
+  const [activePreset, setActivePreset] = useState('All Time');
 
   const fetchReport = async () => {
     setLoading(true);
     setError('');
     try {
       const params = {};
-      if (from) params.from = from;
-      if (to) params.to = to;
+      if (dateMode === 'single' && singleDate) {
+        params.date = singleDate;
+        params.tzOffset = new Date().getTimezoneOffset();
+      } else if (from || to) {
+        if (from) params.from = from;
+        if (to) params.to = to;
+        params.tzOffset = new Date().getTimezoneOffset();
+      }
       const res = await API.get('/admin/reports/revenue', { params });
       if (res.data.success) setData(res.data.data);
     } catch (err) {
@@ -65,13 +76,15 @@ export default function Reports() {
   useEffect(() => {
     fetchReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to]);
+  }, [dateMode, singleDate, from, to]);
 
   const applyPreset = (preset) => {
     setActivePreset(preset.label);
-    const { from: f, to: t } = preset.get();
-    setFrom(f);
-    setTo(t);
+    const next = preset.get();
+    setDateMode(next.mode);
+    setSingleDate(next.date);
+    setFrom(next.from);
+    setTo(next.to);
   };
 
   const summary = data?.summary || {};
@@ -123,28 +136,69 @@ export default function Reports() {
               </div>
             </div>
 
-            {/* Custom range */}
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-              <div>
-                <label className="label mb-1 sm:mb-1.5 block text-[9px] sm:text-[10px]">From</label>
-                <input
-                  type="date"
-                  value={from}
-                  max={to || undefined}
-                  onChange={(e) => { setActivePreset(''); setFrom(e.target.value); }}
-                  className="input py-2 text-xs sm:text-sm"
-                />
+            {/* Custom Date or Range */}
+            <div className="space-y-2">
+              <div className="inline-flex border-2 border-ink rounded-[2px] overflow-hidden bg-paper-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset('');
+                    setDateMode('single');
+                    setSingleDate((prev) => prev || from || to || iso(new Date()));
+                  }}
+                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider cursor-pointer ${
+                    dateMode === 'single' ? 'bg-ink text-paper-50' : 'bg-white text-ink-mute hover:text-ink'
+                  }`}
+                >
+                  Specific Date
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset('');
+                    setDateMode('range');
+                  }}
+                  className={`border-l-2 border-ink px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider cursor-pointer ${
+                    dateMode === 'range' ? 'bg-ink text-paper-50' : 'bg-white text-ink-mute hover:text-ink'
+                  }`}
+                >
+                  Date Range
+                </button>
               </div>
-              <div>
-                <label className="label mb-1 sm:mb-1.5 block text-[9px] sm:text-[10px]">To</label>
-                <input
-                  type="date"
-                  value={to}
-                  min={from || undefined}
-                  onChange={(e) => { setActivePreset(''); setTo(e.target.value); }}
-                  className="input py-2 text-xs sm:text-sm"
-                />
-              </div>
+              {dateMode === 'single' ? (
+                <div>
+                  <label className="label mb-1 sm:mb-1.5 block text-[9px] sm:text-[10px]">Custom Date</label>
+                  <input
+                    type="date"
+                    value={singleDate}
+                    onChange={(e) => { setActivePreset(''); setSingleDate(e.target.value); }}
+                    className="input py-2 text-xs sm:text-sm"
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div>
+                    <label className="label mb-1 sm:mb-1.5 block text-[9px] sm:text-[10px]">From</label>
+                    <input
+                      type="date"
+                      value={from}
+                      max={to || undefined}
+                      onChange={(e) => { setActivePreset(''); setFrom(e.target.value); }}
+                      className="input py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="label mb-1 sm:mb-1.5 block text-[9px] sm:text-[10px]">To</label>
+                    <input
+                      type="date"
+                      value={to}
+                      min={from || undefined}
+                      onChange={(e) => { setActivePreset(''); setTo(e.target.value); }}
+                      className="input py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -185,7 +239,7 @@ export default function Reports() {
               <div>
                 <h4 className="display text-lg sm:text-xl text-white leading-none tracking-wide">REVENUE REPORT</h4>
                 <p className="font-mono text-[9px] text-flame-400 font-bold tracking-[0.22em] uppercase mt-0.5 sm:mt-1">
-                  {rangeText(from, to)}
+                  {rangeText(dateMode, singleDate, from, to)}
                 </p>
               </div>
             </div>

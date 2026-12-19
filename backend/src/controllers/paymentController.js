@@ -15,8 +15,6 @@ const {
 const { v4: uuidv4 } = require('uuid');
 const { BRAND } = require('../config/brand');
 
-const POSTER_UNLOCK_PRODUCT_ID = 'poster_unlock';
-
 function extractGooglePlayPayload(body = {}, fallbackProductId = '') {
   const gp = body?.googlePlay && typeof body.googlePlay === 'object' ? body.googlePlay : {};
   const purchaseToken = String(gp.purchaseToken || body.purchaseToken || '').trim();
@@ -31,6 +29,159 @@ function extractGooglePlayPayload(body = {}, fallbackProductId = '') {
     packageName,
     purchaseType,
   };
+}
+
+function mapPlayErrorToAttemptStatus(err) {
+  if (err?.code === 'PAYMENT_PENDING' || err?.statusCode === 402) {
+    return { status: 'pending', verificationState: 'pending' };
+  }
+  return { status: 'failed', verificationState: 'failed' };
+}
+
+function cleanText(val, maxLen = 300) {
+  if (val === undefined || val === null) return '';
+  return String(val).trim().slice(0, maxLen);
+}
+
+async function upsertPurchaseAttempt({
+  userId,
+  purchaseType = 'vip_subscription',
+  planId = '',
+  planName = '',
+  productId = '',
+  amount = 0,
+  currency = 'INR',
+  paymentProvider = 'google_play',
+  orderId = '',
+  purchaseToken = '',
+  packageName = '',
+  status = 'failed',
+  verificationState = 'failed',
+  failureCode = '',
+  failureReason = '',
+}) {
+  try {
+    const safeStatus = status === 'pending' ? 'pending' : 'failed';
+    const safeCode = cleanText(failureCode, 64);
+    const safeReason = cleanText(failureReason, 300);
+    const cleanToken = cleanText(purchaseToken, 1024);
+    const cleanOrderId = cleanText(orderId, 128);
+    const prefix = purchaseType === 'ai_credits_pack' ? 'gp_credit_att_' : 'gp_vip_att_';
+    const fallbackTxId = cleanOrderId || `${prefix}${uuidv4().substring(0, 12)}`;
+
+    if (cleanToken) {
+      const existing = await Purchase.findOne({ purchaseToken: cleanToken });
+      if (existing) {
+        if (String(existing.userId) !== String(userId)) return null;
+        if (existing.status === 'successful') return existing;
+        existing.purchaseType = purchaseType || existing.purchaseType;
+        existing.planId = planId || existing.planId;
+        existing.planName = planName || existing.planName;
+        existing.productId = productId || existing.productId;
+        if (amount !== undefined && amount !== null) existing.amount = Number(amount) || 0;
+        existing.currency = currency || existing.currency;
+        existing.paymentProvider = paymentProvider || existing.paymentProvider;
+        if (cleanOrderId) {
+          existing.orderId = cleanOrderId;
+          existing.transactionId = cleanOrderId;
+        }
+        if (packageName) existing.packageName = packageName;
+        existing.status = safeStatus;
+        existing.verificationState = verificationState || safeStatus;
+        existing.failureCode = safeCode;
+        existing.failureReason = safeReason;
+        await existing.save();
+        return existing;
+      }
+    }
+
+    const doc = {
+      userId,
+      templateId: null,
+      purchaseType,
+      planId: cleanText(planId, 64),
+      planName: cleanText(planName, 120),
+      productId: cleanText(productId, 120),
+      amount: Number(amount) || 0,
+      currency: cleanText(currency || 'INR', 12) || 'INR',
+      status: safeStatus,
+      paymentProvider: cleanText(paymentProvider || 'google_play', 48) || 'google_play',
+      transactionId: fallbackTxId,
+      orderId: cleanOrderId,
+      packageName: cleanText(packageName, 128),
+      verificationState: cleanText(verificationState || safeStatus, 48),
+      failureCode: safeCode,
+      failureReason: safeReason,
+    };
+    if (cleanToken) {
+      doc.purchaseToken = cleanToken;
+    }
+
+    return await Purchase.create(doc);
+  } catch (logErr) {
+    console.warn('[Payment] Failed to persist purchase attempt:', logErr.message);
+    return null;
+  }
+}
+
+async function finalizeSuccessfulPurchase({
+  retryPurchase = null,
+  purchaseToken = '',
+  userId,
+  data,
+}) {
+  const successFields = {
+    ...data,
+    status: 'successful',
+    verificationState: 'verified',
+    failureCode: '',
+    failureReason: '',
+  };
+
+  if (retryPurchase) {
+    const updated = await Purchase.findOneAndUpdate(
+      { _id: retryPurchase._id, userId, status: { $ne: 'successful' } },
+      { $set: successFields },
+      { new: true }
+    );
+    if (updated) {
+      return { purchase: updated, alreadyFulfilled: false };
+    }
+    const existing = await Purchase.findById(retryPurchase._id);
+    if (existing && String(existing.userId) === String(userId) && existing.status === 'successful') {
+      return { purchase: existing, alreadyFulfilled: true };
+    }
+    return { purchase: null, conflict: true };
+  }
+
+  try {
+    const created = await Purchase.create(successFields);
+    return { purchase: created, alreadyFulfilled: false };
+  } catch (createErr) {
+    if (createErr?.code === 11000 && purchaseToken) {
+      const concurrent = await Purchase.findOne({ purchaseToken });
+      if (!concurrent || String(concurrent.userId) !== String(userId)) {
+        return { purchase: null, conflict: true };
+      }
+      if (concurrent.status === 'successful') {
+        return { purchase: concurrent, alreadyFulfilled: true };
+      }
+      const upgraded = await Purchase.findOneAndUpdate(
+        { _id: concurrent._id, userId, status: { $ne: 'successful' } },
+        { $set: successFields },
+        { new: true }
+      );
+      if (upgraded) {
+        return { purchase: upgraded, alreadyFulfilled: false };
+      }
+      const refreshed = await Purchase.findById(concurrent._id);
+      if (refreshed && refreshed.status === 'successful') {
+        return { purchase: refreshed, alreadyFulfilled: true };
+      }
+      return { purchase: null, conflict: true };
+    }
+    throw createErr;
+  }
 }
 
 function sendPlayVerificationError(res, err) {
@@ -52,8 +203,22 @@ async function resolvePurchaseByTokenOrVerify({
   expectedPurchaseType = 'inapp',
   strictPurchaseType = false,
   allowSubsToInappFallback = false,
+  attemptMeta = null,
 }) {
   if (!payload.purchaseToken) {
+    if (attemptMeta) {
+      await upsertPurchaseAttempt({
+        userId,
+        ...attemptMeta,
+        productId: expectedProductId,
+        orderId: payload.orderId,
+        packageName: payload.packageName,
+        status: 'failed',
+        verificationState: 'failed',
+        failureCode: 'PURCHASE_TOKEN_REQUIRED',
+        failureReason: 'Google Play purchase token is required to complete this purchase.',
+      });
+    }
     res.status(400).json({
       success: false,
       code: 'PURCHASE_TOKEN_REQUIRED',
@@ -63,14 +228,30 @@ async function resolvePurchaseByTokenOrVerify({
   }
 
   if (payload.productId && payload.productId !== expectedProductId) {
+    const mismatchMsg = `Purchased product "${payload.productId}" does not match expected product "${expectedProductId}".`;
+    if (attemptMeta) {
+      await upsertPurchaseAttempt({
+        userId,
+        ...attemptMeta,
+        productId: expectedProductId,
+        orderId: payload.orderId,
+        purchaseToken: payload.purchaseToken,
+        packageName: payload.packageName,
+        status: 'failed',
+        verificationState: 'failed',
+        failureCode: 'PRODUCT_ID_MISMATCH',
+        failureReason: mismatchMsg,
+      });
+    }
     res.status(400).json({
       success: false,
       code: 'PRODUCT_ID_MISMATCH',
-      message: `Purchased product "${payload.productId}" does not match expected product "${expectedProductId}".`,
+      message: mismatchMsg,
     });
     return { handled: true };
   }
 
+  let retryPurchase = null;
   const existing = await Purchase.findOne({ purchaseToken: payload.purchaseToken });
   if (existing) {
     if (String(existing.userId) !== String(userId)) {
@@ -82,8 +263,9 @@ async function resolvePurchaseByTokenOrVerify({
       return { handled: true };
     }
     if (existing.status === 'successful') {
-      return { handled: false, existingPurchase: existing, verified: null };
+      return { handled: false, existingPurchase: existing, retryPurchase: null, verified: null };
     }
+    retryPurchase = existing;
   }
 
   const requestedPurchaseType = strictPurchaseType
@@ -118,173 +300,46 @@ async function resolvePurchaseByTokenOrVerify({
         throw verifyErr;
       }
     }
-    return { handled: false, existingPurchase: null, verified };
+    return { handled: false, existingPurchase: null, retryPurchase, verified };
   } catch (err) {
     if (err instanceof GooglePlayVerificationError) {
+      if (attemptMeta) {
+        const mapped = mapPlayErrorToAttemptStatus(err);
+        await upsertPurchaseAttempt({
+          userId,
+          ...attemptMeta,
+          productId: expectedProductId,
+          orderId: err?.details?.orderId || payload.orderId,
+          purchaseToken: payload.purchaseToken,
+          packageName: payload.packageName,
+          status: mapped.status,
+          verificationState: mapped.verificationState,
+          failureCode: err.code,
+          failureReason: err.message,
+        });
+      }
       sendPlayVerificationError(res, err);
       return { handled: true };
+    }
+    if (attemptMeta) {
+      await upsertPurchaseAttempt({
+        userId,
+        ...attemptMeta,
+        productId: expectedProductId,
+        orderId: payload.orderId,
+        purchaseToken: payload.purchaseToken,
+        packageName: payload.packageName,
+        status: 'failed',
+        verificationState: 'failed',
+        failureCode: err?.code || 'VERIFICATION_ERROR',
+        failureReason: err?.message || 'Unexpected error during payment verification.',
+      });
     }
     throw err;
   }
 }
 
-// @desc    Verify Google Play purchase and unlock a single paid template
-// @route   POST /api/payments/create
-// @access  Private (User)
-const createPayment = asyncHandler(async (req, res) => {
-  const { templateId } = req.body;
-  const userId = req.user._id;
-
-  if (!templateId) {
-    return res.status(400).json({ success: false, message: 'Template ID is required' });
-  }
-
-  const template = await Template.findById(templateId);
-  if (!template) {
-    return res.status(404).json({ success: false, message: 'Template not found' });
-  }
-
-  const expectedProductId = POSTER_UNLOCK_PRODUCT_ID;
-  const payload = extractGooglePlayPayload(req.body, expectedProductId);
-
-  const check = await resolvePurchaseByTokenOrVerify({
-    res,
-    userId,
-    expectedProductId,
-    payload,
-    expectedPurchaseType: 'inapp',
-    strictPurchaseType: true,
-  });
-  if (check.handled) return;
-
-  if (check.existingPurchase) {
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      { $addToSet: { purchasedTemplates: templateId } },
-      { new: true }
-    );
-    return res.status(200).json({
-      success: true,
-      alreadyFulfilled: true,
-      message: 'Template purchase verified (recovered transaction)',
-      data: {
-        transactionId: check.existingPurchase.transactionId,
-        orderId: check.existingPurchase.orderId,
-        purchaseId: check.existingPurchase._id,
-        paymentStatus: 'successful',
-        entitlementGranted: true,
-        isUnlocked: true,
-        lifetimeAccess: true,
-        templateId,
-        amount: check.existingPurchase.amount,
-        currency: check.existingPurchase.currency,
-        purchasedTemplates: updatedUser?.purchasedTemplates || [],
-      },
-    });
-  }
-
-  const resolvedOrderId = check.verified.orderId || payload.orderId;
-  const transactionId = resolvedOrderId || `gp_poster_${uuidv4().substring(0, 12)}`;
-  const serverAmount = Number(template.price) || 49;
-
-  let purchase;
-  try {
-    purchase = await Purchase.create({
-      userId,
-      templateId,
-      purchaseType: 'template_unlock',
-      productId: expectedProductId,
-      amount: serverAmount,
-      currency: process.env.DEFAULT_CURRENCY || 'INR',
-      status: 'successful',
-      paymentProvider: 'google_play',
-      transactionId,
-      orderId: resolvedOrderId || '',
-      purchaseToken: payload.purchaseToken,
-      packageName: check.verified.packageName,
-      verificationState: 'verified',
-      finalAssetUrl: template.mainMedia,
-    });
-  } catch (createErr) {
-    if (createErr?.code === 11000) {
-      const concurrent = await Purchase.findOne({ purchaseToken: payload.purchaseToken });
-      if (concurrent && String(concurrent.userId) === String(userId)) {
-        const updatedUser = await User.findByIdAndUpdate(
-          userId,
-          { $addToSet: { purchasedTemplates: templateId } },
-          { new: true }
-        );
-        return res.status(200).json({
-          success: true,
-          alreadyFulfilled: true,
-          message: 'Template purchase already verified',
-          data: {
-            transactionId: concurrent.transactionId,
-            orderId: concurrent.orderId,
-            purchaseId: concurrent._id,
-            paymentStatus: 'successful',
-            entitlementGranted: true,
-            isUnlocked: true,
-            lifetimeAccess: true,
-            templateId,
-            amount: concurrent.amount,
-            currency: concurrent.currency,
-            purchasedTemplates: updatedUser?.purchasedTemplates || [],
-          },
-        });
-      }
-      return res.status(409).json({
-        success: false,
-        code: 'PURCHASE_TOKEN_ALREADY_CLAIMED',
-        message: 'This Google Play purchase has already been claimed.',
-      });
-    }
-    throw createErr;
-  }
-
-  // Increment template purchase count & update user
-  template.purchasesCount += 1;
-  template.uses += 1;
-  template.trendingScore = template.views * 0.2 + template.uses * 0.4 + template.favoritesCount * 0.2 + template.purchasesCount * 0.2;
-  await template.save();
-
-  // Permanently unlock template for lifetime access for this user
-  const updatedUser = await User.findByIdAndUpdate(
-    userId,
-    { $addToSet: { purchasedTemplates: templateId } },
-    { new: true }
-  );
-
-  try {
-    await consumeOneTimeProductIfNeeded({
-      packageName: check.verified.packageName,
-      productId: expectedProductId,
-      purchaseToken: payload.purchaseToken,
-    });
-  } catch (consumeErr) {
-    console.warn('[Payment] Server-side consume warning (poster_unlock):', consumeErr.message);
-  }
-
-  res.status(200).json({
-    success: true,
-    message: 'Payment verified and template unlocked successfully',
-    data: {
-      transactionId: purchase.transactionId,
-      orderId: purchase.orderId,
-      purchaseId: purchase._id,
-      paymentStatus: 'successful',
-      entitlementGranted: true,
-      isUnlocked: true,
-      lifetimeAccess: true,
-      templateId,
-      amount: purchase.amount,
-      currency: purchase.currency,
-      purchasedTemplates: updatedUser?.purchasedTemplates || [],
-    },
-  });
-});
-
-// @desc    Verify payment entitlement status for user & template
+// @desc    Verify subscription entitlement status for user & template
 // @route   GET /api/payments/verify/:templateId
 // @access  Private (User)
 const verifyEntitlement = asyncHandler(async (req, res) => {
@@ -307,40 +362,8 @@ const verifyEntitlement = asyncHandler(async (req, res) => {
     });
   }
 
-  // 1. Lifetime purchase check: once a template is bought, it is unlocked forever for that user
+  // Check if user has an active global subscription (VIP Pass)
   const user = await User.findById(userId);
-  const isPurchasedInUser = Boolean(
-    user &&
-    user.purchasedTemplates &&
-    user.purchasedTemplates.some((id) => id.toString() === templateId.toString())
-  );
-
-  const purchase = isPurchasedInUser
-    ? await Purchase.findOne({ userId, templateId, status: 'successful' }).sort({ createdAt: -1 })
-    : await Purchase.findOne({ userId, templateId, status: 'successful' });
-
-  if (isPurchasedInUser || purchase) {
-    // If recorded in Purchase collection but not yet in user.purchasedTemplates, sync to user
-    if (!isPurchasedInUser && user) {
-      await User.findByIdAndUpdate(userId, {
-        $addToSet: { purchasedTemplates: templateId },
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      data: {
-        isUnlocked: true,
-        isPurchased: true,
-        lifetimeAccess: true,
-        transactionId: purchase?.transactionId || '',
-        purchaseDate: purchase?.createdAt || null,
-        reason: 'lifetime_purchase',
-      },
-    });
-  }
-
-  // 2. Check if user has an active global subscription (VIP Pass)
   let isVip = Boolean(user && user.isPremium && user.subscriptionStatus === 'active');
   if (isVip && user.subscriptionExpiresAt && new Date() > new Date(user.subscriptionExpiresAt)) {
     user.isPremium = false;
@@ -349,50 +372,28 @@ const verifyEntitlement = asyncHandler(async (req, res) => {
     isVip = false;
   }
 
+  if (isVip) {
+    return res.status(200).json({
+      success: true,
+      data: {
+        isUnlocked: true,
+        reason: 'vip_subscription',
+      },
+    });
+  }
+
   // Get active pricing plans
   const pricing = await PricingSetting.findOne();
   const lowestVipPrice = (pricing?.plans && pricing.plans.length > 0)
     ? Math.min(...pricing.plans.filter((p) => p.isActive !== false).map((p) => p.price))
     : 29;
 
-  if (template.accessType === 'vip') {
-    // VIP-only tier — unlocks via VIP Pass or direct lifetime purchase (checked above)
-    if (isVip) {
-      return res.status(200).json({
-        success: true,
-        data: {
-          isUnlocked: true,
-          reason: 'vip_subscription',
-        },
-      });
-    }
-    return res.status(200).json({
-      success: true,
-      data: {
-        isUnlocked: false,
-        price: lowestVipPrice,
-        reason: 'vip_required',
-      },
-    });
-  }
-
-  // VIP Pass unlocks 'premium' and 'vip' templates, but individually 'paid' templates require direct purchase
-  if (isVip && template.accessType !== 'paid') {
-    return res.status(200).json({
-      success: true,
-      data: {
-        isUnlocked: true,
-        reason: 'user_subscription',
-      },
-    });
-  }
-
   res.status(200).json({
     success: true,
     data: {
       isUnlocked: false,
-      price: template.price || 49,
-      reason: 'payment_required',
+      price: lowestVipPrice,
+      reason: 'vip_required',
     },
   });
 });
@@ -407,14 +408,6 @@ const getMyPurchases = asyncHandler(async (req, res) => {
   })
     .populate('templateId')
     .sort({ createdAt: -1 });
-
-  // Sync any template purchases into user.purchasedTemplates
-  const templateIds = purchases.map((p) => p.templateId?._id || p.templateId).filter(Boolean);
-  if (templateIds.length > 0) {
-    await User.findByIdAndUpdate(req.user._id, {
-      $addToSet: { purchasedTemplates: { $each: templateIds } },
-    });
-  }
 
   res.status(200).json({
     success: true,
@@ -457,6 +450,14 @@ const subscribeVip = asyncHandler(async (req, res) => {
     payload: { ...payload, productId: payload.productId || expectedProductId },
     expectedPurchaseType: 'inapp',
     allowSubsToInappFallback: true,
+    attemptMeta: {
+      purchaseType: 'vip_subscription',
+      planId: plan.id,
+      planName: plan.name,
+      amount: plan.price,
+      currency: pricing?.currency || 'INR',
+      paymentProvider: 'google_play',
+    },
   });
   if (check.handled) return;
 
@@ -510,17 +511,31 @@ const subscribeVip = asyncHandler(async (req, res) => {
     const newTier = getPlanTier(plan.id);
 
     if (newTier <= currentTier) {
-      if (newTier === currentTier) {
-        return res.status(400).json({
-          success: false,
-          code: 'SAME_PLAN_ACTIVE',
-          message: 'You already have an active subscription for this plan.',
-        });
-      }
+      const rejectCode = newTier === currentTier ? 'SAME_PLAN_ACTIVE' : 'LOWER_PLAN_NOT_ALLOWED';
+      const rejectMsg = newTier === currentTier
+        ? 'You already have an active subscription for this plan.'
+        : 'You cannot downgrade to a lower subscription while your current plan is active.';
+      await upsertPurchaseAttempt({
+        userId,
+        purchaseType: 'vip_subscription',
+        planId: plan.id,
+        planName: plan.name,
+        productId: expectedProductId,
+        amount: plan.price,
+        currency: pricing?.currency || 'INR',
+        paymentProvider: 'google_play',
+        orderId: check.verified?.orderId || payload.orderId,
+        purchaseToken: payload.purchaseToken,
+        packageName: check.verified?.packageName || payload.packageName,
+        status: 'failed',
+        verificationState: 'rejected',
+        failureCode: rejectCode,
+        failureReason: rejectMsg,
+      });
       return res.status(400).json({
         success: false,
-        code: 'LOWER_PLAN_NOT_ALLOWED',
-        message: 'You cannot downgrade to a lower subscription while your current plan is active.',
+        code: rejectCode,
+        message: rejectMsg,
       });
     }
   }
@@ -541,9 +556,11 @@ const subscribeVip = asyncHandler(async (req, res) => {
   const resolvedOrderId = check.verified.orderId || payload.orderId;
   const transactionId = resolvedOrderId || `gp_vip_${uuidv4().substring(0, 12)}`;
 
-  let purchase;
-  try {
-    purchase = await Purchase.create({
+  const finalized = await finalizeSuccessfulPurchase({
+    retryPurchase: check.retryPurchase,
+    purchaseToken: payload.purchaseToken,
+    userId,
+    data: {
       userId,
       templateId: null,
       purchaseType: 'vip_subscription',
@@ -552,47 +569,45 @@ const subscribeVip = asyncHandler(async (req, res) => {
       productId: expectedProductId,
       amount: plan.price,
       currency: pricing?.currency || 'INR',
-      status: 'successful',
       paymentProvider: 'google_play',
       transactionId,
       orderId: resolvedOrderId || '',
       purchaseToken: payload.purchaseToken,
       packageName: check.verified.packageName,
-      verificationState: 'verified',
+    },
+  });
+
+  if (finalized.conflict) {
+    return res.status(409).json({
+      success: false,
+      code: 'PURCHASE_TOKEN_ALREADY_CLAIMED',
+      message: 'This Google Play purchase has already been claimed.',
     });
-  } catch (createErr) {
-    if (createErr?.code === 11000) {
-      const concurrent = await Purchase.findOne({ purchaseToken: payload.purchaseToken });
-      if (concurrent && String(concurrent.userId) === String(userId)) {
-        return res.status(200).json({
-          success: true,
-          alreadyFulfilled: true,
-          message: `VIP plan ${plan.name} already verified`,
-          data: {
-            transactionId: concurrent.transactionId,
-            orderId: concurrent.orderId,
-            purchaseId: concurrent._id,
-            amount: concurrent.amount,
-            currency: concurrent.currency,
-            planId: plan.id,
-            planName: plan.name,
-            expiresAt: user?.subscriptionExpiresAt || expiryDate,
-            user: {
-              isPremium: user?.isPremium,
-              subscriptionStatus: user?.subscriptionStatus,
-              subscriptionPlan: user?.subscriptionPlan,
-              subscriptionExpiresAt: user?.subscriptionExpiresAt,
-            },
-          },
-        });
-      }
-      return res.status(409).json({
-        success: false,
-        code: 'PURCHASE_TOKEN_ALREADY_CLAIMED',
-        message: 'This Google Play purchase has already been claimed.',
-      });
-    }
-    throw createErr;
+  }
+
+  const purchase = finalized.purchase;
+  if (finalized.alreadyFulfilled) {
+    return res.status(200).json({
+      success: true,
+      alreadyFulfilled: true,
+      message: `VIP plan ${plan.name} already verified`,
+      data: {
+        transactionId: purchase.transactionId,
+        orderId: purchase.orderId,
+        purchaseId: purchase._id,
+        amount: purchase.amount,
+        currency: purchase.currency,
+        planId: plan.id,
+        planName: plan.name,
+        expiresAt: user?.subscriptionExpiresAt || expiryDate,
+        user: {
+          isPremium: user?.isPremium,
+          subscriptionStatus: user?.subscriptionStatus,
+          subscriptionPlan: user?.subscriptionPlan,
+          subscriptionExpiresAt: user?.subscriptionExpiresAt,
+        },
+      },
+    });
   }
 
   if (user) {
@@ -683,6 +698,14 @@ const buyCredits = asyncHandler(async (req, res) => {
     payload: { ...payload, productId: payload.productId || expectedProductId },
     expectedPurchaseType: 'inapp',
     strictPurchaseType: true,
+    attemptMeta: {
+      purchaseType: 'ai_credits_pack',
+      planId: pack.id,
+      planName: `${creditsToAdd} AI Credits Pack`,
+      amount: packPrice,
+      currency: creditSetting?.currency || 'INR',
+      paymentProvider: 'google_play',
+    },
   });
   if (check.handled) return;
 
@@ -706,9 +729,11 @@ const buyCredits = asyncHandler(async (req, res) => {
   const resolvedOrderId = check.verified.orderId || payload.orderId;
   const transactionId = resolvedOrderId || `gp_credit_${uuidv4().substring(0, 12)}`;
 
-  let purchase;
-  try {
-    purchase = await Purchase.create({
+  const finalized = await finalizeSuccessfulPurchase({
+    retryPurchase: check.retryPurchase,
+    purchaseToken: payload.purchaseToken,
+    userId,
+    data: {
       userId,
       templateId: null,
       purchaseType: 'ai_credits_pack',
@@ -717,40 +742,38 @@ const buyCredits = asyncHandler(async (req, res) => {
       productId: expectedProductId,
       amount: packPrice,
       currency: creditSetting?.currency || 'INR',
-      status: 'successful',
       paymentProvider: 'google_play',
       transactionId,
       orderId: resolvedOrderId || '',
       purchaseToken: payload.purchaseToken,
       packageName: check.verified.packageName,
-      verificationState: 'verified',
+    },
+  });
+
+  if (finalized.conflict) {
+    return res.status(409).json({
+      success: false,
+      code: 'PURCHASE_TOKEN_ALREADY_CLAIMED',
+      message: 'This Google Play purchase has already been claimed.',
     });
-  } catch (createErr) {
-    if (createErr?.code === 11000) {
-      const concurrent = await Purchase.findOne({ purchaseToken: payload.purchaseToken });
-      if (concurrent && String(concurrent.userId) === String(userId)) {
-        const existingUser = await User.findById(userId);
-        return res.status(200).json({
-          success: true,
-          alreadyFulfilled: true,
-          message: `${creditsToAdd} AI Credits already credited`,
-          data: {
-            transactionId: concurrent.transactionId,
-            orderId: concurrent.orderId,
-            purchaseId: concurrent._id,
-            creditsAdded: creditsToAdd,
-            totalCredits: existingUser?.credits ?? 240,
-            user: existingUser,
-          },
-        });
-      }
-      return res.status(409).json({
-        success: false,
-        code: 'PURCHASE_TOKEN_ALREADY_CLAIMED',
-        message: 'This Google Play purchase has already been claimed.',
-      });
-    }
-    throw createErr;
+  }
+
+  const purchase = finalized.purchase;
+  if (finalized.alreadyFulfilled) {
+    const existingUser = await User.findById(userId);
+    return res.status(200).json({
+      success: true,
+      alreadyFulfilled: true,
+      message: `${creditsToAdd} AI Credits already credited`,
+      data: {
+        transactionId: purchase.transactionId,
+        orderId: purchase.orderId,
+        purchaseId: purchase._id,
+        creditsAdded: creditsToAdd,
+        totalCredits: existingUser?.credits ?? 240,
+        user: existingUser,
+      },
+    });
   }
 
   const user = await User.findById(userId);
@@ -876,11 +899,106 @@ const getCreditTransactions = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc    Log a failed or pending client-side payment attempt (never grants access or marks successful)
+// @route   POST /api/payments/log-attempt
+// @access  Private (User)
+const logPaymentAttempt = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const {
+    purchaseType,
+    planId = '',
+    packId = '',
+    productId = '',
+    orderId = '',
+    purchaseToken = '',
+    packageName = '',
+    status = 'failed',
+    failureCode = '',
+    failureReason = '',
+  } = req.body || {};
+
+  // Strictly disallow marking an attempt as successful from the client
+  const safeStatus = status === 'pending' ? 'pending' : 'failed';
+  const inferredType =
+    purchaseType === 'ai_credits_pack' || Boolean(packId) || String(productId).startsWith('credits_')
+      ? 'ai_credits_pack'
+      : 'vip_subscription';
+
+  let resolvedPlanId = cleanText(inferredType === 'ai_credits_pack' ? (packId || planId) : planId, 64);
+  let resolvedPlanName = '';
+  let resolvedProductId = cleanText(productId, 120);
+  let resolvedAmount = 0;
+  let resolvedCurrency = 'INR';
+
+  if (inferredType === 'ai_credits_pack') {
+    const creditSetting = await AICreditSetting.findOne();
+    const candidatePacks = (creditSetting?.packs || []).length > 0 ? creditSetting.packs : DEFAULT_AI_CREDIT_PACKS;
+    const pack = candidatePacks.find(
+      (p) =>
+        (resolvedPlanId && p.id === resolvedPlanId) ||
+        (resolvedProductId && (p.googlePlayProductId || `credits_${p.id}`) === resolvedProductId)
+    );
+    if (pack) {
+      resolvedPlanId = pack.id;
+      resolvedPlanName = `${Number(pack.credits) || 0} AI Credits Pack`;
+      resolvedProductId = pack.googlePlayProductId || `credits_${pack.id}`;
+      resolvedAmount = Number(pack.priceNum) || Number(String(pack.price || '0').replace(/[^0-9.]/g, '')) || 0;
+    }
+    resolvedCurrency = creditSetting?.currency || 'INR';
+  } else {
+    const pricing = await PricingSetting.findOne();
+    const candidatePlans = (pricing?.plans || []).length > 0 ? pricing.plans : DEFAULT_PLANS;
+    const plan = candidatePlans.find(
+      (p) =>
+        (resolvedPlanId && p.id === resolvedPlanId) ||
+        (resolvedProductId &&
+          ((p.googlePlayProductId || `vip_pack_${p.id}`) === resolvedProductId || `vip_${p.id}` === resolvedProductId))
+    );
+    if (plan) {
+      resolvedPlanId = plan.id;
+      resolvedPlanName = plan.name;
+      resolvedProductId = plan.googlePlayProductId || `vip_pack_${plan.id}`;
+      resolvedAmount = Number(plan.price) || 0;
+    }
+    resolvedCurrency = pricing?.currency || 'INR';
+  }
+
+  const record = await upsertPurchaseAttempt({
+    userId,
+    purchaseType: inferredType,
+    planId: resolvedPlanId,
+    planName: resolvedPlanName || (inferredType === 'ai_credits_pack' ? 'AI Credits Pack' : 'VIP Pass'),
+    productId: resolvedProductId,
+    amount: resolvedAmount,
+    currency: resolvedCurrency,
+    paymentProvider: 'google_play',
+    orderId,
+    purchaseToken,
+    packageName: packageName || getExpectedPackageName(),
+    status: safeStatus,
+    verificationState: safeStatus === 'pending' ? 'client_pending' : 'client_failed',
+    failureCode: failureCode || (safeStatus === 'pending' ? 'PAYMENT_PENDING' : 'PLAY_BILLING_ERROR'),
+    failureReason: failureReason || (safeStatus === 'pending' ? 'Payment pending confirmation in Google Play.' : 'Google Play checkout failed or was cancelled.'),
+  });
+
+  res.status(200).json({
+    success: true,
+    logged: Boolean(record),
+    data: record ? { purchaseId: record._id, status: record.status } : null,
+  });
+});
+
 module.exports = {
-  createPayment,
   verifyEntitlement,
   getMyPurchases,
   subscribeVip,
   buyCredits,
   getCreditTransactions,
+  logPaymentAttempt,
+  // Exported for automated unit tests
+  _internals: {
+    upsertPurchaseAttempt,
+    finalizeSuccessfulPurchase,
+    resolvePurchaseByTokenOrVerify,
+  },
 };

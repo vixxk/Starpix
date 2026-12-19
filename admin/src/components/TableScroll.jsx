@@ -105,7 +105,7 @@ export default function TableScroll({ children, className = '' }) {
     <div className={`table-scroll-wrapper relative w-full ${className}`}>
       {/* Top horizontal scrollbar: placed directly above the first column / table headers */}
       {hasOverflow && (
-        <div className="top-scrollbar-container bg-paper-100/90 border-2 border-b-0 border-ink rounded-t-[2px] px-2 py-1 flex items-center gap-2 shadow-sm">
+        <div className="top-scrollbar-container print:hidden bg-paper-100/90 border-2 border-b-0 border-ink rounded-t-[2px] px-2 py-1 flex items-center gap-2 shadow-sm">
           <span className="font-mono text-[9.5px] font-bold text-ink-mute uppercase tracking-widest shrink-0 flex items-center gap-1 select-none">
             ↔ Scroll Columns
           </span>

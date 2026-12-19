@@ -5,6 +5,15 @@ import ConfirmModal from '../components/ConfirmModal';
 import { TableSkeleton } from '../components/Skeleton';
 import Pagination from '../components/Pagination';
 import TableScroll from '../components/TableScroll';
+import DateFilterBar from '../components/DateFilterBar';
+import PrintHeader from '../components/PrintHeader';
+import { printFilteredPage } from '../utils/print';
+import {
+  DEFAULT_DATE_FILTER,
+  getDateFilterParams,
+  matchesDateFilter,
+  formatDateFilterSummary,
+} from '../utils/dateFilter';
 import { useToast } from '../context/ToastContext';
 import {
   VideoCamera,
@@ -15,6 +24,7 @@ import {
   EyeSlash,
   Plus,
   Sparkle,
+  Printer,
 } from '@phosphor-icons/react';
 
 import {
@@ -35,6 +45,7 @@ export default function AIVideoTemplates() {
   const [search, setSearch] = useState('');
   const [mediaTypeFilter, setMediaTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState(false);
@@ -50,6 +61,7 @@ export default function AIVideoTemplates() {
   const [creationLoading, setCreationLoading] = useState(false);
   const [creationSearch, setCreationSearch] = useState('');
   const [creationTypeFilter, setCreationTypeFilter] = useState('all');
+  const [creationDateFilter, setCreationDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [creationPage, setCreationPage] = useState(1);
   const [creationPagination, setCreationPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
   const [previewMedia, setPreviewMedia] = useState(null);
@@ -70,7 +82,12 @@ export default function AIVideoTemplates() {
   const fetchCreations = async () => {
     setCreationLoading(true);
     try {
-      const params = { page: creationPage, limit: 10, type: 'ai' };
+      const params = {
+        page: creationPage,
+        limit: 10,
+        type: 'ai',
+        ...getDateFilterParams(creationDateFilter),
+      };
       if (creationSearch) params.search = creationSearch;
       if (creationTypeFilter !== 'all') params.mediaType = creationTypeFilter;
 
@@ -101,16 +118,22 @@ export default function AIVideoTemplates() {
     if (activeTab === 'creations') {
       fetchCreations();
     }
-  }, [activeTab, creationPage, creationSearch, creationTypeFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, creationPage, creationSearch, creationTypeFilter, creationDateFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, mediaTypeFilter, statusFilter, dateFilter]);
 
   const filteredTemplates = useMemo(() => {
     return templates.filter((t) => {
       const matchesSearch = !search || t.title.toLowerCase().includes(search.toLowerCase());
       const matchesType = mediaTypeFilter === 'all' ? true : t.mediaType === mediaTypeFilter;
       const matchesStatus = statusFilter === 'all' ? true : statusFilter === 'published' ? t.isActive : !t.isActive;
-      return matchesSearch && matchesType && matchesStatus;
+      const matchesDate = matchesDateFilter(t.createdAt, dateFilter);
+      return matchesSearch && matchesType && matchesStatus && matchesDate;
     });
-  }, [templates, search, mediaTypeFilter, statusFilter]);
+  }, [templates, search, mediaTypeFilter, statusFilter, dateFilter]);
 
   const itemsPerPage = 10;
   const totalPages = Math.ceil(filteredTemplates.length / itemsPerPage) || 1;
@@ -212,90 +235,126 @@ export default function AIVideoTemplates() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <PageHead
-        icon={<VideoCamera className="w-6 h-6" weight="duotone" />}
-        title="AI Video Studio & Content Management"
-        subtitle={
-          activeTab === 'templates'
-            ? `Manage ${templates.length} AI face swap templates for video & image generation`
-            : `Viewing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} AI face-swap creations logged)`
-        }
-        actions={
-          activeTab === 'templates' && (
-            <button onClick={handleOpenCreate} className="btn-primary flex items-center gap-2">
-              <Plus className="w-4 h-4" weight="bold" /> Add AI Template
-            </button>
-          )
-        }
-      />
-
-      {/* Sub-Navigation Tabs */}
-      <div className="flex border-b-2 border-ink gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('templates')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+      <div className="print:hidden space-y-3.5 sm:space-y-5">
+        <PageHead
+          icon={<VideoCamera className="w-6 h-6" weight="duotone" />}
+          title="AI Video Studio & Content Management"
+          subtitle={
             activeTab === 'templates'
-              ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <VideoCamera className="w-4 h-4" />
-          <span>AI Studio Templates ({templates.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('creations')}
-          className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
-            activeTab === 'creations'
-              ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
-              : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
-          }`}
-        >
-          <Sparkle className="w-4 h-4" />
-          <span>User Generated AI Content</span>
-        </button>
+              ? `Manage ${filteredTemplates.length} of ${templates.length} AI face swap templates for video & image generation`
+              : `Viewing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} AI face-swap creations logged)`
+          }
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printFilteredPage('landscape')}
+                disabled={activeTab === 'templates' ? loading || paginatedTemplates.length === 0 : creationLoading || creations.length === 0}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" weight="bold" /> Print
+              </button>
+              {activeTab === 'templates' && (
+                <button onClick={handleOpenCreate} className="btn-primary flex items-center justify-center gap-2">
+                  <Plus className="w-4 h-4" weight="bold" /> Add AI Template
+                </button>
+              )}
+            </div>
+          }
+        />
+
+        {/* Sub-Navigation Tabs */}
+        <div className="flex border-b-2 border-ink gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('templates')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'templates'
+                ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <VideoCamera className="w-4 h-4" />
+            <span>AI Studio Templates ({filteredTemplates.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('creations')}
+            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+              activeTab === 'creations'
+                ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <Sparkle className="w-4 h-4" />
+            <span>User Generated AI Content</span>
+          </button>
+        </div>
       </div>
+
+      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <PrintHeader
+          title={activeTab === 'templates' ? 'AI Video Studio Templates' : 'User Generated AI Content'}
+          subtitle={activeTab === 'templates' ? 'Filtered AI video & image face-swap templates' : 'Filtered AI generated creations'}
+          filters={
+            activeTab === 'templates'
+              ? [
+                  { label: 'Date', value: formatDateFilterSummary(dateFilter) },
+                  mediaTypeFilter !== 'all' ? { label: 'Media', value: mediaTypeFilter } : null,
+                  statusFilter !== 'all' ? { label: 'Status', value: statusFilter } : null,
+                  search ? { label: 'Search', value: search } : null,
+                ]
+              : [
+                  { label: 'Date', value: formatDateFilterSummary(creationDateFilter) },
+                  creationTypeFilter !== 'all' ? { label: 'Media', value: creationTypeFilter } : null,
+                  creationSearch ? { label: 'Search', value: creationSearch } : null,
+                ]
+          }
+          count={activeTab === 'templates' ? paginatedTemplates.length : creations.length}
+        />
 
       {activeTab === 'templates' ? (
         <>
           {/* Filters Toolbar */}
-          <div className="panel p-2.5 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="relative flex-1">
-              <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search AI templates..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="input pl-8 sm:pl-10 text-xs sm:text-sm"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <select
-                  value={mediaTypeFilter}
-                  onChange={(e) => setMediaTypeFilter(e.target.value)}
-                  className="select w-full sm:w-36 text-xs sm:text-sm font-semibold"
-                >
-                  <option value="all">All Media</option>
-                  <option value="video">Videos Only</option>
-                  <option value="image">Images Only</option>
-                </select>
+          <div className="panel p-2.5 sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+              <div className="relative flex-1">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search AI templates..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="input pl-8 sm:pl-10 text-xs sm:text-sm"
+                />
               </div>
-              <div className="relative">
-                <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="select pl-8 sm:pl-10 w-full sm:w-40 text-xs sm:text-sm font-semibold"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="published">Active Only</option>
-                  <option value="unpublished">Hidden</option>
-                </select>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <select
+                    value={mediaTypeFilter}
+                    onChange={(e) => setMediaTypeFilter(e.target.value)}
+                    className="select w-full sm:w-36 text-xs sm:text-sm font-semibold"
+                  >
+                    <option value="all">All Media</option>
+                    <option value="video">Videos Only</option>
+                    <option value="image">Images Only</option>
+                  </select>
+                </div>
+                <div className="relative">
+                  <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="select pl-8 sm:pl-10 w-full sm:w-40 text-xs sm:text-sm font-semibold"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="published">Active Only</option>
+                    <option value="unpublished">Hidden</option>
+                  </select>
+                </div>
               </div>
             </div>
+            <DateFilterBar value={dateFilter} onChange={setDateFilter} />
           </div>
 
           {/* Data table */}
@@ -318,7 +377,7 @@ export default function AIVideoTemplates() {
                     <th>Credits Required (Price)</th>
                     <th>Uses / Views</th>
                     <th>Status</th>
-                    <th className="text-right">Actions</th>
+                    <th className="text-right print:hidden">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -378,7 +437,7 @@ export default function AIVideoTemplates() {
                           {t.isActive ? 'Active' : 'Hidden'}
                         </button>
                       </td>
-                      <td>
+                      <td className="print:hidden">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
@@ -405,7 +464,9 @@ export default function AIVideoTemplates() {
             </TableScroll>
           )}
 
-          <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          <div className="print:hidden">
+            <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          </div>
         </>
       ) : (
         <CreationsTable
@@ -415,12 +476,15 @@ export default function AIVideoTemplates() {
           setSearch={setCreationSearch}
           typeFilter={creationTypeFilter}
           setTypeFilter={setCreationTypeFilter}
+          dateFilter={creationDateFilter}
+          setDateFilter={setCreationDateFilter}
           page={creationPage}
           setPage={setCreationPage}
           pagination={creationPagination}
           onPreview={setPreviewMedia}
         />
       )}
+      </div>
 
       {/* Full Screen Media Preview Modal */}
       <MediaPreviewModal

@@ -35,33 +35,10 @@ export const checkHasActiveSubscription = (user) => {
 };
 
 /**
- * Checks if a user has permanently purchased a specific template.
- *
- * @param {object|null} user - The user object from auth store or API
- * @param {string|object} templateOrId - The template object or ID
- * @returns {boolean} True if the user has purchased the template for lifetime
- */
-export const checkIsTemplatePurchased = (user, templateOrId) => {
-  if (!user || !templateOrId) return false;
-  const targetId = typeof templateOrId === 'object'
-    ? String(templateOrId._id || templateOrId.id || '')
-    : String(templateOrId);
-  if (!targetId) return false;
-
-  const purchased = user.purchasedTemplates || [];
-  return purchased.some((item) => {
-    if (!item) return false;
-    const id = typeof item === 'object' ? String(item._id || item.id || '') : String(item);
-    return id === targetId;
-  });
-};
-
-/**
  * Determines whether a user has access to export/download a template.
  * Returns true if:
  * 1. Template is free
- * 2. Template was purchased by the user (lifetime access)
- * 3. User has an active VIP subscription
+ * 2. User has an active VIP subscription
  *
  * @param {object|null} user - The user object
  * @param {object|null} template - The template object
@@ -70,7 +47,6 @@ export const checkIsTemplatePurchased = (user, templateOrId) => {
 export const checkCanAccessTemplate = (user, template) => {
   if (!template) return false;
   if (template.accessType === 'free') return true;
-  if (checkIsTemplatePurchased(user, template)) return true;
   if (checkHasActiveSubscription(user)) return true;
   return false;
 };
