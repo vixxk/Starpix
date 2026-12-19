@@ -1,0 +1,139 @@
+const crypto = require('crypto');
+const { BRAND } = require('../config/brand');
+
+const FAST2SMS_BULK_V2_URL = 'https://www.fast2sms.com/dev/bulkV2';
+const FAST2SMS_ROUTE = 'q';
+const OTP_EXPIRY_MINUTES = 10;
+
+class Fast2SmsError extends Error {
+  constructor(message, { statusCode = 502, code = 'SMS_SEND_FAILED', details = null } = {}) {
+    super(message);
+    this.name = 'Fast2SmsError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/**
+ * Normalize phone number to 10 digits for Fast2SMS Indian mobile delivery.
+ */
+function normalizeFast2SmsNumber(phoneNumber = '', countryCode = '+91') {
+  const rawDigits = String(phoneNumber || '').replace(/\D/g, '');
+  const ccDigits = String(countryCode || '').replace(/\D/g, '');
+
+  let localDigits = rawDigits;
+  if (ccDigits && localDigits.length > 10 && localDigits.startsWith(ccDigits)) {
+    localDigits = localDigits.slice(ccDigits.length);
+  }
+  if (localDigits.length > 10) {
+    localDigits = localDigits.slice(-10);
+  }
+  return localDigits;
+}
+
+function getFast2SmsConfig() {
+  return {
+    apiKey: String(process.env.FAST2SMS_API_KEY || '').trim(),
+    route: FAST2SMS_ROUTE,
+    expiryMinutes: OTP_EXPIRY_MINUTES,
+  };
+}
+
+function isFast2SmsConfigured(config = getFast2SmsConfig()) {
+  const key = config.apiKey;
+  return Boolean(key && key !== 'your_fast2sms_api_key' && !key.startsWith('mock_') && !key.startsWith('your_'));
+}
+
+function generateSixDigitOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function hashOtpCode(fullPhone, otp) {
+  const secret = process.env.JWT_SECRET || BRAND.slug || 'starpix_otp_secret';
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${String(fullPhone)}:${String(otp).trim()}`)
+    .digest('hex');
+}
+
+function buildFast2SmsPayload({ numbers, otp, config }) {
+  return {
+    route: config.route,
+    message: `Your ${BRAND.name} verification code is ${otp}. Valid for ${config.expiryMinutes} minutes.`,
+    numbers,
+  };
+}
+
+/**
+ * Send a 6-digit OTP via Fast2SMS bulkV2 Quick SMS API (`route=q`).
+ * Falls back to console logging only in non-production environments when FAST2SMS_API_KEY is unset.
+ */
+async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetchImpl = fetch }) {
+  const numbers = normalizeFast2SmsNumber(phoneNumber, countryCode);
+  if (!/^\d{10}$/.test(numbers)) {
+    throw new Fast2SmsError('Please enter a valid 10-digit mobile number.', {
+      statusCode: 400,
+      code: 'INVALID_PHONE_NUMBER',
+    });
+  }
+
+  const config = getFast2SmsConfig();
+
+  if (!isFast2SmsConfigured(config)) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Fast2SmsError(
+        'OTP SMS service is not configured on the server. Please set FAST2SMS_API_KEY.',
+        { statusCode: 503, code: 'FAST2SMS_NOT_CONFIGURED' }
+      );
+    }
+    console.log(`[Fast2SMS Dev Fallback] OTP for ${countryCode} ${numbers}: ${otp}`);
+    return {
+      delivered: false,
+      devFallback: true,
+      requestId: 'dev_fallback',
+    };
+  }
+
+  const payload = buildFast2SmsPayload({ numbers, otp, config });
+
+  const response = await fetchImpl(FAST2SMS_BULK_V2_URL, {
+    method: 'POST',
+    headers: {
+      authorization: config.apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.return !== true) {
+    const errMsg = Array.isArray(data?.message)
+      ? data.message.join(', ')
+      : data?.message || 'Failed to send OTP SMS via Fast2SMS.';
+    throw new Fast2SmsError(errMsg, {
+      statusCode: 502,
+      code: 'FAST2SMS_API_ERROR',
+      details: data,
+    });
+  }
+
+  return {
+    delivered: true,
+    devFallback: false,
+    requestId: data.request_id || '',
+  };
+}
+
+module.exports = {
+  Fast2SmsError,
+  FAST2SMS_ROUTE,
+  OTP_EXPIRY_MINUTES,
+  normalizeFast2SmsNumber,
+  getFast2SmsConfig,
+  isFast2SmsConfigured,
+  generateSixDigitOtp,
+  hashOtpCode,
+  buildFast2SmsPayload,
+  sendOtpViaFast2Sms,
+};
