@@ -32,17 +32,18 @@ export default function TemplateModal({
   return (
     <>
       <ModalPortal>
-        <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="modal-card max-w-2xl w-full my-auto max-h-[92vh] flex flex-col bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] overflow-hidden">
+        <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-[2.5vw] sm:p-4 overflow-y-auto">
+          <div className="modal-card max-w-2xl w-full my-auto max-h-[92vh] max-lg:max-h-[95dvh] flex flex-col bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] overflow-hidden">
             {/* Modal Header */}
-            <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b-2 border-ink flex items-center justify-between bg-paper-100 shrink-0">
-              <h3 className="display text-lg sm:text-xl text-ink">
+            <div className="px-[4vw] py-[3.5vw] sm:px-6 sm:py-4 border-b-2 border-ink flex items-center justify-between gap-3 bg-paper-100 shrink-0">
+              <h3 className="display text-[clamp(15px,4.6vw,18px)] sm:text-xl text-ink min-w-0 leading-tight">
                 {editingTemplate ? 'Edit AI Studio Template' : 'Add New AI Studio Template'}
               </h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1 text-ink-mute hover:text-ink hover:bg-paper-200 rounded-[2px] transition-colors"
+                className="p-[2.4vw] sm:p-1 text-ink-mute hover:text-ink hover:bg-paper-200 rounded-[2px] transition-colors shrink-0"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -50,9 +51,9 @@ export default function TemplateModal({
 
             {/* Form with scrollable body and pinned footer */}
             <form onSubmit={onSave} className="flex flex-col flex-1 overflow-hidden min-h-0">
-              <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+              <div className="p-[4.5vw] sm:p-6 space-y-[4vw] sm:space-y-4 overflow-y-auto flex-1 min-w-0">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[3.5vw] sm:gap-4 [&>*]:min-w-0">
+                  <div className="min-w-0">
                     <label className="label mb-1">Title (English) *</label>
                     <div className="flex gap-2">
                       <input
@@ -60,13 +61,13 @@ export default function TemplateModal({
                         required
                         value={formData.title}
                         onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                        className="input flex-1"
+                        className="input flex-1 min-w-0"
                         placeholder="e.g. Heroic Warrior AI Video"
                       />
                       <button
                         type="button"
                         onClick={() => setIsLangModalOpen(true)}
-                        className="btn-secondary px-2.5"
+                        className="btn-secondary px-2.5 shrink-0"
                         title="Configure Title Translations"
                       >
                         <Globe className="w-4 h-4" />
@@ -87,8 +88,8 @@ export default function TemplateModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[3.5vw] sm:gap-4 [&>*]:min-w-0">
+                  <div className="min-w-0">
                     <label className="label mb-1">Category</label>
                     <select
                       value={formData.category}
@@ -154,12 +155,12 @@ export default function TemplateModal({
                 </div>
 
                 {/* Multi-Person Sample Before Faces Uploads */}
-                <div className="p-3.5 bg-paper-100 rounded border border-ink/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
+                <div className="p-[3.5vw] sm:p-3.5 bg-paper-100 rounded border border-ink/20 space-y-3 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[clamp(11px,3.2vw,12px)] sm:text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
                       {formData.requiredPhotos > 1 ? '👥 Sample Before Face Photos' : '👤 Sample Before Face Photo'}
                     </span>
-                    <span className="text-[11px] text-ink-mute">
+                    <span className="text-[clamp(10px,3vw,11px)] sm:text-[11px] text-ink-mute">
                       {formData.requiredPhotos > 1 ? `Upload ${formData.requiredPhotos} sample faces` : 'Upload 1 sample face'}
                     </span>
                   </div>
@@ -188,7 +189,7 @@ export default function TemplateModal({
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[3vw] sm:gap-3 [&>*]:min-w-0">
                   <div>
                     <label className="label mb-1">Credits Required</label>
                     <input
@@ -220,7 +221,7 @@ export default function TemplateModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[3vw] sm:gap-3 [&>*]:min-w-0">
                   <div>
                     <label className="label mb-1">Uses (Total Generations)</label>
                     <input
@@ -246,11 +247,11 @@ export default function TemplateModal({
               </div>
 
               {/* Fixed Footer */}
-              <div className="px-5 py-3.5 sm:px-6 sm:py-4 bg-paper-100 border-t-2 border-ink flex items-center justify-end gap-3 shrink-0">
-                <button type="button" onClick={onClose} className="btn-secondary">
+              <div className="px-[4vw] py-[3.5vw] sm:px-6 sm:py-4 bg-paper-100 border-t-2 border-ink flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-[3vw] sm:gap-3 shrink-0">
+                <button type="button" onClick={onClose} className="btn-secondary w-full sm:w-auto">
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary flex items-center gap-2">
+                <button type="submit" className="btn-primary flex items-center justify-center gap-2 w-full sm:w-auto">
                   <FloppyDisk className="w-4 h-4" /> {editingTemplate ? 'Save Changes' : 'Create AI Template'}
                 </button>
               </div>

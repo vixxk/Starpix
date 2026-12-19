@@ -239,7 +239,7 @@ export default function Pricing({ embedded = false }) {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-[4vw] sm:space-y-6 min-w-0">
       {!embedded && (
         <PageHead
           icon={<Tag className="w-6 h-6" weight="duotone" />}
@@ -260,57 +260,57 @@ export default function Pricing({ embedded = false }) {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex border-b-2 border-ink bg-paper-100 p-1.5 gap-2 rounded-[2px]">
+      <div className="flex border-b-2 border-ink bg-paper-100 p-[2vw] sm:p-1.5 gap-[2vw] sm:gap-2 rounded-[2px] max-lg:overflow-x-auto min-w-0">
         <button
           type="button"
           onClick={() => setActiveTab('plans')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+          className={`flex items-center gap-2 px-[3vw] py-[2.8vw] sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] shrink-0 whitespace-nowrap ${
             activeTab === 'plans'
               ? 'bg-ink text-paper-50 shadow-hard'
               : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
           }`}
         >
-          <Tag className="w-4 h-4" weight={activeTab === 'plans' ? 'fill' : 'bold'} />
+          <Tag className="w-4 h-4 shrink-0" weight={activeTab === 'plans' ? 'fill' : 'bold'} />
           Subscription Packs ({plans.length})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('posters')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+          className={`flex items-center gap-2 px-[3vw] py-[2.8vw] sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] shrink-0 whitespace-nowrap ${
             activeTab === 'posters'
               ? 'bg-ink text-paper-50 shadow-hard'
               : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
           }`}
         >
-          <ImageIcon className="w-4 h-4" weight={activeTab === 'posters' ? 'fill' : 'bold'} />
+          <ImageIcon className="w-4 h-4 shrink-0" weight={activeTab === 'posters' ? 'fill' : 'bold'} />
           Paywall Hero Posters ({posters.length})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('checklist')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+          className={`flex items-center gap-2 px-[3vw] py-[2.8vw] sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] shrink-0 whitespace-nowrap ${
             activeTab === 'checklist'
               ? 'bg-ink text-paper-50 shadow-hard'
               : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
           }`}
         >
-          <Sparkle className="w-4 h-4" weight={activeTab === 'checklist' ? 'fill' : 'bold'} />
+          <Sparkle className="w-4 h-4 shrink-0" weight={activeTab === 'checklist' ? 'fill' : 'bold'} />
           VIP Benefits Checklist ({checklist.length})
         </button>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={handleSave} className="space-y-[5vw] sm:space-y-6 min-w-0">
         {/* Tab 1: 3 Subscription Packs Grid */}
         {activeTab === 'plans' && (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-              <div>
-                <h3 className="font-bold text-sm text-ink uppercase tracking-wide">Mobile Subscription Packs</h3>
-                <p className="text-xs text-ink-mute">Configure duration, price in INR ₹, badges, and bullet features for the mobile buy plans screen.</p>
+          <div className="space-y-[4vw] sm:space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-[2vw] bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px] min-w-0">
+              <div className="min-w-0">
+                <h3 className="font-bold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink uppercase tracking-wide">Mobile Subscription Packs</h3>
+                <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute">Configure duration, price in INR ₹, badges, and bullet features for the mobile buy plans screen.</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-[3.5vw] sm:gap-6 [&>*]:min-w-0">
               {plans.slice(0, 3).map((plan, planIdx) => {
                 const isPopular = plan.badgeType === 'popular' || plan.id === '30days';
                 const isBestValue = plan.badgeType === 'best_value' || plan.id === '1year';
@@ -318,7 +318,7 @@ export default function Pricing({ embedded = false }) {
                 return (
                   <div
                     key={plan.id || planIdx}
-                    className={`panel p-4 sm:p-5 flex flex-col justify-between border-2 transition-all relative ${
+                    className={`panel p-[4vw] sm:p-5 flex flex-col justify-between border-2 transition-all relative min-w-0 ${
                       isPopular
                         ? 'border-flame-500 bg-flame-50/20 shadow-hard'
                         : isBestValue
@@ -327,8 +327,8 @@ export default function Pricing({ embedded = false }) {
                     }`}
                   >
                     {/* Pack Header Badge */}
-                    <div className="flex items-center justify-between pb-3 border-b-2 border-ink">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-ink min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="font-mono text-xs font-bold uppercase tracking-wider text-ink bg-paper-200 px-2 py-0.5 border border-ink rounded-[2px]">
                           Pack #{planIdx + 1}
                         </span>
@@ -349,14 +349,14 @@ export default function Pricing({ embedded = false }) {
                           type="checkbox"
                           checked={plan.isActive !== false}
                           onChange={(e) => handlePlanChange(planIdx, 'isActive', e.target.checked)}
-                          className="w-3.5 h-3.5 accent-flame-500 rounded-[2px]"
+                          className="w-3.5 h-3.5 max-lg:w-5 max-lg:h-5 accent-flame-500 rounded-[2px] shrink-0"
                         />
                         <span>Active</span>
                       </label>
                     </div>
 
                     {/* Plan Form Fields */}
-                    <div className="space-y-4 my-4 flex-1">
+                    <div className="space-y-[4vw] sm:space-y-4 my-[4vw] sm:my-4 flex-1 min-w-0">
                       {/* Plan Name */}
                       <div>
                         <label className="field-label text-xs uppercase font-mono">Pack Name / Title</label>
@@ -371,11 +371,11 @@ export default function Pricing({ embedded = false }) {
                       </div>
 
                       {/* Price & Duration */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
+                      <div className="grid grid-cols-2 gap-[3vw] sm:gap-3 [&>*]:min-w-0">
+                        <div className="min-w-0">
                           <label className="field-label text-xs uppercase font-mono">Price (INR ₹)</label>
-                          <div className="relative">
-                            <span className="absolute left-3 top-2.5 font-bold text-sm text-ink-mute">₹</span>
+                          <div className="relative min-w-0">
+                            <span className="absolute left-3 top-2.5 max-lg:top-[4vw] font-bold text-sm text-ink-mute pointer-events-none">₹</span>
                             <input
                               type="number"
                               required
@@ -427,7 +427,7 @@ export default function Pricing({ embedded = false }) {
                               return updated;
                             });
                           }}
-                          className="select text-xs font-bold uppercase"
+                          className="select text-base sm:text-xs font-bold uppercase w-full"
                         >
                           <option value="">No Badge</option>
                           <option value="popular">⚡ Most Popular</option>
@@ -441,15 +441,15 @@ export default function Pricing({ embedded = false }) {
                             value={plan.badgeText}
                             onChange={(e) => handlePlanChange(planIdx, 'badgeText', e.target.value)}
                             placeholder="Enter badge text (e.g. SPECIAL OFFER)"
-                            className="input mt-1.5 text-xs font-bold uppercase"
+                            className="input mt-1.5 text-base sm:text-xs font-bold uppercase"
                           />
                         )}
                       </div>
 
                       {/* Bullet Points / Features */}
                       <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className="field-label mb-0 text-xs uppercase font-mono">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <label className="field-label mb-0 text-xs uppercase font-mono max-lg:!mb-0">
                             Pack Features ({plan.features?.length || 0})
                           </label>
                           <button
@@ -463,20 +463,21 @@ export default function Pricing({ embedded = false }) {
 
                         <div className="space-y-1.5">
                           {(plan.features || []).map((feat, fIdx) => (
-                            <div key={fIdx} className="flex items-center gap-1.5">
+                            <div key={fIdx} className="flex items-center gap-1.5 min-w-0">
                               <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" weight="bold" />
                               <input
                                 type="text"
                                 value={feat}
                                 onChange={(e) => handleFeatureChange(planIdx, fIdx, e.target.value)}
-                                className="input py-1 px-2 text-xs flex-1"
+                                className="input py-1 px-2 !text-base sm:!text-xs flex-1 min-w-0"
                                 placeholder="Feature bullet description..."
                               />
                               <button
                                 type="button"
                                 onClick={() => handleRemoveFeature(planIdx, fIdx)}
-                                className="p-1 text-ink-mute hover:text-red-600 hover:bg-red-50 rounded"
+                                className="p-[2.4vw] sm:p-1 text-ink-mute hover:text-red-600 hover:bg-red-50 rounded shrink-0"
                                 title="Remove feature"
+                                aria-label="Remove feature"
                               >
                                 <Trash className="w-3.5 h-3.5" />
                               </button>
@@ -487,13 +488,13 @@ export default function Pricing({ embedded = false }) {
                     </div>
 
                     {/* Card Live Preview Box */}
-                    <div className="mt-2 pt-3 border-t border-ink/20 flex items-center justify-between bg-paper-100/60 p-2.5 rounded-[2px]">
-                      <div>
+                    <div className="mt-2 pt-3 border-t border-ink/20 flex flex-wrap items-center justify-between gap-2 bg-paper-100/60 p-[3vw] sm:p-2.5 rounded-[2px] min-w-0">
+                      <div className="min-w-0">
                         <span className="text-[10px] text-ink-mute font-mono block">App Preview</span>
-                        <span className="font-bold text-ink text-xs">{plan.name || 'Pack'}</span>
+                        <span className="font-bold text-ink text-xs truncate block max-w-[44vw] sm:max-w-none">{plan.name || 'Pack'}</span>
                       </div>
-                      <div className="text-right">
-                        <span className="display text-base text-flame-600 font-bold">₹{plan.price || 0}</span>
+                      <div className="text-right shrink-0">
+                        <span className="display text-[clamp(14px,4.4vw,16px)] sm:text-base text-flame-600 font-bold">₹{plan.price || 0}</span>
                         <span className="text-[10px] text-ink-mute font-mono block">/{plan.durationDays} days</span>
                       </div>
                     </div>
@@ -506,21 +507,21 @@ export default function Pricing({ embedded = false }) {
 
         {/* Tab 2: 5 Hero Posters */}
         {activeTab === 'posters' && (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-              <div>
-                <h3 className="font-bold text-sm text-ink uppercase tracking-wide">VIP Paywall Hero Posters (5 Cards)</h3>
-                <p className="text-xs text-ink-mute">
+          <div className="space-y-[4vw] sm:space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-[2vw] bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px] min-w-0">
+              <div className="min-w-0">
+                <h3 className="font-bold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink uppercase tracking-wide">VIP Paywall Hero Posters (5 Cards)</h3>
+                <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute">
                   Upload or customize the 5 overlapping fanned posters displayed on the VIP Subscription screen in the mobile app.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-[3.5vw] sm:gap-4 [&>*]:min-w-0">
               {['Durga Puja / Devotional (Top-Left)', 'Good Morning (Top-Right)', 'Good Night (Middle-Left)', 'Together Always (Middle-Right)', 'Festival / Diwali (Bottom-Left)'].map((label, pIdx) => {
                 const currentUrl = posters[pIdx] || '';
                 return (
-                  <div key={pIdx} className="panel p-3.5 border-2 border-ink bg-white flex flex-col justify-between space-y-3">
+                  <div key={pIdx} className="panel p-[4vw] sm:p-3.5 border-2 border-ink bg-white flex flex-col justify-between space-y-3 min-w-0">
                     <div>
                       <div className="flex items-center justify-between pb-2 border-b border-paper-200 mb-2">
                         <span className="font-mono text-[10px] font-bold text-ink uppercase bg-paper-200 px-2 py-0.5 rounded-[2px]">
@@ -539,7 +540,7 @@ export default function Pricing({ embedded = false }) {
                       />
                     </div>
                     {Boolean(currentUrl) && (
-                      <div className="w-full h-36 rounded-[2px] border border-ink/20 overflow-hidden bg-paper-100 mt-2">
+                      <div className="w-full h-[36vw] max-h-36 min-h-28 sm:h-36 rounded-[2px] border border-ink/20 overflow-hidden bg-paper-100 mt-2">
                         <img src={currentUrl} alt="" className="w-full h-full object-cover" />
                       </div>
                     )}
@@ -552,35 +553,35 @@ export default function Pricing({ embedded = false }) {
 
         {/* Tab 3: Benefits Checklist */}
         {activeTab === 'checklist' && (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-              <div>
-                <h3 className="font-bold text-sm text-ink uppercase tracking-wide">VIP Benefits Checklist</h3>
-                <p className="text-xs text-ink-mute">
+          <div className="space-y-[4vw] sm:space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-[3vw] sm:gap-3 bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px] min-w-0">
+              <div className="min-w-0">
+                <h3 className="font-bold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink uppercase tracking-wide">VIP Benefits Checklist</h3>
+                <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute">
                   Customize the bullet items displayed under "Unlock {BRAND.name} Premium" on the left column of the paywall.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setChecklist((prev) => [...prev, { id: `feat_${Date.now()}`, text: 'New VIP Benefit', textKey: '', iconType: 'checkmark' }])}
-                className="btn-secondary text-xs flex items-center gap-1.5"
+                className="btn-secondary text-xs flex items-center justify-center gap-1.5 w-full sm:w-auto whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" weight="bold" />
                 Add Checklist Item
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-[2.5vw] sm:space-y-2">
               {checklist.map((item, cIdx) => (
-                <div key={item.id || cIdx} className="panel p-3 border-2 border-ink bg-white flex items-center gap-3">
-                  <span className="font-mono text-xs font-bold text-ink-mute bg-paper-200 px-2 py-1 rounded-[2px]">
+                <div key={item.id || cIdx} className="panel p-[3vw] sm:p-3 border-2 border-ink bg-white flex flex-wrap items-center gap-[2.5vw] sm:gap-3 min-w-0">
+                  <span className="font-mono text-xs font-bold text-ink-mute bg-paper-200 px-2 py-1 rounded-[2px] shrink-0">
                     #{cIdx + 1}
                   </span>
-                  <div className="w-36">
+                  <div className="w-[34vw] max-w-36 min-w-24 sm:w-36 shrink-0">
                     <select
                       value={item.iconType || 'checkmark'}
                       onChange={(e) => handleChecklistChange(cIdx, 'iconType', e.target.value)}
-                      className="input text-xs font-bold"
+                      className="input !text-base sm:!text-xs font-bold w-full"
                     >
                       <option value="p_box">P Premium Box</option>
                       <option value="sun">☀️ Sun (Morning)</option>
@@ -597,13 +598,14 @@ export default function Pricing({ embedded = false }) {
                     value={item.text}
                     onChange={(e) => handleChecklistChange(cIdx, 'text', e.target.value)}
                     placeholder="Benefit description..."
-                    className="input text-xs flex-1 font-bold"
+                    className="input !text-base sm:!text-xs flex-1 min-w-[45vw] sm:min-w-0 font-bold"
                   />
                   <button
                     type="button"
                     onClick={() => setChecklist((prev) => prev.filter((_, i) => i !== cIdx))}
-                    className="p-1.5 text-ink-mute hover:text-red-600 hover:bg-red-50 rounded"
+                    className="p-[2.4vw] sm:p-1.5 text-ink-mute hover:text-red-600 hover:bg-red-50 rounded shrink-0"
                     title="Remove item"
+                    aria-label="Remove item"
                   >
                     <Trash className="w-4 h-4" />
                   </button>
@@ -618,7 +620,7 @@ export default function Pricing({ embedded = false }) {
           <button
             type="submit"
             disabled={saving}
-            className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 py-2.5 px-6"
+            className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 py-2.5 px-6 leading-tight text-center"
           >
             {saving ? (
               <ArrowClockwise className="w-4 h-4 animate-spin" />

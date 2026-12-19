@@ -12,10 +12,10 @@ export function TableSkeleton({ rows = 6, cols = 6 }) {
   return (
     <div className="panel overflow-hidden">
       {/* Mobile: stacked card skeletons */}
-      <div className="p-4 space-y-3 sm:hidden">
+      <div className="p-[4vw] space-y-3 sm:hidden">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 p-3 border-2 border-ink/15">
-            <Skeleton className="w-12 h-14 shrink-0" />
+          <div key={i} className="flex items-center gap-[3vw] p-[3vw] border-2 border-ink/15 min-w-0">
+            <Skeleton className="w-[12vw] h-[14vw] max-w-12 max-h-14 min-w-10 min-h-12 shrink-0 sm:w-12 sm:h-14" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3.5 w-3/4" />
               <Skeleton className="h-3 w-1/2" />
@@ -47,10 +47,10 @@ export function TableSkeleton({ rows = 6, cols = 6 }) {
 /** Responsive skeleton for card-grid pages (categories, frames, effects, campaigns). */
 export function GridSkeleton({ count = 8 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-5">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-[3.5vw] sm:gap-4 lg:gap-5">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="panel p-4 space-y-3">
-          <Skeleton className="h-36 w-full" />
+        <div key={i} className="panel p-[4vw] sm:p-4 space-y-3 min-w-0">
+          <Skeleton className="h-[36vw] max-h-36 sm:h-36 w-full" />
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
           <div className="flex items-center justify-between pt-2">
@@ -69,28 +69,28 @@ export function GridSkeleton({ count = 8 }) {
 /** Skeleton for the dashboard: hero + metric cards + two panels. */
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-[4vw] sm:space-y-6">
       {/* Hero */}
-      <div className="bg-ink border-2 border-ink shadow-hard-flame p-6 space-y-4">
-        <Skeleton className="h-6 w-56 !bg-paper-50/20" />
+      <div className="bg-ink border-2 border-ink shadow-hard-flame p-[4vw] sm:p-6 space-y-4">
+        <Skeleton className="h-6 w-56 max-w-full !bg-paper-50/20" />
         <Skeleton className="h-3.5 w-80 max-w-full !bg-paper-50/20" />
       </div>
 
       {/* Metric cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-[2.8vw] sm:gap-4 lg:gap-5">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="panel p-5 space-y-3">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-7 w-28" />
-            <Skeleton className="h-3 w-32" />
+          <div key={i} className="panel p-[3vw] sm:p-5 space-y-3 min-w-0">
+            <Skeleton className="h-3 w-24 max-w-full" />
+            <Skeleton className="h-7 w-28 max-w-full" />
+            <Skeleton className="h-3 w-32 max-w-full" />
           </div>
         ))}
       </div>
 
       {/* Panels */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-[4vw] lg:gap-5">
         {[0, 1].map((p) => (
-          <div key={p} className="panel p-6 space-y-4">
+          <div key={p} className="panel p-[4vw] sm:p-6 space-y-4 min-w-0">
             <Skeleton className="h-5 w-44" />
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3">
@@ -113,12 +113,12 @@ export function AICreditsSkeleton({ count = 6 }) {
   return (
     <div className="space-y-4">
       {/* Subheader bar skeleton */}
-      <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-        <div className="space-y-1.5">
-          <Skeleton className="h-4 w-48" />
+      <div className="flex flex-wrap justify-between items-center gap-2 bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px]">
+        <div className="space-y-1.5 min-w-0">
+          <Skeleton className="h-4 w-48 max-w-full" />
           <Skeleton className="h-3 w-72 max-w-full" />
         </div>
-        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-8 w-32 max-w-[40vw]" />
       </div>
 
       {/* Cards grid */}

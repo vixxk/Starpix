@@ -111,22 +111,22 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 bg-ink/75 backdrop-blur-sm animate-fade-in"
+        className="fixed inset-0 z-[110] flex items-center justify-center p-[2.5vw] sm:p-4 bg-ink/75 backdrop-blur-sm animate-fade-in"
         onClick={() => !submitting && onClose()}
       >
         <div
-          className="modal-card w-full max-w-lg bg-paper-50 border-2 border-ink shadow-hard-lg overflow-hidden flex flex-col max-h-[92vh]"
+          className="modal-card w-full max-w-lg bg-paper-50 border-2 border-ink shadow-hard-lg overflow-hidden flex flex-col max-h-[92vh] max-lg:max-h-[95dvh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div
-            className={`flex items-center justify-between p-4 sm:p-5 border-b-2 border-ink shrink-0 ${
+            className={`flex items-center justify-between gap-3 p-[4vw] sm:p-5 border-b-2 border-ink shrink-0 ${
               isRevoking ? 'bg-red-600 text-white' : 'bg-ink text-paper-50'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`w-10 h-10 border-2 flex items-center justify-center shrink-0 ${
+                className={`w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 border-2 flex items-center justify-center shrink-0 ${
                   isRevoking
                     ? 'bg-white text-red-600 border-red-900'
                     : 'bg-amber-400 text-ink border-paper-100'
@@ -139,7 +139,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                 )}
               </div>
               <div className="min-w-0">
-                <h3 className="display font-bold text-base sm:text-lg leading-tight truncate">
+                <h3 className="display font-bold text-[clamp(14px,4.4vw,16px)] sm:text-lg leading-tight truncate">
                   {isRevoking
                     ? 'Revoke VIP Membership'
                     : isAlreadyVip
@@ -159,7 +159,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="p-1.5 hover:bg-white/15 border-2 border-transparent hover:border-white/40 transition-all shrink-0"
+              className="p-[2.4vw] sm:p-1.5 hover:bg-white/15 border-2 border-transparent hover:border-white/40 transition-all shrink-0"
               aria-label="Close modal"
             >
               <X className="w-4 h-4" weight="bold" />
@@ -172,7 +172,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
               <button
                 type="button"
                 onClick={() => setMode('revoke')}
-                className={`py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors ${
+                className={`py-[3vw] sm:py-2.5 text-[clamp(11px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors ${
                   mode === 'revoke'
                     ? 'bg-red-50 text-red-700'
                     : 'bg-paper-100 text-ink-mute hover:text-ink'
@@ -183,7 +183,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
               <button
                 type="button"
                 onClick={() => setMode('switch')}
-                className={`py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors ${
+                className={`py-[3vw] sm:py-2.5 text-[clamp(11px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors ${
                   mode === 'switch'
                     ? 'bg-amber-100 text-ink'
                     : 'bg-paper-100 text-ink-mute hover:text-ink'
@@ -195,22 +195,22 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
           )}
 
           {/* Body */}
-          <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+          <div className="p-[4vw] sm:p-5 overflow-y-auto space-y-[4vw] sm:space-y-4 min-w-0">
             {isRevoking ? (
               <div className="space-y-4">
-                <div className="p-4 bg-red-50 border-2 border-red-700 shadow-hard-sm space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-red-800 flex items-center gap-1.5">
+                <div className="p-[4vw] sm:p-4 bg-red-50 border-2 border-red-700 shadow-hard-sm space-y-2 min-w-0">
+                  <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs font-bold uppercase tracking-wider text-red-800 flex items-center gap-1.5">
                     <WarningCircle className="w-4 h-4 text-red-600 shrink-0" weight="fill" />
                     Immediate Entitlement Removal
                   </p>
-                  <p className="text-xs text-red-950 leading-relaxed">
+                  <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-red-950 leading-relaxed">
                     This will immediately downgrade the user to a <strong>Free Member</strong> and lock premium template downloads &amp; shares until they hold an active subscription again.
                   </p>
                 </div>
 
-                <div className="bg-white border-2 border-ink p-3.5 space-y-2.5">
-                  <div className="flex items-center gap-3 pb-2.5 border-b border-ink/15">
-                    <div className="w-10 h-10 rounded-full bg-ink text-flame-400 border-2 border-ink flex items-center justify-center font-display font-bold shrink-0">
+                <div className="bg-white border-2 border-ink p-[3.5vw] sm:p-3.5 space-y-2.5 min-w-0">
+                  <div className="flex items-center gap-[3vw] sm:gap-3 pb-2.5 border-b border-ink/15 min-w-0">
+                    <div className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-full bg-ink text-flame-400 border-2 border-ink flex items-center justify-center font-display font-bold shrink-0">
                       {(user.name || 'U').substring(0, 1).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -222,7 +222,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="grid grid-cols-2 gap-[3vw] sm:gap-2 text-xs [&>*]:min-w-0">
                     <div>
                       <span className="font-mono text-[10px] uppercase text-ink-mute block">Current Plan</span>
                       <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100 border border-amber-600/50 px-2 py-0.5 mt-0.5">
@@ -246,12 +246,12 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                 </div>
               </div>
             ) : (
-              <div className="space-y-3.5">
-                <div>
+              <div className="space-y-[4vw] sm:space-y-3.5 min-w-0">
+                <div className="min-w-0">
                   <label className="label block text-[10px] text-ink uppercase mb-2">
                     {isAlreadyVip ? 'Select New VIP Pack Plan' : 'Select VIP Membership Pack to Grant'}
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[2.5vw] sm:gap-2.5 [&>*]:min-w-0">
                     {plans.map((p) => {
                       const isSelected = selectedPlanId === p.id;
                       return (
@@ -259,7 +259,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                           type="button"
                           key={p.id}
                           onClick={() => setSelectedPlanId(p.id)}
-                          className={`text-left cursor-pointer p-3 border-2 transition-all relative rounded-[2px] ${
+                          className={`text-left cursor-pointer p-[3.5vw] sm:p-3 border-2 transition-all relative rounded-[2px] min-w-0 ${
                             isSelected
                               ? 'bg-amber-100 border-ink shadow-hard-sm'
                               : 'bg-white border-ink/30 hover:border-ink hover:bg-paper-100'
@@ -293,18 +293,18 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                 </div>
 
                 {/* Grant Summary Preview */}
-                <div className="p-3 bg-white border-2 border-ink space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                <div className="p-[3.5vw] sm:p-3 bg-white border-2 border-ink space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[clamp(11px,3.2vw,12px)] sm:text-xs min-w-0">
                     <span className="text-ink-mute font-medium flex items-center gap-1.5">
-                      <Sparkle className="w-3.5 h-3.5 text-amber-600" weight="fill" /> Pack:
+                      <Sparkle className="w-3.5 h-3.5 text-amber-600 shrink-0" weight="fill" /> Pack:
                     </span>
-                    <strong className="text-ink font-bold">{selectedPlan?.name}</strong>
+                    <strong className="text-ink font-bold text-right break-words max-w-[58vw] sm:max-w-none">{selectedPlan?.name}</strong>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[clamp(11px,3.2vw,12px)] sm:text-xs min-w-0">
                     <span className="text-ink-mute font-medium flex items-center gap-1.5">
-                      <CalendarCheck className="w-3.5 h-3.5 text-glow-600" weight="bold" /> Access Valid Until:
+                      <CalendarCheck className="w-3.5 h-3.5 text-glow-600 shrink-0" weight="bold" /> Access Valid Until:
                     </span>
-                    <strong className="text-ink font-mono font-bold">{calculateExpiry()}</strong>
+                    <strong className="text-ink font-mono font-bold text-right">{calculateExpiry()}</strong>
                   </div>
                 </div>
               </div>
@@ -312,12 +312,12 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2.5 p-4 sm:p-5 border-t-2 border-ink bg-paper-100 shrink-0">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-[3vw] sm:gap-2.5 p-[4vw] sm:p-5 border-t-2 border-ink bg-paper-100 shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="btn-secondary !py-2 !px-4 text-xs"
+              className="btn-secondary !py-2 !px-4 text-xs w-full sm:w-auto"
             >
               Cancel
             </button>
@@ -325,7 +325,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className={`inline-flex items-center justify-center gap-1.5 text-xs px-4 py-2 font-bold uppercase tracking-wider border-2 border-ink rounded-[2px] shadow-hard-sm transition-all disabled:opacity-50 ${
+              className={`inline-flex items-center justify-center gap-1.5 text-xs px-4 py-2 max-lg:py-[3vw] max-lg:px-[4vw] font-bold uppercase tracking-wider border-2 border-ink rounded-[2px] shadow-hard-sm transition-all disabled:opacity-50 w-full sm:w-auto whitespace-nowrap ${
                 isRevoking
                   ? 'bg-red-600 text-white hover:bg-red-700'
                   : 'bg-amber-400 text-ink hover:bg-amber-300'

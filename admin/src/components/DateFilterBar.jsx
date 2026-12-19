@@ -74,12 +74,12 @@ export default function DateFilterBar({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 ${
-        compact ? '' : 'pt-2.5 mt-2.5 border-t border-ink/15'
+      className={`flex flex-wrap items-center gap-[2vw] sm:gap-2 ${
+        compact ? '' : 'pt-[3vw] mt-[3vw] sm:pt-2.5 sm:mt-2.5 border-t border-ink/15'
       } ${className}`}
     >
       {/* Label */}
-      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-mute shrink-0">
+      <span className="inline-flex items-center gap-1.5 font-mono text-[clamp(9px,2.6vw,10px)] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-ink-mute shrink-0">
         {value.mode === 'range' ? (
           <CalendarDots className="w-3.5 h-3.5 text-flame-600" weight="bold" />
         ) : (
@@ -101,7 +101,7 @@ export default function DateFilterBar({
               key={opt.key}
               type="button"
               onClick={() => setMode(opt.key)}
-              className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-[3vw] py-[1.8vw] sm:px-2.5 sm:py-1 text-[clamp(9px,2.8vw,10px)] sm:text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                 idx > 0 ? 'border-l-2 border-ink' : ''
               } ${
                 isActive
@@ -117,7 +117,7 @@ export default function DateFilterBar({
 
       {/* Inputs based on mode */}
       {value.mode === 'single' && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-lg:flex-1 max-lg:min-w-0">
           <input
             type="date"
             aria-label="Filter by specific date"
@@ -125,13 +125,13 @@ export default function DateFilterBar({
             onChange={(e) =>
               onChange({ mode: 'single', date: e.target.value, from: '', to: '' })
             }
-            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
+            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs max-lg:text-base max-lg:h-[11vw] max-lg:max-h-11 max-lg:min-h-9 max-lg:flex-1 max-lg:min-w-0 font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
           />
         </div>
       )}
 
       {value.mode === 'range' && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 max-lg:w-full">
           <input
             type="date"
             aria-label="Start date"
@@ -140,7 +140,7 @@ export default function DateFilterBar({
             onChange={(e) =>
               onChange({ mode: 'range', date: '', from: e.target.value, to: value.to || '' })
             }
-            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
+            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs max-lg:text-base max-lg:h-[11vw] max-lg:max-h-11 max-lg:min-h-9 max-lg:flex-1 max-lg:min-w-0 font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
           />
           <span className="font-mono text-[10px] font-bold text-ink-mute uppercase">to</span>
           <input
@@ -151,7 +151,7 @@ export default function DateFilterBar({
             onChange={(e) =>
               onChange({ mode: 'range', date: '', from: value.from || '', to: e.target.value })
             }
-            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
+            className="bg-white border-2 border-ink rounded-[2px] px-2.5 py-1 text-xs max-lg:text-base max-lg:h-[11vw] max-lg:max-h-11 max-lg:min-h-9 max-lg:flex-1 max-lg:min-w-0 font-semibold text-ink focus:outline-none focus:border-flame-500 h-8"
           />
         </div>
       )}
@@ -169,7 +169,7 @@ export default function DateFilterBar({
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.id)}
-              className={`border-2 rounded-[2px] px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+              className={`border-2 rounded-[2px] px-[2.8vw] py-[1.8vw] sm:px-2 sm:py-1 text-[clamp(9px,2.8vw,10px)] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                 p.on
                   ? 'bg-flame-500 border-ink text-ink shadow-[2px_2px_0_#17120C]'
                   : 'bg-paper-50 border-ink/30 text-ink-mute hover:bg-paper-100 hover:text-ink hover:border-ink'
@@ -187,7 +187,7 @@ export default function DateFilterBar({
           type="button"
           onClick={() => onChange({ ...DEFAULT_DATE_FILTER })}
           title="Clear date filter"
-          className="inline-flex items-center gap-1 border-2 border-red-600/70 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white rounded-[2px] px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ml-auto sm:ml-0"
+          className="inline-flex items-center gap-1 border-2 border-red-600/70 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white rounded-[2px] px-[2.8vw] py-[1.8vw] sm:px-2 sm:py-1 text-[clamp(9px,2.8vw,10px)] sm:text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ml-auto sm:ml-0"
         >
           <X className="w-3 h-3" weight="bold" />
           Clear

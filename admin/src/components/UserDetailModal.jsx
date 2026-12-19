@@ -301,16 +301,16 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[100] bg-ink/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-fade-in"
+        className="fixed inset-0 z-[100] bg-ink/75 backdrop-blur-sm flex items-center justify-center p-[2.5vw] sm:p-4 overflow-y-auto animate-fade-in"
         onClick={onClose}
       >
         <div
-          className="w-full max-w-5xl bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] flex flex-col max-h-[92vh] overflow-hidden"
+          className="w-full max-w-5xl bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] flex flex-col max-h-[92vh] max-lg:max-h-[95dvh] overflow-hidden min-w-0"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Sticky Header */}
-          <div className="bg-ink text-paper-50 px-4 sm:px-6 py-4 border-b-2 border-ink flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="bg-ink text-paper-50 px-[4vw] sm:px-6 py-[3.5vw] sm:py-4 border-b-2 border-ink flex items-center justify-between gap-[3vw] sm:gap-4 shrink-0">
+            <div className="flex items-center gap-[3vw] sm:gap-3.5 min-w-0">
               {user?.profilePhoto ? (
                 <img
                   src={resolveMediaUrl(user.profilePhoto)}
@@ -323,17 +323,17 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       photo: resolveMediaUrl(user.profilePhoto),
                     })
                   }
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-flame-400 shrink-0 cursor-pointer hover:scale-105 transition-transform bg-paper-100"
+                  className="w-[12vw] h-[12vw] max-w-14 max-h-14 min-w-11 min-h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-flame-400 shrink-0 cursor-pointer hover:scale-105 transition-transform bg-paper-100"
                 />
               ) : (
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-flame-500 text-ink border-2 border-paper-100 flex items-center justify-center font-display font-bold text-xl shrink-0">
+                <div className="w-[12vw] h-[12vw] max-w-14 max-h-14 min-w-11 min-h-11 sm:w-14 sm:h-14 rounded-full bg-flame-500 text-ink border-2 border-paper-100 flex items-center justify-center font-display font-bold text-xl shrink-0">
                   {(user?.name || 'U').substring(0, 1).toUpperCase()}
                 </div>
               )}
 
               <div className="min-w-0">
                 <div className="flex items-center flex-wrap gap-2">
-                  <h3 className="display text-lg sm:text-xl text-white leading-tight truncate">
+                  <h3 className="display text-[clamp(16px,5vw,18px)] sm:text-xl text-white leading-tight truncate min-w-0">
                     {user?.name || BRAND.defaultMobileUserName}
                   </h3>
                   {user?.isDeleted ? (
@@ -351,25 +351,25 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   )}
                 </div>
 
-                <div className="flex items-center flex-wrap gap-x-4 gap-y-1 mt-1.5 text-[11px] font-mono text-paper-100/80">
-                  <span className="flex items-center gap-1">
-                    <Phone className="w-3 h-3 text-flame-400" weight="fill" />
+                <div className="flex items-center flex-wrap gap-x-[3.5vw] sm:gap-x-4 gap-y-1 mt-1.5 text-[clamp(10px,3vw,11px)] sm:text-[11px] font-mono text-paper-100/80 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Phone className="w-3 h-3 text-flame-400 shrink-0" weight="fill" />
                     {formatDisplayPhone(user?.phoneNumber, user?.countryCode)}
                   </span>
                   {user?.email && (
-                    <span className="flex items-center gap-1 truncate max-w-[240px]">
-                      <EnvelopeSimple className="w-3 h-3 text-flame-400" weight="fill" />
-                      {user.email}
+                    <span className="flex items-center gap-1 truncate max-w-[52vw] sm:max-w-[240px] min-w-0">
+                      <EnvelopeSimple className="w-3 h-3 text-flame-400 shrink-0" weight="fill" />
+                      <span className="truncate">{user.email}</span>
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={handleCopyUid}
-                    className="inline-flex items-center gap-1 hover:text-flame-400 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-flame-400 transition-colors cursor-pointer min-w-0"
                     title="Copy User ID"
                   >
-                    <Fingerprint className="w-3 h-3 text-flame-400" />
-                    <span>{user?._id}</span>
+                    <Fingerprint className="w-3 h-3 text-flame-400 shrink-0" />
+                    <span className="break-all text-left">{user?._id}</span>
                     {copiedUid ? <Check className="w-3 h-3 text-emerald-400" weight="bold" /> : <Copy className="w-3 h-3" />}
                   </button>
                 </div>
@@ -379,7 +379,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-paper-100 hover:text-white hover:bg-paper-100/10 border-2 border-transparent hover:border-paper-100/30 rounded-[2px] transition-all shrink-0"
+              className="p-[2.4vw] sm:p-2 text-paper-100 hover:text-white hover:bg-paper-100/10 border-2 border-transparent hover:border-paper-100/30 rounded-[2px] transition-all shrink-0"
               aria-label="Close user details"
             >
               <X className="w-5 h-5" weight="bold" />
@@ -387,10 +387,10 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
           </div>
 
           {/* Scrollable Body */}
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5">
+          <div className="overflow-y-auto flex-1 p-[4vw] sm:p-5 space-y-[4vw] sm:space-y-5 min-w-0">
             {/* Deleted Account Warning Banner */}
             {user?.isDeleted && (
-              <div className="p-3.5 bg-red-50 border-2 border-red-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-[3.5vw] sm:p-3.5 bg-red-50 border-2 border-red-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
                 <div className="space-y-0.5">
                   <p className="text-xs font-bold uppercase tracking-wider text-red-900 flex items-center gap-1.5">
                     <WarningCircle className="w-4 h-4 text-red-600" weight="fill" />
@@ -405,7 +405,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   type="button"
                   onClick={handleRestore}
                   disabled={restoring}
-                  className="inline-flex items-center justify-center gap-1.5 border-2 border-emerald-800 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 border-2 border-emerald-800 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 max-lg:px-[4vw] max-lg:py-[2.8vw] text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm shrink-0 w-full sm:w-auto"
                 >
                   <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" />
                   {restoring ? 'Restoring...' : 'Restore Account'}
@@ -414,48 +414,48 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
             )}
 
             {/* KPI Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-[2.5vw] sm:gap-2.5">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px] flex items-center gap-1">
                   <Coins className="w-3 h-3 text-sky-600" weight="fill" /> AI Credits
                 </p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">{currentCredits.toLocaleString('en-IN')}</p>
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-ink mt-1 tabular-nums">{currentCredits.toLocaleString('en-IN')}</p>
               </div>
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px]">Total Spent</p>
-                <p className="text-xl font-bold text-glow-700 mt-1 tabular-nums">
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-glow-700 mt-1 tabular-nums">
                   ₹{Number(metrics.totalSpent || user?.totalSpent || 0).toLocaleString('en-IN')}
                 </p>
               </div>
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px]">Purchases</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-ink mt-1 tabular-nums">
                   {metrics.totalPurchases ?? user?.totalPurchases ?? 0}
                 </p>
               </div>
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px]">Creations</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-ink mt-1 tabular-nums">
                   {metrics.totalCreations ?? '—'}
                   {metrics.totalAiCreations > 0 && (
                     <span className="text-[10px] font-mono text-ink-mute ml-1">({metrics.totalAiCreations} AI)</span>
                   )}
                 </p>
               </div>
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px]">Favorites</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">{metrics.totalFavorites ?? favorites.length}</p>
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-ink mt-1 tabular-nums">{metrics.totalFavorites ?? favorites.length}</p>
               </div>
-              <div className="bg-white border-2 border-ink p-3 shadow-hard-sm">
+              <div className="bg-white border-2 border-ink p-[3vw] sm:p-3 shadow-hard-sm min-w-0">
                 <p className="label !text-[9px]">Reports</p>
-                <p className="text-xl font-bold text-ink mt-1 tabular-nums">{metrics.totalReports ?? reports.length}</p>
+                <p className="text-[clamp(16px,5vw,20px)] sm:text-xl font-bold text-ink mt-1 tabular-nums">{metrics.totalReports ?? reports.length}</p>
               </div>
             </div>
 
             {/* Profile Metadata Grid */}
-            <div className="bg-white border-2 border-ink p-4">
+            <div className="bg-white border-2 border-ink p-[4vw] sm:p-4 min-w-0">
               <p className="label !text-ink/70 mb-3">Account Profile &amp; Subscription Metadata</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-[3vw] gap-y-[3vw] sm:gap-x-4 sm:gap-y-3 text-xs [&>*]:min-w-0">
                 <div>
                   <span className="text-[10px] font-mono uppercase text-ink-mute block">Full Name</span>
                   <span className="font-bold text-ink">{user?.name || BRAND.defaultMobileUserName}</span>
@@ -506,12 +506,12 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
             </div>
 
             {/* Admin Controls: Edit AI Credits + Edit VIP Pack Plan */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-[3.5vw] sm:gap-4 [&>*]:min-w-0">
               {/* Edit AI Credits */}
-              <div className="bg-white border-2 border-ink p-4 shadow-hard-sm flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-sky-100 border-2 border-sky-700 flex items-center justify-center text-sky-800">
+              <div className="bg-white border-2 border-ink p-[4vw] sm:p-4 shadow-hard-sm flex flex-col gap-3 min-w-0">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-[8vw] h-[8vw] max-w-8 max-h-8 min-w-8 min-h-8 sm:w-8 sm:h-8 bg-sky-100 border-2 border-sky-700 flex items-center justify-center text-sky-800 shrink-0">
                       <Coins className="w-4 h-4" weight="fill" />
                     </div>
                     <div>
@@ -521,7 +521,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       </p>
                     </div>
                   </div>
-                  <span className="px-2 py-1 bg-paper-100 border border-ink/30 font-mono text-[10px] font-bold text-ink tabular-nums">
+                  <span className="px-2 py-1 bg-paper-100 border border-ink/30 font-mono text-[10px] font-bold text-ink tabular-nums shrink-0 whitespace-nowrap">
                     {currentCredits} → {previewCredits}
                   </span>
                 </div>
@@ -540,7 +540,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                         key={m.id}
                         type="button"
                         onClick={() => setCreditMode(m.id)}
-                        className={`py-2 px-2 text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-colors ${
+                        className={`py-[2.8vw] px-[1vw] sm:py-2 sm:px-2 text-[clamp(9px,2.8vw,10px)] sm:text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-colors whitespace-nowrap min-w-0 ${
                           active ? 'bg-ink text-flame-400' : 'bg-paper-50 text-ink hover:bg-paper-100'
                         }`}
                       >
@@ -567,7 +567,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                         key={preset}
                         type="button"
                         onClick={() => setCreditAmount(String(preset))}
-                        className="px-2 py-1 text-[10px] font-mono font-bold border border-ink/40 bg-paper-100 hover:bg-ink hover:text-paper-50 transition-colors"
+                        className="px-[3vw] py-[2vw] sm:px-2 sm:py-1 text-[clamp(10px,3vw,11px)] sm:text-[10px] font-mono font-bold border border-ink/40 bg-paper-100 hover:bg-ink hover:text-paper-50 transition-colors"
                       >
                         {creditMode === 'set' ? preset : creditMode === 'deduct' ? `−${preset}` : `+${preset}`}
                       </button>
@@ -580,7 +580,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   value={creditNote}
                   onChange={(e) => setCreditNote(e.target.value)}
                   placeholder="Optional admin note (logged in credit history)"
-                  className="input !py-2 text-xs"
+                  className="input !py-2 !text-base sm:!text-xs"
                 />
 
                 <button
@@ -595,10 +595,10 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
               </div>
 
               {/* Edit VIP Pack Plan */}
-              <div className="bg-white border-2 border-ink p-4 shadow-hard-sm flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-amber-300 border-2 border-ink flex items-center justify-center text-ink">
+              <div className="bg-white border-2 border-ink p-[4vw] sm:p-4 shadow-hard-sm flex flex-col gap-3 min-w-0">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-[8vw] h-[8vw] max-w-8 max-h-8 min-w-8 min-h-8 sm:w-8 sm:h-8 bg-amber-300 border-2 border-ink flex items-center justify-center text-ink shrink-0">
                       <CrownSimple className="w-4 h-4" weight="fill" />
                     </div>
                     <div>
@@ -616,7 +616,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                 </div>
 
                 {/* Plan Grid */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-[2.5vw] sm:gap-2 [&>*]:min-w-0">
                   {plans.map((p) => {
                     const selected = selectedPlanId === p.id;
                     return (
@@ -633,7 +633,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                             setCustomExpiry(toDateInputValue(next));
                           }
                         }}
-                        className={`text-left p-2.5 border-2 rounded-[2px] transition-all ${
+                        className={`text-left p-[3vw] sm:p-2.5 border-2 rounded-[2px] transition-all min-w-0 ${
                           selected
                             ? 'bg-amber-100 border-ink shadow-hard-sm'
                             : 'bg-paper-50 border-ink/30 hover:border-ink'
@@ -654,7 +654,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
 
                 {/* Optional Custom Expiry Date */}
                 {selectedPlanId !== 'lifetime' && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-[2vw] sm:gap-2 min-w-0">
                     <label className="text-[10px] font-mono uppercase font-bold text-ink-mute shrink-0">
                       Expiry Date:
                     </label>
@@ -662,7 +662,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       type="date"
                       value={customExpiry}
                       onChange={(e) => setCustomExpiry(e.target.value)}
-                      className="input !py-1.5 text-xs font-mono"
+                      className="input !py-1.5 !text-base sm:!text-xs font-mono flex-1 min-w-0"
                     />
                   </div>
                 )}
@@ -673,7 +673,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                     type="button"
                     onClick={handleSaveVipPlan}
                     disabled={savingVip || user?.isDeleted}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-3 py-2 max-lg:px-[4vw] max-lg:py-[3vw] text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm disabled:opacity-50"
                   >
                     <CrownSimple className="w-4 h-4" weight="fill" />
                     {savingVip ? 'Updating...' : isVipActive ? 'Update VIP Plan' : 'Grant VIP Plan'}
@@ -684,7 +684,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       type="button"
                       onClick={() => setConfirmRevokeOpen(true)}
                       disabled={savingVip}
-                      className="inline-flex items-center justify-center gap-1.5 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-3 py-2 max-lg:px-[4vw] max-lg:py-[3vw] text-xs font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-colors"
                     >
                       <ShieldSlash className="w-4 h-4" weight="bold" />
                       Revoke VIP
@@ -693,15 +693,15 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                 </div>
 
                 {isVipActive && confirmRevokeOpen && (
-                  <div className="p-2.5 bg-red-50 border-2 border-red-700 flex items-center justify-between gap-2">
+                  <div className="p-[3vw] sm:p-2.5 bg-red-50 border-2 border-red-700 flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <span className="text-[11px] font-bold text-red-900">
                       Revoke VIP immediately?
                     </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                       <button
                         type="button"
                         onClick={() => setConfirmRevokeOpen(false)}
-                        className="px-2 py-1 text-[10px] font-bold uppercase border border-ink bg-white text-ink"
+                        className="px-[3vw] py-[2vw] sm:px-2 sm:py-1 text-[10px] font-bold uppercase border border-ink bg-white text-ink whitespace-nowrap"
                       >
                         Cancel
                       </button>
@@ -709,7 +709,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                         type="button"
                         onClick={handleRevokeVip}
                         disabled={savingVip}
-                        className="px-2.5 py-1 text-[10px] font-bold uppercase border-2 border-red-900 bg-red-600 hover:bg-red-700 text-white"
+                        className="px-[3vw] py-[2vw] sm:px-2.5 sm:py-1 text-[10px] font-bold uppercase border-2 border-red-900 bg-red-600 hover:bg-red-700 text-white whitespace-nowrap"
                       >
                         Confirm Revoke
                       </button>
@@ -730,7 +730,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 border-r border-ink/20 whitespace-nowrap transition-colors ${
+                      className={`px-[3.5vw] py-[2.8vw] sm:px-3.5 sm:py-2.5 text-[clamp(10px,3vw,11px)] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 border-r border-ink/20 whitespace-nowrap transition-colors shrink-0 ${
                         active ? 'bg-ink text-flame-400' : 'text-ink-mute hover:text-ink hover:bg-paper-200'
                       }`}
                     >
@@ -748,17 +748,17 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                 })}
               </div>
 
-              <div className="p-4">
+              <div className="p-[3.5vw] sm:p-4 min-w-0">
                 {loading ? (
-                  <div className="py-10 text-center font-mono text-xs text-ink-mute">
+                  <div className="py-[8vw] sm:py-10 text-center font-mono text-xs text-ink-mute">
                     Loading full user history...
                   </div>
                 ) : activeTab === 'purchases' ? (
                   purchases.length === 0 ? (
-                    <p className="text-xs text-ink-mute text-center py-8">No purchases recorded for this user.</p>
+                    <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No purchases recorded for this user.</p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs border-collapse">
+                    <div className="overflow-x-auto max-w-full">
+                      <table className="w-full min-w-[560px] sm:min-w-0 text-xs border-collapse">
                         <thead>
                           <tr className="bg-paper-100 border-b-2 border-ink text-left font-mono text-[10px] uppercase tracking-wider text-ink">
                             <th className="py-2 px-2.5">Item / Plan</th>
@@ -775,7 +775,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                             return (
                               <tr key={p._id} className="hover:bg-paper-50">
                                 <td className="py-2.5 px-2.5">
-                                  <p className="font-bold text-ink">{meta.itemTitle}</p>
+                                  <p className="font-bold text-ink truncate max-w-[36vw] sm:max-w-none">{meta.itemTitle}</p>
                                   <p className="font-mono text-[10px] text-ink-mute break-all">
                                     {p.transactionId || p.orderId || '—'}
                                   </p>
@@ -808,7 +808,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                                   <button
                                     type="button"
                                     onClick={() => setInvoicePurchase(p)}
-                                    className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-flame-500 hover:text-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider"
+                                    className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-flame-500 hover:text-white px-2 py-1 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap"
                                   >
                                     <Receipt className="w-3 h-3" weight="duotone" /> Invoice
                                   </button>
@@ -822,7 +822,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   )
                 ) : activeTab === 'credits' ? (
                   creditTransactions.length === 0 ? (
-                    <p className="text-xs text-ink-mute text-center py-8">No credit transactions recorded yet.</p>
+                    <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No credit transactions recorded yet.</p>
                   ) : (
                     <div className="divide-y divide-ink/10">
                       {creditTransactions.map((tx) => {
@@ -857,9 +857,9 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   )
                 ) : activeTab === 'creations' ? (
                   creations.length === 0 ? (
-                    <p className="text-xs text-ink-mute text-center py-8">No creations generated yet.</p>
+                    <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No creations generated yet.</p>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-[2.5vw] sm:gap-3 [&>*]:min-w-0">
                       {creations.map((c) => {
                         const mediaUrl = resolveMediaUrl(c.imageUrl || c.aiTemplateId?.thumbnailUrl || c.templateId?.thumbnail);
                         const isVideo = c.mediaType === 'video' || c.format === 'mp4';
@@ -893,19 +893,19 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   )
                 ) : activeTab === 'favorites' ? (
                   favorites.length === 0 ? (
-                    <p className="text-xs text-ink-mute text-center py-8">No favorite templates saved.</p>
+                    <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No favorite templates saved.</p>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-[2.5vw] sm:gap-2.5 [&>*]:min-w-0">
                       {favorites.map((fav) => (
-                        <div key={fav._id || fav} className="p-2.5 border-2 border-ink/20 bg-paper-50 flex items-center gap-2">
+                        <div key={fav._id || fav} className="p-[2.8vw] sm:p-2.5 border-2 border-ink/20 bg-paper-50 flex items-center gap-2 min-w-0">
                           {fav?.thumbnail ? (
                             <img
                               src={resolveMediaUrl(fav.thumbnail)}
                               alt={fav?.name || 'Favorite'}
-                              className="w-9 h-12 object-cover border border-ink shrink-0"
+                              className="w-[9vw] max-w-9 min-w-8 aspect-[3/4] sm:w-9 sm:h-12 object-cover border border-ink shrink-0"
                             />
                           ) : (
-                            <div className="w-9 h-12 bg-paper-200 border border-ink/30 flex items-center justify-center shrink-0">
+                            <div className="w-[9vw] max-w-9 min-w-8 aspect-[3/4] sm:w-9 sm:h-12 bg-paper-200 border border-ink/30 flex items-center justify-center shrink-0">
                               <Heart className="w-4 h-4 text-ink-mute" />
                             </div>
                           )}
@@ -921,12 +921,12 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   )
                 ) : activeTab === 'reports' ? (
                   reports.length === 0 ? (
-                    <p className="text-xs text-ink-mute text-center py-8">No issue reports or feedback submitted.</p>
+                    <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No issue reports or feedback submitted.</p>
                   ) : (
                     <div className="space-y-2.5">
                       {reports.map((r) => (
-                        <div key={r._id} className="p-3 border-2 border-ink/20 bg-paper-50 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
+                        <div key={r._id} className="p-[3vw] sm:p-3 border-2 border-ink/20 bg-paper-50 space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-bold text-xs text-ink">{r.subject || r.category || r.type || 'Report'}</span>
                             <span className="badge-muted !text-[9px] !py-0.5 !px-1.5">{r.status || 'open'}</span>
                           </div>
@@ -939,7 +939,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                 ) : (
                   <div className="space-y-2">
                     {deletionLogs.map((log) => (
-                      <div key={log._id} className="p-3 border-2 border-rose-500/40 bg-rose-50/50 text-xs">
+                      <div key={log._id} className="p-[3vw] sm:p-3 border-2 border-rose-500/40 bg-rose-50/50 text-xs min-w-0 break-words">
                         <p className="font-bold text-rose-900">{log.reason || 'Account deleted'}</p>
                         <p className="font-mono text-[10px] text-ink-mute mt-1">
                           Via: {log.deletedVia || 'app'} · IP: {log.ipAddress || '—'} · {formatDateTime(log.createdAt)}

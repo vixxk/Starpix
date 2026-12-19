@@ -501,14 +501,14 @@ export default function CanvasEditor({
   return (
     <div className="bg-night-900 border-2 border-ink rounded-[2px] overflow-hidden">
       {/* Top toolbar */}
-      <div className="px-4 py-3 bg-night-800/70 border-b border-night-600 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-xs font-bold text-night-200 uppercase tracking-wider flex items-center gap-2">
-            <SquaresFour className="w-4 h-4 text-flame-400" weight="duotone" /> Canvas Editor · 9:16 (Interactive Drag & Resize)
+      <div className="px-[4vw] py-[3vw] sm:px-4 sm:py-3 bg-night-800/70 border-b border-night-600 flex flex-wrap items-center justify-between gap-[3vw] sm:gap-3">
+        <div className="flex items-center gap-3 flex-wrap min-w-0">
+          <span className="text-[clamp(10px,3vw,12px)] sm:text-xs font-bold text-night-200 uppercase tracking-wider flex items-center gap-2 min-w-0">
+            <SquaresFour className="w-4 h-4 text-flame-400 shrink-0" weight="duotone" /> <span className="truncate">Canvas Editor · 9:16 (Interactive Drag & Resize)</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-[2vw] sm:gap-2 ml-auto">
           {isVideo && templateMedia && (
             <button
               type="button"
@@ -552,13 +552,13 @@ export default function CanvasEditor({
 
       <div className="flex flex-col lg:flex-row">
         {/* Layers list */}
-        <div className="lg:w-56 xl:w-64 lg:border-r border-night-600 bg-night-850/40 p-4 order-2 lg:order-1">
+        <div className="lg:w-56 xl:w-64 lg:border-r border-night-600 bg-night-850/40 p-[4vw] sm:p-4 order-2 lg:order-1 min-w-0">
           <h4 className="label !text-paper-50/70 mb-3">Canvas Layers</h4>
-          <div className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0 lg:overflow-x-visible">
+          <div className="flex lg:flex-col gap-[2vw] sm:gap-2 overflow-x-auto pb-1 lg:pb-0 lg:overflow-x-visible max-w-full">
             {footerLayer && (
               <div
                 onClick={() => setSelectedLayerId('footer_layer')}
-                className={`shrink-0 lg:shrink p-2.5 rounded-[2px] border-2 text-xs font-medium cursor-pointer flex items-center justify-between gap-2 transition-all min-w-[130px] lg:min-w-0 ${
+                className={`shrink-0 lg:shrink p-[2.8vw] sm:p-2.5 rounded-[2px] border-2 text-[clamp(11px,3vw,12px)] sm:text-xs font-medium cursor-pointer flex items-center justify-between gap-2 transition-all min-w-[36vw] max-w-[52vw] lg:min-w-0 lg:max-w-none ${
                   selectedLayerId === 'footer_layer'
                     ? 'border-amber-500 bg-amber-500/15 text-amber-300'
                     : 'border-night-600 bg-night-900 text-amber-400 hover:border-amber-500/60'
@@ -584,7 +584,7 @@ export default function CanvasEditor({
               <div
                 key={l.id}
                 onClick={() => setSelectedLayerId(l.id)}
-                className={`shrink-0 lg:shrink p-2.5 rounded-[2px] border-2 text-xs font-medium cursor-pointer flex items-center justify-between gap-2 transition-all min-w-[130px] lg:min-w-0 ${
+                className={`shrink-0 lg:shrink p-[2.8vw] sm:p-2.5 rounded-[2px] border-2 text-[clamp(11px,3vw,12px)] sm:text-xs font-medium cursor-pointer flex items-center justify-between gap-2 transition-all min-w-[36vw] max-w-[52vw] lg:min-w-0 lg:max-w-none ${
                   selectedLayerId === l.id
                     ? 'border-flame-500 bg-flame-500/15 text-flame-300'
                     : 'border-night-600 bg-night-900 text-night-200 hover:border-flame-500/60'
@@ -618,13 +618,13 @@ export default function CanvasEditor({
         </div>
 
         {/* Interactive Canvas Preview */}
-        <div className="flex-1 bg-night-950/[0.6] p-3 sm:p-4 flex flex-col items-center justify-center relative order-1 lg:order-2 select-none overflow-visible min-h-[460px]">
-          <div className="relative flex flex-col items-center">
+        <div className="flex-1 bg-night-950/[0.6] p-[3vw] sm:p-4 flex flex-col items-center justify-center relative order-1 lg:order-2 select-none overflow-visible min-h-[460px] max-lg:min-h-0 min-w-0">
+          <div className="relative flex flex-col items-center max-w-full">
             {/* Phone frame container */}
             <span className="absolute -inset-2.5 rounded-[4px] bg-flame-500/15 -z-10 shadow-lg" />
             <div
               ref={canvasRef}
-              className="h-[420px] sm:h-[450px] max-h-[58vh] aspect-[9/16] w-auto bg-night-900 rounded-[2px] border-2 border-flame-500/60 overflow-hidden relative shadow-2xl"
+              className="h-[min(420px,118vw)] sm:h-[450px] max-h-[58vh] aspect-[9/16] w-auto max-w-[86vw] bg-night-900 rounded-[2px] border-2 border-flame-500/60 overflow-hidden relative shadow-2xl touch-none"
             >
               {/* Uploaded Template Background Asset */}
               {templateMedia && (
@@ -679,7 +679,7 @@ export default function CanvasEditor({
               {footerLayer && (
                 <div
                   onPointerDown={(e) => startDrag(e, footerLayer, 'move')}
-                  className={`absolute cursor-move group transition-shadow ${
+                  className={`absolute cursor-move touch-none group transition-shadow ${
                     selectedLayerId === 'footer_layer'
                       ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-night-950 z-20'
                       : 'hover:ring-1 hover:ring-amber-500/50 z-10'
@@ -728,7 +728,7 @@ export default function CanvasEditor({
                   {selectedLayerId === 'footer_layer' && (
                     <div
                       onPointerDown={(e) => startDrag(e, footerLayer, 'resize-se')}
-                      className="absolute -bottom-2 -right-2 w-5 h-5 bg-amber-500 border-2 border-white rounded-[2px] cursor-se-resize flex items-center justify-center shadow-md z-40 hover:scale-125 transition-transform"
+                      className="absolute -bottom-2 -right-2 w-5 h-5 max-lg:w-7 max-lg:h-7 touch-none bg-amber-500 border-2 border-white rounded-[2px] cursor-se-resize flex items-center justify-center shadow-md z-40 hover:scale-125 transition-transform"
                       title="Drag to resize footer overlay"
                     >
                       <ArrowsOut className="w-3 h-3 text-black" weight="bold" />
@@ -755,7 +755,7 @@ export default function CanvasEditor({
                   <div
                     key={l.id}
                     onPointerDown={(e) => startDrag(e, l, 'move')}
-                    className={`absolute cursor-move group transition-shadow ${
+                    className={`absolute cursor-move touch-none group transition-shadow ${
                       isSelected ? 'ring-2 ring-flame-400 ring-offset-1 ring-offset-night-950 z-30' : 'hover:ring-1 hover:ring-flame-500/50'
                     }`}
                     style={{
@@ -810,7 +810,7 @@ export default function CanvasEditor({
                     {isSelected && (
                       <div
                         onPointerDown={(e) => startDrag(e, l, 'resize-se')}
-                        className="absolute -bottom-2 -right-2 w-5 h-5 bg-flame-500 border-2 border-white rounded-[2px] cursor-se-resize flex items-center justify-center shadow-md z-40 hover:scale-125 transition-transform"
+                        className="absolute -bottom-2 -right-2 w-5 h-5 max-lg:w-7 max-lg:h-7 touch-none bg-flame-500 border-2 border-white rounded-[2px] cursor-se-resize flex items-center justify-center shadow-md z-40 hover:scale-125 transition-transform"
                         title="Drag to resize layer"
                       >
                         <ArrowsOut className="w-3 h-3 text-white" weight="bold" />
@@ -821,14 +821,14 @@ export default function CanvasEditor({
               })}
             </div>
 
-            <p className="text-[10px] text-center text-night-400 font-medium mt-2">
+            <p className="text-[clamp(9px,2.8vw,10px)] sm:text-[10px] text-center text-night-400 font-medium mt-2 px-[2vw]">
               💡 Click & drag Photo, Text, or Footer layer to move • Drag corner handle <ArrowsOut className="w-3 h-3 inline text-flame-400" /> to resize
             </p>
           </div>
         </div>
 
         {/* Layer Properties Sidebar */}
-        <div className="lg:w-64 xl:w-72 lg:border-l border-night-600 bg-night-850/40 p-4 order-3">
+        <div className="lg:w-64 xl:w-72 lg:border-l border-night-600 bg-night-850/40 p-[4vw] sm:p-4 order-3 min-w-0">
           <h4 className="label !text-paper-50/70 mb-3">Layer Properties</h4>
           {selectedLayer ? (
             <div className="space-y-3">
@@ -915,7 +915,7 @@ export default function CanvasEditor({
                 <button
                   type="button"
                   onClick={() => updateSelectedLayer('zIndex', Math.max(1, (selectedLayer.zIndex || 10) - 2))}
-                  className="bg-night-900 border-2 border-night-600 hover:border-flame-500 text-flame-400 font-bold py-1.5 px-2 text-[11px] rounded flex-1 text-center transition-colors shadow-sm"
+                  className="bg-night-900 border-2 border-night-600 hover:border-flame-500 text-flame-400 font-bold py-[2.8vw] sm:py-1.5 px-2 text-[clamp(11px,3vw,12px)] sm:text-[11px] rounded flex-1 text-center transition-colors shadow-sm"
                   title="Move behind other layers"
                 >
                   ↓ Send Backward
@@ -923,7 +923,7 @@ export default function CanvasEditor({
                 <button
                   type="button"
                   onClick={() => updateSelectedLayer('zIndex', Math.min(50, (selectedLayer.zIndex || 10) + 2))}
-                  className="bg-night-900 border-2 border-night-600 hover:border-flame-500 text-flame-400 font-bold py-1.5 px-2 text-[11px] rounded flex-1 text-center transition-colors shadow-sm"
+                  className="bg-night-900 border-2 border-night-600 hover:border-flame-500 text-flame-400 font-bold py-[2.8vw] sm:py-1.5 px-2 text-[clamp(11px,3vw,12px)] sm:text-[11px] rounded flex-1 text-center transition-colors shadow-sm"
                   title="Bring in front of other layers"
                 >
                   ↑ Bring Forward
@@ -936,7 +936,7 @@ export default function CanvasEditor({
                   <select
                     value={selectedLayer.shape || 'rectangle'}
                     onChange={(e) => updateSelectedLayer('shape', e.target.value)}
-                    className="select font-bold text-xs"
+                    className="select font-bold max-lg:text-base text-xs"
                   >
                     <option value="rectangle">Square / Rectangle (Default)</option>
                     <option value="circle">Circle</option>
@@ -1001,9 +1001,9 @@ export default function CanvasEditor({
 
       {/* Active Footer Control Section under CANVAS EDITOR */}
       {footers && footers.length > 0 && (
-        <div className="px-4 py-3 bg-night-950 border-t border-night-700 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-night-200 uppercase tracking-wider">Active Footer Preview:</span>
+        <div className="px-[4vw] py-[3vw] sm:px-4 sm:py-3 bg-night-950 border-t border-night-700 flex flex-wrap items-center justify-between gap-[3vw] sm:gap-3">
+          <div className="flex flex-wrap items-center gap-[2.5vw] sm:gap-3 min-w-0">
+            <span className="text-[clamp(10px,3vw,12px)] sm:text-xs font-bold text-night-200 uppercase tracking-wider">Active Footer Preview:</span>
             <select
               value={activeFooterIdx}
               onChange={(e) => {
@@ -1011,7 +1011,7 @@ export default function CanvasEditor({
                 setActiveFooterIdx(idx);
                 if (idx >= 0) setSelectedLayerId('footer_layer');
               }}
-              className="bg-night-900 border border-night-600 text-flame-400 font-bold px-3 py-1.5 rounded-[2px] text-xs cursor-pointer focus:outline-none focus:border-flame-500"
+              className="bg-night-900 border border-night-600 text-flame-400 font-bold px-3 py-[2.5vw] sm:py-1.5 rounded-[2px] text-base sm:text-xs cursor-pointer focus:outline-none focus:border-flame-500 max-w-full min-w-0"
             >
               <option value={-1} className="bg-night-900 text-paper-300">None (No Footer Preview)</option>
               {footers.map((f, idx) => (

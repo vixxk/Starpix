@@ -30,17 +30,17 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
     <ModalPortal>
       {/* Scrollable Backdrop Container */}
       <div
-        className="fixed inset-0 z-[120] bg-ink/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6 flex items-center justify-center min-h-screen"
+        className="fixed inset-0 z-[120] bg-ink/80 backdrop-blur-sm overflow-y-auto p-[2.5vw] sm:p-6 flex items-center justify-center min-h-dvh"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
         {/* Modal Window: constrained height with internal flex scrolling */}
-        <div className="panel max-w-md w-full bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] max-h-[92vh] flex flex-col overflow-hidden my-auto anim">
+        <div className="panel max-w-md w-[95vw] sm:w-full bg-paper-50 border-2 border-ink shadow-hard-lg rounded-[2px] max-h-[92vh] max-lg:max-h-[95dvh] flex flex-col overflow-hidden my-auto anim">
           {/* Sticky Header */}
-          <div className="shrink-0 bg-paper-100 border-b-2 border-ink px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-[2px] bg-flame-500 text-ink flex items-center justify-center border border-ink shrink-0">
+          <div className="shrink-0 bg-paper-100 border-b-2 border-ink px-[4vw] py-[3vw] sm:px-4 sm:py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-[2.2vw] sm:gap-2 min-w-0">
+              <div className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-[2px] bg-flame-500 text-ink flex items-center justify-center border border-ink shrink-0">
                 {isAi ? (
                   <Sparkle className="w-4 h-4" weight="fill" />
                 ) : isVideo ? (
@@ -68,7 +68,7 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-paper-200 rounded-[2px] border border-ink text-ink transition-colors shrink-0"
+              className="p-[2.4vw] sm:p-1.5 hover:bg-paper-200 rounded-[2px] border border-ink text-ink transition-colors shrink-0"
               title="Close modal (Esc)"
             >
               <X className="w-4 h-4" weight="bold" />
@@ -76,9 +76,9 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
           </div>
 
           {/* Scrollable Modal Content */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-paper-50/50">
+          <div className="flex-1 overflow-y-auto p-[4vw] sm:p-4 space-y-3.5 bg-paper-50/50 min-w-0">
             {/* Visual Media Canvas: constrained height so it always fits perfectly */}
-            <div className="w-full h-[50vh] sm:h-[54vh] max-h-[520px] bg-black rounded-[2px] border-2 border-ink overflow-hidden flex items-center justify-center relative shadow-sm">
+            <div className="w-full h-[50dvh] sm:h-[54vh] max-h-[520px] bg-black rounded-[2px] border-2 border-ink overflow-hidden flex items-center justify-center relative shadow-sm">
               {isVideo ? (
                 <video
                   src={previewMedia.url}
@@ -99,13 +99,13 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
 
             {/* Creation Metadata & User Details */}
             {(previewMedia.userName || previewMedia.createdAt || previewMedia.creationId) && (
-              <div className="bg-white border border-ink/20 rounded-[2px] p-3 space-y-1.5 text-xs">
+              <div className="bg-white border border-ink/20 rounded-[2px] p-[3.5vw] sm:p-3 space-y-1.5 text-[clamp(11px,3.2vw,12px)] sm:text-xs min-w-0">
                 {previewMedia.userName && (
-                  <div className="flex items-center justify-between text-ink-soft">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 text-ink-soft">
                     <span className="font-bold text-ink flex items-center gap-1.5">
                       <UserIcon className="w-3.5 h-3.5 text-ink-mute" weight="bold" /> Created By:
                     </span>
-                    <span className="font-medium text-ink">{previewMedia.userName}</span>
+                    <span className="font-medium text-ink truncate max-w-[52vw] sm:max-w-none">{previewMedia.userName}</span>
                   </div>
                 )}
                 {previewMedia.userPhone && (
@@ -117,11 +117,11 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
                   </div>
                 )}
                 {previewMedia.createdAt && (
-                  <div className="flex items-center justify-between text-ink-soft">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 text-ink-soft">
                     <span className="font-bold text-ink flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-ink-mute" weight="bold" /> Generated At:
                     </span>
-                    <span className="font-mono text-ink-soft">
+                    <span className="font-mono text-ink-soft text-right">
                       {new Date(previewMedia.createdAt).toLocaleString('en-IN')}
                     </span>
                   </div>
@@ -129,7 +129,7 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
                 {previewMedia.creationId && (
                   <div className="flex items-center justify-between text-ink-soft pt-1 border-t border-ink/10">
                     <span className="font-mono text-[10.5px] text-ink-mute">ID:</span>
-                    <span className="font-mono text-[10.5px] text-ink-mute truncate max-w-[200px]">
+                    <span className="font-mono text-[10.5px] text-ink-mute truncate max-w-[52vw] sm:max-w-[200px]">
                       {previewMedia.creationId}
                     </span>
                   </div>
@@ -139,22 +139,22 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="shrink-0 bg-paper-100 border-t-2 border-ink px-4 py-3 flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 bg-paper-100 border-t-2 border-ink px-[4vw] py-[3vw] sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-[2.5vw] sm:gap-2.5">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
               <a
                 href={previewMedia.url}
                 target="_blank"
                 rel="noreferrer"
                 download
-                className="btn-primary !py-2 !px-3.5 !text-xs flex items-center gap-1.5 bg-flame-500 text-ink border-2 border-ink font-bold shadow-sm"
+                className="btn-primary !py-2 !px-3.5 !text-xs flex-1 sm:flex-none justify-center whitespace-nowrap flex items-center gap-1.5 bg-flame-500 text-ink border-2 border-ink font-bold shadow-sm"
               >
-                <DownloadSimple className="w-4 h-4" weight="bold" /> Download Media
+                <DownloadSimple className="w-4 h-4 shrink-0" weight="bold" /> Download Media
               </a>
               <a
                 href={previewMedia.url}
                 target="_blank"
                 rel="noreferrer"
-                className="p-2 border border-ink bg-white text-ink hover:text-flame-600 rounded-[2px] transition-colors"
+                className="p-2 max-lg:p-[2.6vw] border border-ink bg-white text-ink hover:text-flame-600 rounded-[2px] transition-colors shrink-0"
                 title="Open in new browser tab"
               >
                 <ArrowSquareOut className="w-4 h-4" weight="bold" />
@@ -164,7 +164,7 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="btn-secondary !py-2 !px-4 !text-xs font-bold border-2 border-ink"
+              className="btn-secondary !py-2 !px-4 !text-xs font-bold border-2 border-ink shrink-0"
             >
               Close
             </button>

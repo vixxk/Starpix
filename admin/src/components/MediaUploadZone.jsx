@@ -134,9 +134,9 @@ export default function MediaUploadZone({ label, value, onChange, folder = 'uplo
 
         {hasPreview ? (
           /* Preview state */
-          <div className="p-2.5 space-y-2 overflow-hidden">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-[2px] border-2 border-ink/20 overflow-hidden bg-paper-100 flex-shrink-0 flex items-center justify-center">
+          <div className="p-[3vw] sm:p-2.5 space-y-2 overflow-hidden">
+            <div className="flex items-center gap-[2.5vw] sm:gap-2.5 min-w-0">
+              <div className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-[2px] border-2 border-ink/20 overflow-hidden bg-paper-100 flex-shrink-0 flex items-center justify-center">
                 {isAudio ? (
                   <div className="w-full h-full flex items-center justify-center bg-flame-500/20 text-flame-600">
                     <MusicNote className="w-5 h-5" weight="fill" />
@@ -165,7 +165,7 @@ export default function MediaUploadZone({ label, value, onChange, folder = 'uplo
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
-                className="p-1.5 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors flex-shrink-0"
+                className="p-[2.4vw] sm:p-1.5 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors flex-shrink-0"
                 title="Replace file"
               >
                 <ArrowsClockwise className="w-4 h-4" weight="bold" />
@@ -180,7 +180,7 @@ export default function MediaUploadZone({ label, value, onChange, folder = 'uplo
           </div>
         ) : uploading ? (
           /* Uploading state */
-          <div className="p-5 text-center space-y-2.5">
+          <div className="p-[5vw] sm:p-5 text-center space-y-2.5">
             <div className="w-full h-3.5 bg-paper-200 border border-ink/20 rounded-full overflow-hidden shadow-inner p-0.5">
               <div
                 className="h-full bg-gradient-to-r from-flame-500 to-amber-500 transition-all duration-300 rounded-full shadow-sm"
@@ -193,7 +193,7 @@ export default function MediaUploadZone({ label, value, onChange, folder = 'uplo
           </div>
         ) : (
           /* Empty state */
-          <div className="p-4 text-center">
+          <div className="p-[4vw] sm:p-4 text-center">
             {accept?.includes('audio') ? (
               <MusicNote className="w-6 h-6 text-flame-500/70 mx-auto mb-1" weight="duotone" />
             ) : (
@@ -231,7 +231,7 @@ export default function MediaUploadZone({ label, value, onChange, folder = 'uplo
         value={value || ''}
         onChange={(e) => onChange(e.target.value)}
         placeholder="…or paste image URL directly"
-        className="input !py-1.5 !text-[11px] !text-ink-mute !font-mono"
+        className="input !py-1.5 !text-base sm:!text-[11px] !text-ink-mute !font-mono"
       />
     </div>
   );

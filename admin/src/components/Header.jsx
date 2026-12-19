@@ -29,17 +29,17 @@ export default function Header({ onMenuClick }) {
   const { title, desc } = pathTitles[location.pathname] || { title: 'Console', desc: `${BRAND.name} administration` };
 
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper-50 px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper-50 px-[3.5vw] sm:px-6 lg:px-8 py-[2.6vw] sm:py-4 flex items-center justify-between gap-[3vw] sm:gap-4">
+      <div className="flex items-center gap-[3vw] sm:gap-3 min-w-0">
         <button
           onClick={onMenuClick}
-          className="lg:hidden p-2 -ml-1.5 text-ink hover:bg-ink hover:text-paper-50 rounded-[2px] transition-colors"
+          className="lg:hidden p-[2.6vw] -ml-1 text-ink hover:bg-ink hover:text-paper-50 rounded-[2px] transition-colors shrink-0"
           aria-label="Open navigation"
         >
-          <List className="w-5 h-5" weight="bold" />
+          <List className="w-[5.5vw] h-[5.5vw] max-w-6 max-h-6 min-w-5 min-h-5 sm:w-5 sm:h-5" weight="bold" />
         </button>
         <div className="min-w-0">
-          <h2 className="display-hero text-xl sm:text-2xl text-ink tracking-wide truncate">{title}</h2>
+          <h2 className="display-hero text-[clamp(17px,5.2vw,24px)] sm:text-2xl text-ink tracking-wide truncate">{title}</h2>
           <p className="font-mono text-[10px] sm:text-[11px] text-ink-mute font-medium uppercase tracking-wider truncate hidden sm:block">
             {desc}
           </p>
@@ -51,7 +51,7 @@ export default function Header({ onMenuClick }) {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="sm:hidden p-2 bg-flame-500 border-2 border-ink text-ink rounded-[2px] shadow-hard-sm hover:bg-flame-400 active:scale-95 transition-all flex items-center justify-center"
+          className="sm:hidden p-[2.6vw] bg-flame-500 border-2 border-ink text-ink rounded-[2px] shadow-hard-sm hover:bg-flame-400 active:scale-95 transition-all flex items-center justify-center shrink-0"
           title="Refresh Page"
           aria-label="Refresh Page"
         >

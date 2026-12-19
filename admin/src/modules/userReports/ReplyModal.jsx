@@ -28,30 +28,31 @@ export default function ReplyModal({
   return (
     <ModalPortal>
       <div className="modal-backdrop">
-        <div className="modal-card max-w-lg p-6 space-y-4">
-          <div className="flex items-center justify-between border-b-2 border-ink pb-3">
-            <h3 className="display text-base text-ink flex items-center gap-2">
-              <NotePencil className="w-5 h-5 text-flame-500" weight="duotone" />
+        <div className="modal-card max-w-lg p-[4.5vw] sm:p-6 space-y-[4vw] sm:space-y-4 overflow-y-auto">
+          <div className="flex items-start sm:items-center justify-between gap-3 border-b-2 border-ink pb-3">
+            <h3 className="display text-[clamp(14px,4.4vw,16px)] sm:text-base text-ink flex items-center gap-2 min-w-0">
+              <NotePencil className="w-5 h-5 text-flame-500 shrink-0" weight="duotone" />
               REVIEW & NOTES
             </h3>
             <button
               onClick={onClose}
-              className="btn-ghost p-1 text-ink"
+              className="btn-ghost p-[2.4vw] sm:p-1 text-ink shrink-0"
+              aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Details summary */}
-          <div className="p-3 bg-paper-100 border border-ink/20 text-xs space-y-2 rounded-[2px]">
-            <div className="flex items-center justify-between">
+          <div className="p-[3.5vw] sm:p-3 bg-paper-100 border border-ink/20 text-[clamp(11px,3.2vw,12px)] sm:text-xs space-y-2 rounded-[2px] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <span className="label">Submitted By</span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {report.userId?.profilePhoto ? (
                   <img
                     src={resolveMediaUrl(report.userId.profilePhoto)}
                     alt={report.userId?.name || 'User'}
-                    className="w-7 h-7 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 transition-all"
+                    className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 transition-all"
                     title="Click to view full photo"
                     onClick={() =>
                       onOpenUserPhoto({
@@ -70,32 +71,32 @@ export default function ReplyModal({
                 ) : null}
                 <div
                   style={{ display: report.userId?.profilePhoto ? 'none' : 'flex' }}
-                  className="w-7 h-7 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display text-[10px] font-bold shrink-0 shadow-sm"
+                  className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display text-[10px] font-bold shrink-0 shadow-sm"
                 >
                   {(report.userId?.name || 'U').substring(0, 1).toUpperCase()}
                 </div>
-                <span className="font-bold text-ink">
+                <span className="font-bold text-ink truncate max-w-[58vw] sm:max-w-none">
                   {report.userId?.name || 'Unknown'} ({report.userId?.phoneNumber || 'N/A'})
                 </span>
               </div>
             </div>
             {report.type === 'template' && report.templateId && (
-              <div className="flex items-center justify-between pt-1 border-t border-ink/10">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 border-t border-ink/10">
                 <span className="label">Target Template</span>
                 <button
                   type="button"
                   onClick={() => onOpenTemplate(report.templateId)}
-                  className="font-bold text-flame-600 hover:underline flex items-center gap-1"
+                  className="font-bold text-flame-600 hover:underline flex items-center gap-1 min-w-0"
                 >
-                  <Sparkle className="w-3 h-3 text-flame-600" />
-                  <span>{report.templateId.name || 'View Template'}</span>
-                  <ArrowSquareOut className="w-3 h-3" />
+                  <Sparkle className="w-3 h-3 text-flame-600 shrink-0" />
+                  <span className="truncate max-w-[52vw] sm:max-w-none">{report.templateId.name || 'View Template'}</span>
+                  <ArrowSquareOut className="w-3 h-3 shrink-0" />
                 </button>
               </div>
             )}
-            <div className="flex items-center justify-between pt-1 border-t border-ink/10">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 border-t border-ink/10">
               <span className="label">Reason</span>
-              <span className="font-bold text-flame-600">{report.reason}</span>
+              <span className="font-bold text-flame-600 break-words text-right max-w-[62vw] sm:max-w-none">{report.reason}</span>
             </div>
             {report.description && (
               <div>
@@ -112,7 +113,7 @@ export default function ReplyModal({
             <label className="field-label uppercase font-mono text-[10px] tracking-wider text-ink-mute mb-1.5">
               Update Status
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-[2.5vw] sm:gap-2 [&>*]:min-w-0">
               {[
                 { key: 'pending', label: 'Pending Review' },
                 { key: 'in_progress', label: 'Working On It' },
@@ -123,7 +124,7 @@ export default function ReplyModal({
                   key={st.key}
                   type="button"
                   onClick={() => setReplyStatus(st.key)}
-                  className={`btn py-2 text-xs transition-all ${
+                  className={`btn py-2 max-lg:py-[3vw] text-xs max-lg:text-[clamp(11px,3vw,12px)] transition-all whitespace-nowrap ${
                     replyStatus === st.key
                       ? 'btn-primary'
                       : 'btn-secondary'
@@ -137,8 +138,8 @@ export default function ReplyModal({
 
           {/* Admin Notes Input */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="field-label uppercase font-mono text-[10px] tracking-wider text-ink-mute">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label className="field-label uppercase font-mono text-[10px] tracking-wider text-ink-mute max-lg:!mb-0">
                 Admin Notes (Internal only)
               </label>
               <span className="text-[10px] font-mono text-ink-mute">Not sent to user</span>
@@ -153,11 +154,11 @@ export default function ReplyModal({
           </div>
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t-2 border-ink">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-[3vw] sm:gap-2.5 pt-3 border-t-2 border-ink">
             <button
               type="button"
               onClick={onClose}
-              className="btn-secondary"
+              className="btn-secondary w-full sm:w-auto"
             >
               Cancel
             </button>
@@ -165,7 +166,7 @@ export default function ReplyModal({
               type="button"
               disabled={saving}
               onClick={onSave}
-              className="btn-primary"
+              className="btn-primary w-full sm:w-auto justify-center"
             >
               {saving ? (
                 <ArrowClockwise className="w-4 h-4 animate-spin" />

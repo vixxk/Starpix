@@ -73,23 +73,24 @@ export default function TemplateEditModal({
     <>
       <ModalPortal>
         <div className="modal-backdrop">
-          <div className="modal-card max-w-4xl p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b-2 border-ink pb-3 mb-6">
-              <h3 className="display text-xl text-ink">
+          <div className="modal-card max-w-4xl p-[4vw] sm:p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start sm:items-center justify-between gap-[3vw] sm:gap-3 border-b-2 border-ink pb-3 mb-[5vw] sm:mb-6">
+              <h3 className="display text-[clamp(16px,4.8vw,20px)] sm:text-xl text-ink min-w-0">
                 {editingTemplate ? 'EDIT STATUS TEMPLATE' : 'CREATE NEW STATUS TEMPLATE'}
               </h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-ghost p-1 text-ink"
+                className="btn-ghost p-[2.4vw] sm:p-1 text-ink shrink-0 max-lg:min-w-9 max-lg:min-h-9"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={onSave} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+            <form onSubmit={onSave} className="space-y-[5vw] sm:space-y-6 min-w-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-[3.5vw] sm:gap-4">
+                <div className="min-w-0">
                   <label className="field-label">Template Title (English) *</label>
                   <div className="flex gap-2">
                     <input
@@ -97,13 +98,13 @@ export default function TemplateEditModal({
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="input flex-1"
+                      className="input flex-1 min-w-0"
                       placeholder="e.g. Mahadev Divine Blessings"
                     />
                     <button
                       type="button"
                       onClick={() => setIsLangModalOpen(true)}
-                      className="btn-secondary px-3 py-2 flex items-center justify-center"
+                      className="btn-secondary px-3 py-2 flex items-center justify-center shrink-0"
                       title="Configure Title Translations"
                     >
                       <Globe className="w-4 h-4" />
@@ -129,7 +130,7 @@ export default function TemplateEditModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-[3.5vw] sm:gap-4">
                 <div>
                   <label className="field-label">Access Tier</label>
                   <select
@@ -188,8 +189,8 @@ export default function TemplateEditModal({
               </div>
 
               {/* Template Media Asset & Thumbnail Uploads */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-[3.5vw] sm:gap-4">
+                <div className="min-w-0">
                   <MediaUploadZone
                     label="Template Media Asset (Image / Video) *"
                     value={formData.mainMedia || formData.previewAsset}
@@ -214,7 +215,7 @@ export default function TemplateEditModal({
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <MediaUploadZone
                     label="Template Thumbnail (Image)"
                     value={formData.thumbnail}
@@ -234,8 +235,8 @@ export default function TemplateEditModal({
               </div>
 
               {/* Canvas Configuration Block */}
-              <div className="p-4 bg-paper-100 border-2 border-ink rounded-[2px]">
-                <h4 className="font-semibold text-sm text-ink mb-3">Photo Layer Layout Configuration</h4>
+              <div className="p-[3.5vw] sm:p-4 bg-paper-100 border-2 border-ink rounded-[2px] min-w-0">
+                <h4 className="font-semibold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink mb-3">Photo Layer Layout Configuration</h4>
                 <CanvasEditor
                   value={formData.canvasConfig}
                   mainMedia={formData.mainMedia}
@@ -248,13 +249,13 @@ export default function TemplateEditModal({
               </div>
 
               {/* Template Specific Footers */}
-              <div className="p-4 bg-paper-100 border-2 border-ink rounded-[2px] space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-semibold text-sm text-ink">Template Footers</h4>
-                    <p className="text-[11px] text-ink-mute">Standardized image overlays with pre-aligned user photo circle and text name</p>
+              <div className="p-[3.5vw] sm:p-4 bg-paper-100 border-2 border-ink rounded-[2px] space-y-4 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[3vw] sm:gap-3">
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink">Template Footers</h4>
+                    <p className="text-[clamp(10px,3vw,11px)] sm:text-[11px] text-ink-mute">Standardized image overlays with pre-aligned user photo circle and text name</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-[2.5vw] sm:gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -263,7 +264,7 @@ export default function TemplateEditModal({
                           footers: STANDARDIZED_FOOTERS.map((f) => ({ ...f })),
                         })
                       }
-                      className="btn-secondary text-xs"
+                      className="btn-secondary text-xs flex-1 sm:flex-none whitespace-nowrap"
                       title="Load the 4 standardized S3 footers"
                     >
                       ↺ Use Standard Footers
@@ -271,7 +272,7 @@ export default function TemplateEditModal({
                     <button
                       type="button"
                       onClick={handleAddFooter}
-                      className="btn-secondary text-xs"
+                      className="btn-secondary text-xs flex-1 sm:flex-none whitespace-nowrap"
                     >
                       + Add Footer
                     </button>
@@ -286,10 +287,10 @@ export default function TemplateEditModal({
                       <div
                         key={idx}
                         ref={idx === formData.footers.length - 1 ? latestFooterRef : null}
-                        className="p-3 bg-white border border-ink/20 rounded-[2px] space-y-3 relative"
+                        className="p-[3vw] sm:p-3 bg-white border border-ink/20 rounded-[2px] space-y-3 relative min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-[2.5vw] sm:gap-3">
+                          <div className="flex flex-wrap items-center gap-[2vw] sm:gap-2 flex-1 min-w-0">
                             <input
                               type="text"
                               value={footerItem.name}
@@ -299,15 +300,15 @@ export default function TemplateEditModal({
                                 setFormData({ ...formData, footers: next });
                               }}
                               placeholder="Footer Name (e.g. Cloud Footer)"
-                              className="input py-1 text-xs font-bold"
+                              className="input py-1 max-lg:text-base text-xs font-bold flex-1 min-w-[140px] sm:min-w-0"
                             />
                             {footerItem.userNamePosition && (
-                              <span className="badge bg-amber-100 text-amber-900 border-amber-300 text-[10px] whitespace-nowrap">
+                              <span className="badge bg-amber-100 text-amber-900 border-amber-300 text-[10px] whitespace-nowrap shrink-0">
                                 📍 Custom Text Pos
                               </span>
                             )}
                             {(footerItem.userPhotoPosition || footerItem.userPhotoShape) && (
-                              <span className="badge bg-sky-100 text-sky-900 border-sky-300 text-[10px] whitespace-nowrap">
+                              <span className="badge bg-sky-100 text-sky-900 border-sky-300 text-[10px] whitespace-nowrap shrink-0">
                                 🖼️ Custom Shape ({footerItem.userPhotoShape || footerItem.userPhotoPosition?.shape || 'Custom'})
                               </span>
                             )}
@@ -318,7 +319,7 @@ export default function TemplateEditModal({
                               const next = formData.footers.filter((_, i) => i !== idx);
                               setFormData({ ...formData, footers: next });
                             }}
-                            className="text-red-600 text-xs hover:underline font-bold"
+                            className="text-red-600 text-xs hover:underline font-bold shrink-0 p-[1.5vw] sm:p-0"
                           >
                             Remove
                           </button>
@@ -366,10 +367,10 @@ export default function TemplateEditModal({
                                 next[idx].heightPercent = Number(e.target.value);
                                 setFormData({ ...formData, footers: next });
                               }}
-                              className="input text-xs py-1"
+                              className="input max-lg:text-base text-xs py-1"
                             />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <label className="field-label text-[10px]">Object Fit</label>
                             <select
                               value={footerItem.objectFit || 'contain'}
@@ -378,7 +379,7 @@ export default function TemplateEditModal({
                                 next[idx].objectFit = e.target.value;
                                 setFormData({ ...formData, footers: next });
                               }}
-                              className="select text-xs py-1"
+                              className="select max-lg:text-base text-xs py-1"
                             >
                               <option value="contain">Contain (Leaves sides visible)</option>
                               <option value="cover">Cover (Full stretch)</option>
@@ -391,36 +392,36 @@ export default function TemplateEditModal({
                 )}
               </div>
 
-              <div className="flex items-center gap-6 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-ink">
+              <div className="flex flex-wrap items-center gap-[4vw] sm:gap-6 pt-2">
+                <label className="flex items-center gap-2 cursor-pointer text-[clamp(11px,3.2vw,12px)] sm:text-xs font-bold text-ink">
                   <input
                     type="checkbox"
                     checked={formData.isPinned}
                     onChange={(e) => setFormData({ ...formData, isPinned: e.target.checked })}
-                    className="w-4 h-4 accent-flame-500 rounded-[2px]"
+                    className="w-4 h-4 max-lg:w-5 max-lg:h-5 accent-flame-500 rounded-[2px] shrink-0"
                   />
                   Pin to Top of Category
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-ink">
+                <label className="flex items-center gap-2 cursor-pointer text-[clamp(11px,3.2vw,12px)] sm:text-xs font-bold text-ink">
                   <input
                     type="checkbox"
                     checked={formData.active}
                     onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                    className="w-4 h-4 accent-flame-500 rounded-[2px]"
+                    className="w-4 h-4 max-lg:w-5 max-lg:h-5 accent-flame-500 rounded-[2px] shrink-0"
                   />
                   Published (Visible to Mobile App)
                 </label>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-paper-200">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-[3vw] sm:gap-3 pt-4 border-t border-paper-200">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-secondary"
+                  className="btn-secondary w-full sm:w-auto"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary">
+                <button type="submit" className="btn-primary w-full sm:w-auto">
                   <FloppyDisk className="w-4 h-4" weight="fill" /> Save Template
                 </button>
               </div>

@@ -165,18 +165,18 @@ export default function AICredits() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[4vw] sm:space-y-6 min-w-0">
       <PageHead
         icon={<Coins className="w-6 h-6 text-flame-500" weight="duotone" />}
         title="Buy AI Credits Management"
         subtitle="Full administrative control over credit packs, pricing, hero visuals, and credit usage guide displayed in the mobile app."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={fetchAICredits}
               disabled={loading}
-              className="btn-secondary flex items-center gap-1.5"
+              className="btn-secondary flex items-center justify-center gap-1.5 w-full sm:w-auto"
             >
               <ArrowClockwise className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               Reload
@@ -185,7 +185,7 @@ export default function AICredits() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="btn-primary flex items-center gap-1.5 bg-flame-500 text-ink border-2 border-ink"
+              className="btn-primary flex items-center justify-center gap-1.5 w-full sm:w-auto bg-flame-500 text-ink border-2 border-ink whitespace-nowrap"
             >
               <FloppyDisk className="w-4 h-4" weight="bold" />
               {saving ? 'Saving...' : 'Save All Changes'}
@@ -195,30 +195,30 @@ export default function AICredits() {
       />
 
       {/* Navigation Tabs */}
-      <div className="flex border-b-2 border-ink bg-paper-100 p-1.5 gap-2 rounded-[2px]">
+      <div className="flex border-b-2 border-ink bg-paper-100 p-[2vw] sm:p-1.5 gap-[2vw] sm:gap-2 rounded-[2px] min-w-0">
         <button
           type="button"
           onClick={() => setActiveTab('packs')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+          className={`flex flex-1 min-w-0 justify-center items-center gap-2 px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] whitespace-nowrap ${
             activeTab === 'packs'
               ? 'bg-ink text-paper-50 shadow-hard'
               : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
           }`}
         >
-          <Coins className="w-4 h-4" weight={activeTab === 'packs' ? 'fill' : 'bold'} />
-          Credit Packs ({packs.length})
+          <Coins className="w-4 h-4 shrink-0" weight={activeTab === 'packs' ? 'fill' : 'bold'} />
+          <span className="truncate">Credit Packs ({packs.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('guide')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+          className={`flex flex-1 min-w-0 justify-center items-center gap-2 px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] whitespace-nowrap ${
             activeTab === 'guide'
               ? 'bg-ink text-paper-50 shadow-hard'
               : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
           }`}
         >
-          <Tag className="w-4 h-4" weight={activeTab === 'guide' ? 'fill' : 'bold'} />
-          Usage Guide ({usageGuide.length})
+          <Tag className="w-4 h-4 shrink-0" weight={activeTab === 'guide' ? 'fill' : 'bold'} />
+          <span className="truncate">Usage Guide ({usageGuide.length})</span>
         </button>
       </div>
 
@@ -229,23 +229,23 @@ export default function AICredits() {
         <>
           {/* Tab 1: Credit Packs */}
           {activeTab === 'packs' && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-            <div>
-              <h3 className="font-bold text-sm text-ink uppercase tracking-wide">Mobile AI Credit Packs</h3>
-              <p className="text-xs text-ink-mute">Configure credit tiers, prices in ₹, badges, and icon badges.</p>
+        <div className="space-y-[4vw] sm:space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-[3vw] sm:gap-3 bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px]">
+            <div className="min-w-0">
+              <h3 className="font-bold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink uppercase tracking-wide">Mobile AI Credit Packs</h3>
+              <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute">Configure credit tiers, prices in ₹, badges, and icon badges.</p>
             </div>
             <button
               type="button"
               onClick={handleAddPack}
-              className="btn-secondary text-xs flex items-center gap-1.5"
+              className="btn-secondary text-xs flex items-center justify-center gap-1.5 w-full sm:w-auto whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" weight="bold" />
               Add Credit Pack
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[3.5vw] sm:gap-4">
             {packs.map((pack, idx) => {
               const isPopular = pack.badgeType === 'popular' || pack.isPopular;
               const isBestValue = pack.badgeType === 'best_value' || pack.isBestValue;
@@ -253,7 +253,7 @@ export default function AICredits() {
               return (
                 <div
                   key={pack.id || idx}
-                  className={`panel p-4 flex flex-col justify-between border-2 transition-all relative ${
+                  className={`panel p-[4vw] sm:p-4 flex flex-col justify-between border-2 transition-all relative min-w-0 ${
                     isPopular
                       ? 'border-flame-500 bg-flame-50/20 shadow-hard'
                       : isBestValue
@@ -272,15 +272,16 @@ export default function AICredits() {
                           type="checkbox"
                           checked={pack.isActive !== false}
                           onChange={(e) => handlePackChange(idx, 'isActive', e.target.checked)}
-                          className="accent-flame-500"
+                          className="accent-flame-500 w-4 h-4 max-lg:w-5 max-lg:h-5 shrink-0"
                         />
                         Active
                       </label>
                       <button
                         type="button"
                         onClick={() => handleDeletePack(idx)}
-                        className="text-red-500 hover:text-red-700 p-1"
+                        className="text-red-500 hover:text-red-700 p-[2.4vw] sm:p-1"
                         title="Delete Pack"
+                        aria-label="Delete Pack"
                       >
                         <Trash className="w-4 h-4" weight="bold" />
                       </button>
@@ -298,12 +299,12 @@ export default function AICredits() {
                         value={pack.name || ''}
                         onChange={(e) => handlePackChange(idx, 'name', e.target.value)}
                         placeholder="e.g. Creator Pack"
-                        className="input-field text-sm font-bold w-full"
+                        className="input-field text-base sm:text-sm font-bold w-full"
                       />
                     </div>
 
                     {/* Credits & Price Row */}
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-[2.5vw] sm:gap-2 [&>*]:min-w-0">
                       <div>
                         <label className="text-[11px] font-bold text-ink-mute uppercase tracking-wider block mb-1">
                           Credits Amount
@@ -316,7 +317,7 @@ export default function AICredits() {
                             handlePackChange(idx, 'credits', val);
                             handlePackChange(idx, 'creditsDisplay', `${val.toLocaleString()} AI Credits`);
                           }}
-                          className="input-field text-sm font-bold w-full"
+                          className="input-field text-base sm:text-sm font-bold w-full"
                         />
                       </div>
                       <div>
@@ -328,7 +329,7 @@ export default function AICredits() {
                           value={pack.price || ''}
                           onChange={(e) => handlePackChange(idx, 'price', e.target.value)}
                           placeholder="₹ 199"
-                          className="input-field text-sm font-bold w-full"
+                          className="input-field text-base sm:text-sm font-bold w-full"
                         />
                       </div>
                     </div>
@@ -343,12 +344,12 @@ export default function AICredits() {
                         value={pack.description || ''}
                         onChange={(e) => handlePackChange(idx, 'description', e.target.value)}
                         placeholder="Description shown in app"
-                        className="input-field text-xs w-full"
+                        className="input-field text-base sm:text-xs w-full"
                       />
                     </div>
 
                     {/* Badge Selection */}
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-[2.5vw] sm:gap-2 [&>*]:min-w-0">
                       <div>
                         <label className="text-[11px] font-bold text-ink-mute uppercase tracking-wider block mb-1">
                           Badge Type
@@ -376,7 +377,7 @@ export default function AICredits() {
                               handlePackChange(idx, 'isBestValue', false);
                             }
                           }}
-                          className="input-field text-xs w-full"
+                          className="input-field text-base sm:text-xs w-full"
                         >
                           <option value="">No Badge</option>
                           <option value="popular">⚡ MOST POPULAR</option>
@@ -392,7 +393,7 @@ export default function AICredits() {
                         <select
                           value={pack.iconType || 'coins_med'}
                           onChange={(e) => handlePackChange(idx, 'iconType', e.target.value)}
-                          className="input-field text-xs w-full"
+                          className="input-field text-base sm:text-xs w-full"
                         >
                           <option value="gift">Gift Box Badge</option>
                           <option value="coins_small">Few Coins</option>
@@ -406,9 +407,9 @@ export default function AICredits() {
                   </div>
 
                   {/* Visual Preview Pill */}
-                  <div className="mt-4 pt-3 border-t border-paper-200 flex items-center justify-between text-xs">
-                    <span className="font-bold text-ink">{pack.creditsDisplay || `${pack.credits} Credits`}</span>
-                    <span className="font-extrabold text-flame-600 font-mono text-sm">{pack.price}</span>
+                  <div className="mt-4 pt-3 border-t border-paper-200 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+                    <span className="font-bold text-ink truncate">{pack.creditsDisplay || `${pack.credits} Credits`}</span>
+                    <span className="font-extrabold text-flame-600 font-mono text-[clamp(13px,3.8vw,14px)] sm:text-sm whitespace-nowrap">{pack.price}</span>
                   </div>
                 </div>
               );
@@ -420,31 +421,31 @@ export default function AICredits() {
 
       {/* Tab 3: Usage Guide */}
       {activeTab === 'guide' && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center bg-paper-100 p-3 border-2 border-ink rounded-[2px]">
-            <div>
-              <h3 className="font-bold text-sm text-ink uppercase tracking-wide">
+        <div className="space-y-[4vw] sm:space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-[3vw] sm:gap-3 bg-paper-100 p-[3.5vw] sm:p-3 border-2 border-ink rounded-[2px]">
+            <div className="min-w-0">
+              <h3 className="font-bold text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink uppercase tracking-wide">
                 "How AI Credits are used?" Guide Columns
               </h3>
-              <p className="text-xs text-ink-mute">
+              <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute">
                 Shows users realistic credit consumption estimates for photos and video reels.
               </p>
             </div>
             <button
               type="button"
               onClick={handleAddGuideItem}
-              className="btn-secondary text-xs flex items-center gap-1.5"
+              className="btn-secondary text-xs flex items-center justify-center gap-1.5 w-full sm:w-auto whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" weight="bold" />
               Add Guide Item
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[3.5vw] sm:gap-4">
             {usageGuide.map((item, idx) => (
               <div
                 key={item.id || idx}
-                className="panel p-4 border-2 border-ink bg-white flex flex-col justify-between space-y-3"
+                className="panel p-[4vw] sm:p-4 border-2 border-ink bg-white flex flex-col justify-between space-y-3 min-w-0"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-bold text-ink-mute uppercase px-2 py-0.5 bg-paper-200 rounded-[2px]">
@@ -453,8 +454,9 @@ export default function AICredits() {
                   <button
                     type="button"
                     onClick={() => handleDeleteGuideItem(idx)}
-                    className="text-red-500 hover:text-red-700 p-1"
+                    className="text-red-500 hover:text-red-700 p-[2.4vw] sm:p-1"
                     title="Remove item"
+                    aria-label="Remove item"
                   >
                     <Trash className="w-4 h-4" weight="bold" />
                   </button>
@@ -469,7 +471,7 @@ export default function AICredits() {
                     value={item.title || ''}
                     onChange={(e) => handleGuideChange(idx, 'title', e.target.value)}
                     placeholder="e.g. Basic Face Swap Photo"
-                    className="input-field text-xs font-bold w-full"
+                    className="input-field text-base sm:text-xs font-bold w-full"
                   />
                 </div>
 
@@ -481,7 +483,7 @@ export default function AICredits() {
                     <select
                       value={item.type || 'image'}
                       onChange={(e) => handleGuideChange(idx, 'type', e.target.value)}
-                      className="input-field text-xs w-full"
+                      className="input-field text-base sm:text-xs w-full"
                     >
                       <option value="image">Image Format</option>
                       <option value="video">Video Format</option>
@@ -496,7 +498,7 @@ export default function AICredits() {
                       value={item.range || ''}
                       onChange={(e) => handleGuideChange(idx, 'range', e.target.value)}
                       placeholder="e.g. 20–25 Credits"
-                      className="input-field text-xs font-bold w-full"
+                      className="input-field text-base sm:text-xs font-bold w-full"
                     />
                   </div>
                 </div>
@@ -510,7 +512,7 @@ export default function AICredits() {
                     value={item.image || ''}
                     onChange={(e) => handleGuideChange(idx, 'image', e.target.value)}
                     placeholder="https://..."
-                    className="input-field text-xs w-full mb-1.5"
+                    className="input-field text-base sm:text-xs w-full mb-1.5"
                   />
                   <MediaUploadZone
                     folder="ai-credits"

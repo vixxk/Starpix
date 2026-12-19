@@ -35,9 +35,9 @@ export default function Login() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-paper-50 gap-3">
+      <div className="min-h-screen max-lg:min-h-dvh flex flex-col items-center justify-center bg-paper-50 gap-3 px-[4vw]">
         <div className="w-9 h-9 border-[3px] border-ink border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-bold text-ink-mute tracking-wide uppercase">Checking Session…</p>
+        <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs font-bold text-ink-mute tracking-wide uppercase text-center">Checking Session…</p>
       </div>
     );
   }
@@ -47,49 +47,49 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-paper-50 flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-screen max-lg:min-h-dvh bg-paper-50 flex items-center justify-center p-[4vw] sm:p-6 relative overflow-hidden">
       {/* Oversized watermark */}
-      <span className="absolute -left-3 bottom-6 font-display text-[11rem] leading-none text-ink/[0.045] select-none pointer-events-none uppercase tracking-tight">
+      <span className="absolute -left-3 bottom-6 font-display text-[36vw] sm:text-[11rem] leading-none text-ink/[0.045] select-none pointer-events-none uppercase tracking-tight">
         {BRAND.name}
       </span>
-      <span className="absolute right-4 top-4 label !text-ink/30">Control Room // v2.0</span>
+      <span className="absolute right-4 top-4 max-lg:right-[3vw] max-lg:top-[3vw] label !text-ink/30">Control Room // v2.0</span>
 
-      <div className="relative z-10 w-full max-w-4xl">
+      <div className="relative z-10 w-full max-w-4xl min-w-0">
         {/* Hard frame */}
-        <div className="grid lg:grid-cols-2 border-2 border-ink bg-white shadow-hard-lg anim">
+        <div className="grid lg:grid-cols-2 border-2 border-ink bg-white shadow-hard-lg anim min-w-0">
           {/* FORM SIDE */}
-          <div className="p-8 sm:p-10 flex flex-col justify-center bg-white">
-            <div className="mb-8 flex items-center gap-3">
+          <div className="p-[6vw] sm:p-10 flex flex-col justify-center bg-white min-w-0">
+            <div className="mb-[6vw] sm:mb-8 flex items-center gap-3 min-w-0">
               <img
                 src={BRAND.logoPath}
                 alt={`${BRAND.name} Logo`}
-                className="w-12 h-12 border-2 border-ink shadow-hard-sm object-cover bg-white rounded-[2px]"
+                className="w-[12vw] h-[12vw] max-w-12 max-h-12 min-w-10 min-h-10 sm:w-12 sm:h-12 border-2 border-ink shadow-hard-sm object-cover bg-white rounded-[2px] shrink-0"
               />
-              <div>
-                <h1 className="display text-2xl text-ink">{BRAND.name}</h1>
+              <div className="min-w-0">
+                <h1 className="display text-[clamp(20px,6vw,24px)] sm:text-2xl text-ink truncate">{BRAND.name}</h1>
               </div>
             </div>
 
-            <h2 className="display text-3xl text-ink leading-none mb-3">
+            <h2 className="display text-[clamp(24px,8vw,30px)] sm:text-3xl text-ink leading-none mb-[3vw] sm:mb-3">
               Welcome Back,
               <span className="block text-flame-600">Commander.</span>
             </h2>
-            <p className="text-sm text-ink-soft mb-8 leading-relaxed">
+            <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-soft mb-[6vw] sm:mb-8 leading-relaxed">
               Sign in to orchestrate status templates, campaigns, user entitlements &amp; revenue analytics.
             </p>
 
             {error && (
-              <div className="mb-6 p-3.5 bg-red-50 border-2 border-red-600 text-red-800 text-xs font-semibold flex items-center gap-2 anim">
+              <div className="mb-[5vw] sm:mb-6 p-[3.5vw] sm:p-3.5 bg-red-50 border-2 border-red-600 text-red-800 text-[clamp(11px,3.2vw,12px)] sm:text-xs font-semibold flex flex-wrap items-center gap-2 anim">
                 <WarningCircle className="w-4 h-4 text-red-700 shrink-0" weight="duotone" />
                 <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
+            <form onSubmit={handleSubmit} className="space-y-[4vw] sm:space-y-4 min-w-0">
+              <div className="min-w-0">
                 <label className="field-label">Email Address</label>
-                <div className="relative">
-                  <Envelope className="w-[18px] h-[18px] text-ink-mute absolute left-3.5 top-3" weight="duotone" />
+                <div className="relative min-w-0">
+                  <Envelope className="w-[18px] h-[18px] text-ink-mute absolute left-3.5 top-3 max-lg:top-[3.4vw] pointer-events-none" weight="duotone" />
                   <input
                     type="email"
                     required
@@ -103,8 +103,8 @@ export default function Login() {
 
               <div>
                 <label className="field-label">Password</label>
-                <div className="relative">
-                  <LockKey className="w-[18px] h-[18px] text-ink-mute absolute left-3.5 top-3" weight="duotone" />
+                <div className="relative min-w-0">
+                  <LockKey className="w-[18px] h-[18px] text-ink-mute absolute left-3.5 top-3 max-lg:top-[3.4vw] pointer-events-none" weight="duotone" />
                   <input
                     type={showPw ? 'text' : 'password'}
                     required
@@ -116,7 +116,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setShowPw((s) => !s)}
-                    className="absolute right-3.5 top-3 text-ink-mute hover:text-ink transition-colors"
+                    className="absolute right-3.5 top-3 max-lg:top-[3.4vw] text-ink-mute hover:text-ink transition-colors p-1 -mr-1 -mt-1 sm:p-0 sm:mr-0 sm:mt-0"
                     tabIndex={-1}
                     aria-label="Toggle password visibility"
                   >
@@ -129,7 +129,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary w-full py-3.5 mt-2"
+                className="btn-primary w-full py-3.5 max-lg:py-[4vw] max-lg:mt-[3vw] mt-2 max-lg:text-[clamp(12px,3.6vw,14px)]"
               >
                 <span>{loading ? 'Authenticating…' : 'Sign in to Control Room'}</span>
                 <ArrowRight className="w-4 h-4" weight="bold" />

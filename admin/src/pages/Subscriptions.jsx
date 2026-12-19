@@ -102,8 +102,8 @@ export default function SubscriptionsPage() {
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         {/* Page Header */}
         <PageHead
           icon={<Crown className="w-6 h-6 text-amber-500" weight="duotone" />}
@@ -114,7 +114,7 @@ export default function SubscriptionsPage() {
               : `Showing page ${pagination.page} of ${pagination.totalPages} (${summary.totalSubscriptions} total subscribers)`
           }
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
               {currentTab === 'plans' ? (
                 <button
                   type="button"
@@ -157,30 +157,30 @@ export default function SubscriptionsPage() {
         />
 
         {/* Top Level Section Tabs: Subscribers vs Plans & Paywall */}
-        <div className="flex border-b-2 border-ink bg-paper-100 p-1.5 gap-2 rounded-[2px]">
+        <div className="flex flex-col sm:flex-row border-b-2 border-ink bg-paper-100 p-[2vw] sm:p-1.5 gap-[2vw] sm:gap-2 rounded-[2px] min-w-0">
           <button
             type="button"
             onClick={() => setSearchParams({ tab: 'subscribers' })}
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+            className={`flex flex-1 min-w-0 justify-center items-center gap-2 px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] whitespace-nowrap ${
               currentTab !== 'plans'
                 ? 'bg-ink text-paper-50 shadow-hard'
                 : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
             }`}
           >
-            <Crown className="w-4 h-4" weight={currentTab !== 'plans' ? 'fill' : 'bold'} />
-            All Subscribers ({summary.totalSubscriptions})
+            <Crown className="w-4 h-4 shrink-0" weight={currentTab !== 'plans' ? 'fill' : 'bold'} />
+            <span className="truncate">All Subscribers ({summary.totalSubscriptions})</span>
           </button>
           <button
             type="button"
             onClick={() => setSearchParams({ tab: 'plans' })}
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] ${
+            className={`flex flex-1 min-w-0 justify-center items-center gap-2 px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold uppercase tracking-wider transition-all rounded-[2px] whitespace-nowrap ${
               currentTab === 'plans'
                 ? 'bg-ink text-paper-50 shadow-hard'
                 : 'text-ink-mute hover:text-ink hover:bg-paper-200/50'
             }`}
           >
-            <Tag className="w-4 h-4" weight={currentTab === 'plans' ? 'fill' : 'bold'} />
-            Subscription Plans, Posters & Checklist
+            <Tag className="w-4 h-4 shrink-0" weight={currentTab === 'plans' ? 'fill' : 'bold'} />
+            <span className="truncate">Subscription Plans, Posters & Checklist</span>
           </button>
         </div>
       </div>
@@ -188,7 +188,7 @@ export default function SubscriptionsPage() {
       {currentTab === 'plans' ? (
         <Pricing embedded={true} />
       ) : (
-        <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+        <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
           <PrintHeader
             title="User Subscriptions"
             subtitle="Filtered VIP memberships & subscription activity"
@@ -201,40 +201,40 @@ export default function SubscriptionsPage() {
           />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="panel p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-ink-mute">
-            <span className="label">Total Subscribers</span>
-            <Crown className="w-4 h-4 text-amber-500" weight="fill" />
+      <div className="grid grid-cols-3 sm:grid-cols-3 gap-[2.8vw] sm:gap-3.5">
+        <div className="panel p-[3vw] sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-1 text-ink-mute min-w-0">
+            <span className="label truncate">Total Subscribers</span>
+            <Crown className="w-4 h-4 text-amber-500 shrink-0 hidden min-[480px]:block" weight="fill" />
           </div>
-          <p className="display text-2xl sm:text-3xl text-ink mt-2">{summary.totalSubscriptions}</p>
+          <p className="display text-[clamp(15px,4.8vw,20px)] sm:text-3xl text-ink mt-1.5 sm:mt-2 truncate tabular-nums">{summary.totalSubscriptions}</p>
         </div>
 
-        <div className="panel p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-emerald-700">
-            <span className="label text-emerald-800">Active VIP Members</span>
-            <CheckCircle className="w-4 h-4 text-emerald-600" weight="duotone" />
+        <div className="panel p-[3vw] sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-700 min-w-0">
+            <span className="label text-emerald-800 truncate">Active VIP Members</span>
+            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 hidden min-[480px]:block" weight="duotone" />
           </div>
-          <p className="display text-2xl sm:text-3xl text-emerald-600 mt-2">{summary.activeSubscriptions}</p>
+          <p className="display text-[clamp(15px,4.8vw,20px)] sm:text-3xl text-emerald-600 mt-1.5 sm:mt-2 truncate tabular-nums">{summary.activeSubscriptions}</p>
         </div>
 
-        <div className="panel p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-glow-700">
-            <span className="label text-glow-800">Subscription Earnings</span>
-            <CurrencyInr className="w-4 h-4 text-glow-600" weight="bold" />
+        <div className="panel p-[3vw] sm:p-4 min-w-0">
+          <div className="flex items-center justify-between gap-1 text-glow-700 min-w-0">
+            <span className="label text-glow-800 truncate">Subscription Earnings</span>
+            <CurrencyInr className="w-4 h-4 text-glow-600 shrink-0 hidden min-[480px]:block" weight="bold" />
           </div>
-          <p className="display text-2xl sm:text-3xl text-glow-700 mt-2">
+          <p className="display text-[clamp(15px,4.8vw,20px)] sm:text-3xl text-glow-700 mt-1.5 sm:mt-2 truncate tabular-nums">
             ₹{(summary.totalSubRevenue || 0).toLocaleString('en-IN')}
           </p>
         </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="panel p-2.5 sm:p-4 print:hidden">
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+      <div className="panel p-[3vw] sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3">
           {/* Search */}
-          <div className="flex-1 relative">
-            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+          <div className="flex-1 min-w-0 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -245,12 +245,12 @@ export default function SubscriptionsPage() {
           </div>
 
           {/* Status filter */}
-          <div className="relative">
-            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+          <div className="relative min-w-0">
+            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="select pl-10 sm:w-48 font-bold text-xs uppercase"
+              className="select pl-10 w-full sm:w-48 font-bold text-base sm:text-xs uppercase"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active VIP</option>
@@ -266,9 +266,9 @@ export default function SubscriptionsPage() {
       {loading ? (
         <TableSkeleton rows={6} cols={6} />
       ) : subscriptions.length === 0 ? (
-        <div className="panel p-12 text-center">
+        <div className="panel p-[8vw] sm:p-12 text-center">
           <Crown className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-          <p className="text-sm text-ink-mute font-medium">No user subscriptions found matching your query.</p>
+          <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No user subscriptions found matching your query.</p>
         </div>
       ) : (
         <div className="panel overflow-hidden">
@@ -305,7 +305,7 @@ export default function SubscriptionsPage() {
                                   photo: resolveMediaUrl(u.profilePhoto),
                                 })}
                                 title="Click to view full photo"
-                                className="w-10 h-10 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 hover:scale-105 transition-all"
+                                className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 hover:scale-105 transition-all"
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
                                   if (e.currentTarget.nextElementSibling) {
@@ -316,14 +316,14 @@ export default function SubscriptionsPage() {
                             ) : null}
                             <div
                               style={{ display: u.profilePhoto ? 'none' : 'flex' }}
-                              className="w-10 h-10 rounded-full bg-ink text-amber-400 border border-ink flex items-center justify-center font-display font-bold shrink-0 shadow-sm"
+                              className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-full bg-ink text-amber-400 border border-ink flex items-center justify-center font-display font-bold shrink-0 shadow-sm"
                             >
                               {(u.name || 'U').substring(0, 1).toUpperCase()}
                             </div>
                           </div>
-                          <div>
-                            <p className="font-semibold text-ink leading-snug">{u.name || BRAND.defaultUserName}</p>
-                            <p className="font-mono text-xs text-ink-mute">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink leading-snug truncate max-w-[40vw] sm:max-w-none">{u.name || BRAND.defaultUserName}</p>
+                            <p className="font-mono text-xs text-ink-mute whitespace-nowrap">
                               {String(u.phoneNumber || '').startsWith('+') ? u.phoneNumber : `${u.countryCode || '+91'} ${u.phoneNumber}`}
                             </p>
                             {u.isDeleted && (
@@ -402,7 +402,7 @@ export default function SubscriptionsPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenVipModal(u)}
-                            className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                            className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                           >
                             <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
                           </button>
@@ -410,7 +410,7 @@ export default function SubscriptionsPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenVipModal(u)}
-                            className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                            className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                           >
                             <Crown className="w-3.5 h-3.5" weight="fill" /> Grant VIP
                           </button>
@@ -455,16 +455,16 @@ export default function SubscriptionsPage() {
       {selectedPhotoUser && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 z-[110] flex items-center justify-center p-[3vw] bg-ink/80 backdrop-blur-sm animate-fade-in"
             onClick={() => setSelectedPhotoUser(null)}
           >
             <div
-              className="bg-paper-50 border-2 border-ink shadow-hard-lg max-w-sm w-full overflow-hidden animate-scale-up"
+              className="bg-paper-50 border-2 border-ink shadow-hard-lg max-w-sm w-[94vw] sm:w-full overflow-hidden animate-scale-up max-h-[95dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between p-3.5 border-b-2 border-ink bg-paper-100">
+              <div className="flex items-center justify-between gap-2 p-[3.5vw] sm:p-3.5 border-b-2 border-ink bg-paper-100">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-ink text-amber-400 border border-ink flex items-center justify-center font-display font-bold text-xs shrink-0">
+                  <div className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-full bg-ink text-amber-400 border border-ink flex items-center justify-center font-display font-bold text-xs shrink-0">
                     {(selectedPhotoUser.name || 'U').substring(0, 1).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -479,22 +479,23 @@ export default function SubscriptionsPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedPhotoUser(null)}
-                  className="p-1 text-ink hover:bg-paper-200 border-2 border-transparent hover:border-ink transition-all"
+                  className="p-[2.4vw] sm:p-1 text-ink hover:bg-paper-200 border-2 border-transparent hover:border-ink transition-all shrink-0"
                   title="Close preview"
+                  aria-label="Close preview"
                 >
                   <X className="w-4 h-4" weight="bold" />
                 </button>
               </div>
 
-              <div className="p-3 bg-ink/5 flex items-center justify-center">
+              <div className="p-[3vw] sm:p-3 bg-ink/5 flex items-center justify-center">
                 <img
                   src={selectedPhotoUser.photo}
                   alt={selectedPhotoUser.name || 'User Profile Photo'}
-                  className="max-h-[60vh] max-w-full object-contain border-2 border-ink bg-ink shadow-hard-sm"
+                  className="max-h-[60dvh] max-w-full object-contain border-2 border-ink bg-ink shadow-hard-sm"
                 />
               </div>
 
-              <div className="p-2.5 bg-paper-100 border-t-2 border-ink flex items-center justify-between">
+              <div className="p-[3vw] sm:p-2.5 bg-paper-100 border-t-2 border-ink flex flex-wrap items-center justify-between gap-2">
                 <span className="label text-[9px]">Full Resolution Preview</span>
                 <a
                   href={selectedPhotoUser.photo}

@@ -17,19 +17,19 @@ export default function ConfirmModal({
 
   return (
     <ModalPortal>
-      <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-4">
-        <div className="max-w-sm w-full p-6 text-center rounded-[2px] bg-white border-2 border-ink shadow-hard-lg anim">
+      <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-[3vw]">
+        <div className="max-w-sm w-[92vw] sm:w-full p-[5vw] sm:p-6 text-center rounded-[2px] bg-white border-2 border-ink shadow-hard-lg anim">
           <div
-            className={`w-12 h-12 rounded-[2px] border-2 border-ink flex items-center justify-center mx-auto mb-4 shadow-hard-sm ${
+            className={`w-[12vw] h-[12vw] max-w-12 max-h-12 min-w-10 min-h-10 sm:w-12 sm:h-12 rounded-[2px] border-2 border-ink flex items-center justify-center mx-auto mb-[4vw] sm:mb-4 shadow-hard-sm ${
               danger ? 'bg-red-500 text-white' : 'bg-flame-500 text-ink'
             }`}
           >
             {danger ? <Trash className="w-6 h-6" weight="duotone" /> : <Warning className="w-6 h-6" weight="duotone" />}
           </div>
-          <h3 className="display text-xl text-ink mb-1.5">{title}</h3>
-          <p className="text-xs text-ink-mute mb-6 leading-relaxed font-medium">{message}</p>
+          <h3 className="display text-[clamp(17px,5vw,20px)] sm:text-xl text-ink mb-1.5">{title}</h3>
+          <p className="text-[clamp(11px,3.4vw,12px)] sm:text-xs text-ink-mute mb-[5vw] sm:mb-6 leading-relaxed font-medium">{message}</p>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-[3vw] sm:gap-3">
             <button
               type="button"
               onClick={onClose}

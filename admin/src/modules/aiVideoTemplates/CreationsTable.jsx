@@ -36,31 +36,31 @@ export default function CreationsTable({
   emptySubtitle = 'Users have not generated any content matching this filter.',
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-[4vw] sm:space-y-4">
       {/* Content Toolbar */}
-      <div className="panel p-3 sm:p-4 print:hidden">
-        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
-          <div className="flex-1 relative">
-            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+      <div className="panel p-[3.5vw] sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3 items-stretch sm:items-center">
+          <div className="flex-1 min-w-0 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
             <input
               type="text"
               placeholder={searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="input pl-10 h-10 text-xs sm:text-sm"
+              className="input pl-10 h-10 max-lg:h-[12vw] max-lg:max-h-12 text-base sm:text-sm"
             />
           </div>
-          <div className="relative shrink-0">
+          <div className="relative shrink-0 w-full sm:w-auto min-w-0">
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="select pl-9 pr-8 h-10 text-xs font-semibold uppercase tracking-wider"
+              className="select pl-9 pr-8 h-10 max-lg:h-[12vw] max-lg:max-h-12 w-full sm:w-auto text-base sm:text-xs font-semibold uppercase tracking-wider"
             >
               <option value="all">All Media Types</option>
               <option value="video">Videos Only (.mp4)</option>
               <option value="image">Photos Only (.png/.jpg)</option>
             </select>
-            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 top-3 pointer-events-none" />
+            <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 top-3 max-lg:top-[4.2vw] pointer-events-none" />
           </div>
         </div>
         {setDateFilter && (
@@ -78,10 +78,10 @@ export default function CreationsTable({
       {loading ? (
         <TableSkeleton rows={6} cols={6} />
       ) : creations.length === 0 ? (
-        <div className="panel p-12 text-center">
+        <div className="panel p-[8vw] sm:p-12 text-center">
           <Sparkle className="w-10 h-10 text-paper-400 mx-auto mb-2" />
-          <h3 className="font-bold text-ink text-sm uppercase">{emptyTitle}</h3>
-          <p className="text-ink-mute text-xs mt-1">{emptySubtitle}</p>
+          <h3 className="font-bold text-ink text-[clamp(13px,3.8vw,14px)] sm:text-sm uppercase">{emptyTitle}</h3>
+          <p className="text-ink-mute text-[clamp(11px,3.2vw,12px)] sm:text-xs mt-1">{emptySubtitle}</p>
         </div>
       ) : (
         <TableScroll className="anim">
@@ -121,7 +121,7 @@ export default function CreationsTable({
                     <td>
                       <div
                         onClick={() => onPreview(previewData)}
-                        className="w-12 aspect-[9/16] bg-black rounded-[2px] overflow-hidden border-2 border-ink cursor-pointer relative group shadow-sm"
+                        className="w-[12vw] max-w-12 min-w-10 sm:w-12 aspect-[9/16] bg-black rounded-[2px] overflow-hidden border-2 border-ink cursor-pointer relative group shadow-sm"
                         title="Click to preview in modal"
                       >
                         {isVideo ? (
@@ -150,18 +150,18 @@ export default function CreationsTable({
                       </div>
                     </td>
                     <td>
-                      <p className="font-bold text-ink text-xs sm:text-sm line-clamp-1">{title}</p>
-                      <p className="text-[10px] text-ink-mute font-mono truncate max-w-[190px]">
+                      <p className="font-bold text-ink text-xs sm:text-sm line-clamp-1 max-w-[64vw] sm:max-w-none">{title}</p>
+                      <p className="text-[10px] text-ink-mute font-mono truncate max-w-[44vw] sm:max-w-[190px]">
                         ID: {c._id}
                       </p>
                     </td>
                     <td>
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-ink text-paper-50 font-bold text-xs flex items-center justify-center border border-ink shrink-0">
+                      <div className="flex items-center gap-[2.5vw] sm:gap-2.5 min-w-0">
+                        <div className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-full bg-ink text-paper-50 font-bold text-xs flex items-center justify-center border border-ink shrink-0">
                           {userName.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-bold text-ink text-xs truncate max-w-[160px]">{userName}</p>
+                          <p className="font-bold text-ink text-xs truncate max-w-[38vw] sm:max-w-[160px]">{userName}</p>
                           <p className="font-mono text-[11px] text-ink-mute flex items-center gap-1">
                             <Phone className="w-3 h-3 text-flame-500 shrink-0" weight="bold" />
                             {userPhone}
@@ -203,7 +203,7 @@ export default function CreationsTable({
                         <button
                           type="button"
                           onClick={() => onPreview(previewData)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-white hover:bg-paper-100 text-ink px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-white hover:bg-paper-100 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.6vw] text-[11px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all cursor-pointer"
                           title="Preview full creation"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" weight="bold" />
@@ -213,7 +213,7 @@ export default function CreationsTable({
                           href={c.imageUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-flame-500 hover:bg-flame-400 text-ink px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border-2 border-ink bg-flame-500 hover:bg-flame-400 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.6vw] text-[11px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider shadow-[2px_2px_0_#1a1714] hover:shadow-[3px_3px_0_#1a1714] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-0 active:translate-y-0 active:shadow-none transition-all"
                           title="Open original file on S3"
                         >
                           <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" weight="bold" />

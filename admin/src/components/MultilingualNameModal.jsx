@@ -134,31 +134,32 @@ export default function MultilingualNameModal({
 
   return (
     <ModalPortal>
-      <div className="fixed inset-0 z-[120] bg-ink/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="fixed inset-0 z-[120] bg-ink/75 flex items-center justify-center p-[2.5vw] sm:p-4 overflow-y-auto">
         <div className="modal-card max-w-lg w-full my-auto max-h-[90vh] flex flex-col shadow-2xl border-2 border-ink overflow-hidden">
-          <div className="px-5 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50 shrink-0">
-            <h3 className="display font-bold text-ink flex items-center gap-2 text-base">
-              <Globe className="w-5 h-5 text-flame-600" weight="duotone" />
-              {title}
+          <div className="px-[4vw] py-[3.5vw] sm:px-5 sm:py-4 border-b border-paper-200 flex items-center justify-between gap-3 bg-paper-50 shrink-0">
+            <h3 className="display font-bold text-ink flex items-center gap-2 text-[clamp(14px,4.2vw,16px)] sm:text-base min-w-0 leading-tight">
+              <Globe className="w-5 h-5 text-flame-600 shrink-0" weight="duotone" />
+              <span className="min-w-0">{title}</span>
             </h3>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-ink-mute hover:text-ink hover:bg-paper-100 rounded-[2px]"
+              className="p-[2.4vw] sm:p-1.5 text-ink-mute hover:text-ink hover:bg-paper-100 rounded-[2px] shrink-0"
+              aria-label="Close"
             >
               <X className="w-5 h-5" weight="bold" />
             </button>
           </div>
 
           <form onSubmit={handleSave} className="flex flex-col flex-1 overflow-hidden min-h-0">
-            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+            <div className="p-[4.5vw] sm:p-5 space-y-[4vw] sm:space-y-4 overflow-y-auto flex-1 min-w-0">
               {/* Same for All Languages Checkbox */}
               <label className="p-3 bg-flame-500/10 border border-flame-500/30 rounded-[2px] flex items-center gap-3 cursor-pointer select-none w-full">
                 <input
                   type="checkbox"
                   checked={sameForAll}
                   onChange={(e) => handleToggleSameForAll(e.target.checked)}
-                  className="w-4 h-4 accent-flame-500 rounded-[2px] cursor-pointer shrink-0"
+                  className="w-4 h-4 max-lg:w-5 max-lg:h-5 accent-flame-500 rounded-[2px] cursor-pointer shrink-0"
                 />
                 <div className="flex-1">
                   <span className="text-sm font-bold text-ink block">Same for all languages</span>
@@ -202,7 +203,7 @@ export default function MultilingualNameModal({
                         type="text"
                         value={translations[lang.code] || ''}
                         onChange={(e) => handleTranslationChange(lang.code, e.target.value)}
-                        className="input flex-1 py-1.5 text-xs"
+                        className="input flex-1 min-w-0 py-1.5 max-lg:text-base text-xs"
                         placeholder={`Text in ${lang.nativeName}...`}
                       />
                     </div>
@@ -211,11 +212,11 @@ export default function MultilingualNameModal({
               )}
             </div>
 
-            <div className="flex justify-end gap-3 p-4 border-t border-paper-200 bg-paper-50 shrink-0">
-              <button type="button" onClick={onClose} className="btn-secondary text-xs">
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-[3vw] sm:gap-3 p-[4vw] sm:p-4 border-t border-paper-200 bg-paper-50 shrink-0">
+              <button type="button" onClick={onClose} className="btn-secondary text-xs w-full sm:w-auto">
                 Cancel
               </button>
-              <button type="submit" className="btn-primary text-xs flex items-center gap-1.5">
+              <button type="submit" className="btn-primary text-xs flex items-center gap-1.5 w-full sm:w-auto">
                 <Check className="w-4 h-4" weight="bold" /> Apply Names
               </button>
             </div>

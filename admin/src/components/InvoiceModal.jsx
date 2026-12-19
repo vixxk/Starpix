@@ -163,24 +163,24 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
   return (
     <div id={isPrintArea ? 'invoice-print-area' : undefined} className="bg-white text-ink">
       {/* Masthead */}
-      <div className="invoice-ink-slab break-inside-avoid bg-ink text-paper-50 px-7 py-5 flex items-center justify-between border-b-2 border-ink">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 bg-flame-500 border-2 border-paper-100 flex items-center justify-center">
+      <div className="invoice-ink-slab break-inside-avoid bg-ink text-paper-50 px-[5vw] py-[4vw] sm:px-7 sm:py-5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink">
+        <div className="flex items-center gap-[3vw] sm:gap-3 min-w-0">
+          <div className="w-[11vw] h-[11vw] max-w-11 max-h-11 min-w-10 min-h-10 sm:w-11 sm:h-11 bg-flame-500 border-2 border-paper-100 flex items-center justify-center shrink-0">
             {meta.category === 'credits' ? (
               <Sparkle className="w-5 h-5 text-ink" weight="fill" />
             ) : (
               <Crown className="w-5 h-5 text-ink" weight="fill" />
             )}
           </div>
-          <div>
-            <h4 className="display text-2xl text-white leading-none tracking-wide">{BRAND.upper}</h4>
-            <p className="font-mono text-[9px] text-flame-400 font-bold tracking-[0.22em] uppercase mt-1">
+          <div className="min-w-0">
+            <h4 className="display text-[clamp(18px,6vw,24px)] sm:text-2xl text-white leading-none tracking-wide">{BRAND.upper}</h4>
+            <p className="font-mono text-[clamp(8px,2.4vw,9px)] sm:text-[9px] text-flame-400 font-bold tracking-[0.22em] uppercase mt-1">
               Digital Status Platform
             </p>
           </div>
         </div>
-        <div className="text-right">
-          <p className="display text-3xl text-white tracking-wide">TAX INVOICE</p>
+        <div className="text-right min-w-0">
+          <p className="display text-[clamp(20px,7vw,30px)] sm:text-3xl text-white tracking-wide">TAX INVOICE</p>
           <p className="font-mono text-[10px] text-paper-100/80 uppercase tracking-widest mt-1">
             {meta.headerSub}
           </p>
@@ -188,7 +188,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
       </div>
 
       {/* Meta grid */}
-      <div className="px-7 py-6 grid grid-cols-2 gap-6 border-b-2 border-ink/15 break-inside-avoid grid-meta-billed">
+      <div className="px-[5vw] py-[5vw] sm:px-7 sm:py-6 grid grid-cols-2 gap-[4vw] sm:gap-6 border-b-2 border-ink/15 break-inside-avoid grid-meta-billed [&>*]:min-w-0">
         {/* Billed by */}
         <div>
           <p className="label !text-ink/60 mb-2">Billed By</p>
@@ -209,7 +209,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
         </div>
 
         {/* Invoice meta */}
-        <div className="col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1 grid-meta-info">
+        <div className="col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-[3vw] sm:gap-4 pt-1 grid-meta-info [&>*]:min-w-0">
           <div className="min-w-0">
             <p className="label !text-ink/60 mb-1">Invoice No.</p>
             <p className="font-mono text-xs font-bold text-ink break-all">{invoiceNo}</p>
@@ -230,36 +230,36 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
       </div>
 
       {/* Item line */}
-      <div className="px-7 py-6">
+      <div className="px-[5vw] py-[5vw] sm:px-7 sm:py-6 min-w-0">
         <p className="label !text-ink/60 mb-3">Item Details</p>
-        <table className="w-full text-sm border-collapse">
+        <table className="w-full text-[clamp(12px,3.6vw,14px)] sm:text-sm border-collapse">
           <thead>
             <tr>
-              <th className="text-left font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-3 py-2.5 border-2 border-ink">
+              <th className="text-left font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-[2.5vw] py-[2.2vw] sm:px-3 sm:py-2.5 border-2 border-ink">
                 Description
               </th>
-              <th className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-3 py-2.5 border-2 border-ink w-16">
+              <th className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-[2.5vw] py-[2.2vw] sm:px-3 sm:py-2.5 border-2 border-ink w-[13vw] sm:w-16">
                 Qty
               </th>
-              <th className="text-right font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-3 py-2.5 border-2 border-ink w-32">
+              <th className="text-right font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-[2.5vw] py-[2.2vw] sm:px-3 sm:py-2.5 border-2 border-ink w-[21vw] sm:w-32">
                 Rate
               </th>
-              <th className="text-right font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-3 py-2.5 border-2 border-ink w-32">
+              <th className="text-right font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink bg-paper-100 px-[2.5vw] py-[2.2vw] sm:px-3 sm:py-2.5 border-2 border-ink w-[21vw] sm:w-32">
                 Amount
               </th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className="px-3 py-3 border-2 border-ink/20">
+              <td className="px-[2.5vw] py-3 sm:px-3 border-2 border-ink/20">
                 <p className="font-semibold text-ink">{meta.itemTitle}</p>
                 <p className="text-[11px] text-ink-mute mt-0.5 break-all">{meta.itemSub}</p>
               </td>
-              <td className="text-center px-3 py-3 border-2 border-ink/20 font-bold text-ink">1</td>
-              <td className="text-right px-3 py-3 border-2 border-ink/20 font-semibold text-ink tabular-nums">
+              <td className="text-center px-[2.5vw] py-3 sm:px-3 border-2 border-ink/20 font-bold text-ink">1</td>
+              <td className="text-right px-[2.5vw] py-3 sm:px-3 border-2 border-ink/20 font-semibold text-ink tabular-nums whitespace-nowrap">
                 {inr(amount > 0 ? taxable : 0)}
               </td>
-              <td className="text-right px-3 py-3 border-2 border-ink/20 font-semibold text-ink tabular-nums">
+              <td className="text-right px-[2.5vw] py-3 sm:px-3 border-2 border-ink/20 font-semibold text-ink tabular-nums whitespace-nowrap">
                 {inr(amount > 0 ? taxable : 0)}
               </td>
             </tr>
@@ -268,8 +268,8 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
 
         {/* Preview block only for legacy template purchases that actually carry a real asset */}
         {amount > 0 && meta.showAssetPreview && meta.assetUrl && (
-          <div className="mt-4 p-3 bg-paper-50 border-2 border-ink rounded-[2px] flex items-center gap-3.5">
-            <div className="w-14 aspect-[9/14] bg-ink border-2 border-ink overflow-hidden shrink-0 flex items-center justify-center">
+          <div className="mt-4 p-[3vw] sm:p-3 bg-paper-50 border-2 border-ink rounded-[2px] flex items-center gap-[3vw] sm:gap-3.5 min-w-0">
+            <div className="w-[13vw] max-w-14 min-w-11 sm:w-14 aspect-[9/14] bg-ink border-2 border-ink overflow-hidden shrink-0 flex items-center justify-center">
               <img
                 src={meta.assetUrl}
                 alt={meta.itemTitle}
@@ -290,7 +290,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
 
         {/* Totals */}
         <div className="flex justify-end mt-5">
-          <div className="w-72 space-y-2 text-sm break-inside-avoid totals-box">
+          <div className="w-full max-w-72 sm:w-72 space-y-2 text-sm break-inside-avoid totals-box">
             {amount > 0 ? (
               <>
                 <div className="flex items-center justify-between text-ink-soft">
@@ -324,7 +324,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
         </div>
 
         {/* Payment trail */}
-        <div className="mt-6 pt-4 border-t-2 border-ink/15 grid grid-cols-2 sm:grid-cols-4 gap-4 grid-trail">
+        <div className="mt-6 pt-4 border-t-2 border-ink/15 grid grid-cols-2 sm:grid-cols-4 gap-[3vw] sm:gap-4 grid-trail [&>*]:min-w-0">
           <div>
             <p className="label !text-ink/60 mb-1">Provider</p>
             <p className="text-xs font-semibold text-ink-soft">{providerLabel}</p>
@@ -348,7 +348,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
       </div>
 
       {/* Footer */}
-      <div className="px-7 py-5 bg-paper-50 border-t-2 border-ink flex items-center justify-between gap-3">
+      <div className="px-[5vw] py-[4vw] sm:px-7 sm:py-5 bg-paper-50 border-t-2 border-ink flex flex-wrap items-center justify-between gap-3">
         <p className="text-[10px] text-ink-mute">
           This is a computer-generated invoice for the {BRAND.name} digital status platform.
         </p>
@@ -378,24 +378,24 @@ export default function InvoiceModal({ purchase, onClose }) {
     <ModalPortal>
       {/* Desktop Viewport Modal Overlay (Screen-only; print:hidden prevents duplication) */}
       <div
-        className="fixed inset-0 z-[120] bg-ink/70 hidden sm:flex items-center justify-center p-4 overflow-y-auto print:hidden"
+        className="fixed inset-0 z-[120] bg-ink/70 flex items-center justify-center p-[2.5vw] sm:p-4 overflow-y-auto print:hidden"
         onClick={onClose}
       >
         <div
           id="invoice-modal-card"
-          className="modal-card max-w-3xl"
+          className="modal-card max-w-3xl max-lg:max-h-[95dvh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Toolbar */}
-          <div className="px-6 py-4 border-b-2 border-ink flex items-center justify-between bg-ink">
-            <h3 className="display text-lg text-paper-50 flex items-center gap-2.5">
-              <Receipt className="w-5 h-5 text-flame-400" weight="duotone" /> Tax Invoice
+          <div className="px-[4.5vw] py-[3.5vw] sm:px-6 sm:py-4 border-b-2 border-ink flex flex-wrap items-center justify-between gap-3 bg-ink shrink-0">
+            <h3 className="display text-[clamp(16px,4.8vw,18px)] sm:text-lg text-paper-50 flex items-center gap-2.5 min-w-0">
+              <Receipt className="w-5 h-5 text-flame-400 shrink-0" weight="duotone" /> Tax Invoice
             </h3>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="btn-primary !py-2 !px-4 !text-xs"
+                className="btn-primary !py-2 !px-4 !text-xs whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" weight="bold" /> Print Invoice
               </button>
@@ -403,17 +403,19 @@ export default function InvoiceModal({ purchase, onClose }) {
                 type="button"
                 onClick={onClose}
                 aria-label="Close invoice"
-                className="p-2 text-paper-100 hover:text-white hover:bg-paper-100/10 rounded-[2px] transition-colors"
+                className="p-[2.4vw] sm:p-2 text-paper-100 hover:text-white hover:bg-paper-100/10 rounded-[2px] transition-colors shrink-0"
               >
                 <X className="w-5 h-5" weight="bold" />
               </button>
             </div>
           </div>
 
-          <InvoiceDocumentContent purchase={purchase} isPrintArea={false} />
+          <div className="flex-1 overflow-y-auto min-h-0 min-w-0">
+            <InvoiceDocumentContent purchase={purchase} isPrintArea={false} />
+          </div>
 
           {/* Quick actions toolbar */}
-          <div className="px-6 py-3.5 border-t-2 border-ink bg-paper-50 flex items-center justify-between gap-3">
+          <div className="px-[4.5vw] py-[3vw] sm:px-6 sm:py-3.5 border-t-2 border-ink bg-paper-50 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <button
               type="button"
               onClick={copyId}

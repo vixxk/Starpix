@@ -234,8 +234,8 @@ export default function AIVideoTemplates() {
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
           icon={<VideoCamera className="w-6 h-6" weight="duotone" />}
           title="AI Video Studio & Content Management"
@@ -245,7 +245,7 @@ export default function AIVideoTemplates() {
               : `Viewing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} AI face-swap creations logged)`
           }
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => printFilteredPage('landscape')}
@@ -264,35 +264,35 @@ export default function AIVideoTemplates() {
         />
 
         {/* Sub-Navigation Tabs */}
-        <div className="flex border-b-2 border-ink gap-2">
+        <div className="flex border-b-2 border-ink gap-[2vw] sm:gap-2 max-lg:overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('templates')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'templates'
                 ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <VideoCamera className="w-4 h-4" />
-            <span>AI Studio Templates ({filteredTemplates.length})</span>
+            <VideoCamera className="w-4 h-4 shrink-0 max-[380px]:hidden" />
+            <span className="truncate">AI Studio Templates ({filteredTemplates.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('creations')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'creations'
                 ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <Sparkle className="w-4 h-4" />
-            <span>User Generated AI Content</span>
+            <Sparkle className="w-4 h-4 shrink-0 max-[380px]:hidden" />
+            <span className="truncate">User Generated AI Content</span>
           </button>
         </div>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
         <PrintHeader
           title={activeTab === 'templates' ? 'AI Video Studio Templates' : 'User Generated AI Content'}
           subtitle={activeTab === 'templates' ? 'Filtered AI video & image face-swap templates' : 'Filtered AI generated creations'}
@@ -316,36 +316,36 @@ export default function AIVideoTemplates() {
       {activeTab === 'templates' ? (
         <>
           {/* Filters Toolbar */}
-          <div className="panel p-2.5 sm:p-4 print:hidden">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-              <div className="relative flex-1">
-                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+          <div className="panel p-[3vw] sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[2.5vw] sm:gap-3">
+              <div className="relative flex-1 min-w-0">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search AI templates..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="input pl-8 sm:pl-10 text-xs sm:text-sm"
+                  className="input pl-8 sm:pl-10 text-base sm:text-sm"
                 />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:flex items-center gap-[2.5vw] sm:gap-2 min-w-0">
+                <div className="relative min-w-0">
                   <select
                     value={mediaTypeFilter}
                     onChange={(e) => setMediaTypeFilter(e.target.value)}
-                    className="select w-full sm:w-36 text-xs sm:text-sm font-semibold"
+                    className="select w-full sm:w-36 text-base sm:text-sm font-semibold"
                   >
                     <option value="all">All Media</option>
                     <option value="video">Videos Only</option>
                     <option value="image">Images Only</option>
                   </select>
                 </div>
-                <div className="relative">
-                  <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+                <div className="relative min-w-0">
+                  <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="select pl-8 sm:pl-10 w-full sm:w-40 text-xs sm:text-sm font-semibold"
+                    className="select pl-8 sm:pl-10 w-full sm:w-40 text-base sm:text-sm font-semibold"
                   >
                     <option value="all">All Statuses</option>
                     <option value="published">Active Only</option>
@@ -361,10 +361,10 @@ export default function AIVideoTemplates() {
           {loading ? (
             <TableSkeleton rows={5} cols={6} />
           ) : paginatedTemplates.length === 0 ? (
-            <div className="panel p-12 text-center">
+            <div className="panel p-[8vw] sm:p-12 text-center">
               <Sparkle className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-              <p className="text-sm text-ink-mute font-medium">No AI templates found</p>
-              <p className="text-xs text-ink-mute mt-1">Upload video or image assets to S3 to get started.</p>
+              <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No AI templates found</p>
+              <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute mt-1">Upload video or image assets to S3 to get started.</p>
             </div>
           ) : (
             <TableScroll className="anim">
@@ -389,26 +389,26 @@ export default function AIVideoTemplates() {
                         </span>
                       </td>
                       <td>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-[2.5vw] sm:gap-3 min-w-0">
                           {t.mediaType === 'image' ? (
                             <img
                               src={t.videoUrl || t.thumbnailUrl}
                               alt={t.title}
-                              className="w-12 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px] bg-black"
+                              className="w-[12vw] max-w-12 min-w-10 sm:w-12 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px] bg-black"
                             />
                           ) : (
                             <video
                               src={t.videoUrl}
                               poster={t.thumbnailUrl}
-                              className="w-12 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px] bg-black"
+                              className="w-[12vw] max-w-12 min-w-10 sm:w-12 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px] bg-black"
                               muted
                               loop
                               onMouseOver={(e) => e.target.play().catch(() => {})}
                               onMouseOut={(e) => e.target.pause()}
                             />
                           )}
-                          <div>
-                            <p className="font-semibold text-ink line-clamp-1">{t.title}</p>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink line-clamp-1 max-w-[64vw] sm:max-w-none">{t.title}</p>
                           </div>
                         </div>
                       </td>
@@ -431,7 +431,7 @@ export default function AIVideoTemplates() {
                       <td>
                         <button
                           onClick={() => setStatusTarget(t)}
-                          className={`badge transition-all cursor-pointer ${t.isActive ? 'badge-success hover:opacity-75' : 'badge-muted hover:opacity-75'}`}
+                          className={`badge transition-all cursor-pointer whitespace-nowrap ${t.isActive ? 'badge-success hover:opacity-75' : 'badge-muted hover:opacity-75'}`}
                         >
                           {t.isActive ? <Eye className="w-3 h-3" weight="fill" /> : <EyeSlash className="w-3 h-3" weight="fill" />}
                           {t.isActive ? 'Active' : 'Hidden'}
@@ -442,16 +442,18 @@ export default function AIVideoTemplates() {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(t)}
-                            className="p-1.5 sm:p-2 border border-ink bg-white text-ink hover:text-flame-600 hover:border-flame-500 hover:bg-paper-100 rounded-[2px] shadow-sm transition-all active:translate-y-[1px]"
+                            className="p-[2.4vw] sm:p-2 border border-ink bg-white text-ink hover:text-flame-600 hover:border-flame-500 hover:bg-paper-100 rounded-[2px] shadow-sm transition-all active:translate-y-[1px] shrink-0"
                             title="Edit AI Template"
+                            aria-label="Edit AI Template"
                           >
                             <PencilSimple className="w-5 h-5" weight="bold" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(t)}
-                            className="p-1.5 sm:p-2 border border-red-300 bg-white text-red-600 hover:bg-red-50 hover:border-red-500 rounded-[2px] shadow-sm transition-all active:translate-y-[1px]"
+                            className="p-[2.4vw] sm:p-2 border border-red-300 bg-white text-red-600 hover:bg-red-50 hover:border-red-500 rounded-[2px] shadow-sm transition-all active:translate-y-[1px] shrink-0"
                             title="Delete AI Template"
+                            aria-label="Delete AI Template"
                           >
                             <Trash className="w-5 h-5" weight="bold" />
                           </button>

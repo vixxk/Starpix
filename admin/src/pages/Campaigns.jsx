@@ -191,14 +191,14 @@ export default function Campaigns() {
   );
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
           icon={<MegaphoneSimple className="w-6 h-6" weight="duotone" />}
           title="Campaigns"
           subtitle="App launch experiences & featured template collections"
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => printFilteredPage('landscape')}
@@ -214,12 +214,12 @@ export default function Campaigns() {
           }
         />
 
-        <div className="panel p-2.5 sm:p-4">
+        <div className="panel p-[3vw] sm:p-4">
           <DateFilterBar value={dateFilter} onChange={setDateFilter} compact />
         </div>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
         <PrintHeader
           title="Campaigns"
           subtitle="Filtered app launch experiences & featured template collections"
@@ -230,21 +230,21 @@ export default function Campaigns() {
       {loading ? (
         <GridSkeleton count={4} />
       ) : campaigns.length === 0 ? (
-        <div className="panel p-12 text-center">
+        <div className="panel p-[8vw] sm:p-12 text-center">
           <MegaphoneSimple className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-          <p className="text-sm text-ink-mute font-medium">No campaigns match the selected date filter</p>
+          <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No campaigns match the selected date filter</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[3.5vw] sm:gap-5">
           {campaigns.map((c) => {
             const templates = c.featuredTemplates || [];
             const coverImage = c.heroBackground || c.heroImage;
             return (
-              <div key={c._id} className="panel p-3 sm:p-5 space-y-2.5 sm:space-y-4 panel-hover anim flex flex-col justify-between overflow-hidden">
-                <div className="space-y-1.5 sm:space-y-2">
+              <div key={c._id} className="panel p-[3.5vw] sm:p-5 space-y-[3vw] sm:space-y-4 panel-hover anim flex flex-col justify-between overflow-hidden min-w-0">
+                <div className="space-y-1.5 sm:space-y-2 min-w-0">
                   {/* Cover Background Preview Banner */}
                   {coverImage ? (
-                    <div className="relative h-28 sm:h-36 rounded overflow-hidden border border-paper-300 bg-night-900">
+                    <div className="relative h-[30vw] max-h-36 min-h-24 sm:h-36 rounded overflow-hidden border border-paper-300 bg-night-900">
                       <img src={coverImage} alt={c.name} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 flex flex-col justify-end">
                         <h4 className="text-sm sm:text-base font-bold text-white truncate">{c.name}</h4>
@@ -254,9 +254,9 @@ export default function Campaigns() {
 
                   <div className="flex items-start justify-between gap-2 sm:gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      {!coverImage && <h4 className="display text-sm sm:text-lg font-bold text-ink truncate">{c.name}</h4>}
+                      {!coverImage && <h4 className="display text-[clamp(13px,4vw,15px)] sm:text-lg font-bold text-ink truncate">{c.name}</h4>}
                       {c.description ? (
-                        <p className="text-xs text-ink-mute line-clamp-1">{c.description}</p>
+                        <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute line-clamp-2 sm:line-clamp-1">{c.description}</p>
                       ) : null}
                       <p className="text-[10px] sm:text-xs text-ink-soft flex items-center gap-1 sm:gap-1.5">
                         <Layout className="w-3 h-3 sm:w-4 sm:h-4 text-flame-500 shrink-0" weight="duotone" />
@@ -265,14 +265,14 @@ export default function Campaigns() {
 
                       {/* Template previews list directly below text */}
                       {templates.length > 0 ? (
-                        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 pb-0.5">
+                        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pt-1 pb-0.5 max-w-full">
                           {templates.map((t, idx) => {
                             const preview = typeof t === 'object' ? t.previewUrl : null;
                             const title = typeof t === 'object' ? t.name : 'Template';
                             return (
                               <div
                                 key={idx}
-                                className="flex items-center gap-1.5 bg-paper-100 border border-paper-300 rounded p-1 sm:p-1.5 shrink-0 max-w-[130px] sm:max-w-[160px]"
+                                className="flex items-center gap-1.5 bg-paper-100 border border-paper-300 rounded p-1 sm:p-1.5 shrink-0 max-w-[38vw] sm:max-w-[160px]"
                               >
                                 {preview ? (
                                   <img src={preview} alt="" className="w-5 h-5 sm:w-7 sm:h-7 rounded object-cover border border-paper-300 shrink-0" />
@@ -293,23 +293,23 @@ export default function Campaigns() {
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       {c.active ? (
-                        <span className="badge !bg-emerald-600 !text-white !border-emerald-500 text-[9px] sm:text-xs px-1.5 py-0.5">
+                        <span className="badge !bg-emerald-600 !text-white !border-emerald-500 text-[9px] sm:text-xs px-1.5 py-0.5 whitespace-nowrap">
                           Active
                         </span>
                       ) : (
-                        <span className="badge !bg-night-800 !text-night-300 !border-night-700 text-[9px] sm:text-xs px-1.5 py-0.5">
+                        <span className="badge !bg-night-800 !text-night-300 !border-night-700 text-[9px] sm:text-xs px-1.5 py-0.5 whitespace-nowrap">
                           Inactive
                         </span>
                       )}
 
                       {c.showOnAppOpening && (
-                        <span className="badge !bg-flame-600 !text-white !border-flame-500 text-[9px] sm:text-xs px-1.5 py-0.5 flex items-center gap-1">
+                        <span className="badge !bg-flame-600 !text-white !border-flame-500 text-[9px] sm:text-xs px-1.5 py-0.5 flex items-center gap-1 whitespace-nowrap">
                           <Star className="w-3 h-3" weight="fill" /> Auto-Opens
                         </span>
                       )}
 
                       {c.music && (
-                        <span className="badge !bg-purple-600 !text-white !border-purple-500 text-[9px] sm:text-xs px-1.5 py-0.5 flex items-center gap-1">
+                        <span className="badge !bg-purple-600 !text-white !border-purple-500 text-[9px] sm:text-xs px-1.5 py-0.5 flex items-center gap-1 whitespace-nowrap">
                           <MusicNote className="w-3 h-3" weight="fill" /> Audio Track
                         </span>
                       )}
@@ -321,7 +321,7 @@ export default function Campaigns() {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setToggleActiveTarget(c)}
-                      className={`px-2 py-1 text-[10px] sm:text-xs font-bold rounded transition-colors ${
+                      className={`px-[3vw] py-[2vw] sm:px-2 sm:py-1 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold rounded transition-colors whitespace-nowrap ${
                         c.active
                           ? 'bg-amber-500/10 text-amber-600 border border-amber-500/30 hover:bg-amber-500/20'
                           : 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 hover:bg-emerald-500/20'
@@ -333,7 +333,7 @@ export default function Campaigns() {
                     {!c.showOnAppOpening && (
                       <button
                         onClick={() => handleToggleAutoOpen(c)}
-                        className="px-2 py-1 text-[10px] sm:text-xs font-bold text-flame-600 bg-flame-500/10 border border-flame-500/30 hover:bg-flame-500/20 rounded transition-colors flex items-center gap-1"
+                        className="px-[3vw] py-[2vw] sm:px-2 sm:py-1 text-[clamp(10px,3vw,12px)] sm:text-xs font-bold text-flame-600 bg-flame-500/10 border border-flame-500/30 hover:bg-flame-500/20 rounded transition-colors flex items-center gap-1 whitespace-nowrap"
                         title="Set as single auto-open campaign on launch"
                       >
                         <Star className="w-3 h-3" weight="fill" /> Set Auto-Open
@@ -344,15 +344,17 @@ export default function Campaigns() {
                   <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
                     <button
                       onClick={() => handleOpenEdit(c)}
-                      className="p-1 sm:p-2 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors"
+                      className="p-[2.4vw] sm:p-2 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors"
                       title="Edit Campaign"
+                      aria-label="Edit Campaign"
                     >
                       <PencilSimple className="w-3.5 h-3.5 sm:w-4 sm:h-4" weight="duotone" />
                     </button>
                     <button
                       onClick={() => setDeleteTarget(c)}
-                      className="p-1 sm:p-2 text-ink-mute hover:text-red-600 hover:bg-red-500/10 rounded-[2px] transition-colors"
+                      className="p-[2.4vw] sm:p-2 text-ink-mute hover:text-red-600 hover:bg-red-500/10 rounded-[2px] transition-colors"
                       title="Delete Campaign"
+                      aria-label="Delete Campaign"
                     >
                       <Trash className="w-3.5 h-3.5 sm:w-4 sm:h-4" weight="duotone" />
                     </button>
@@ -368,21 +370,22 @@ export default function Campaigns() {
       {/* Modal for Creating / Editing Campaign */}
       {isModalOpen && (
         <ModalPortal>
-          <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-          <div className="modal-card max-w-lg w-full max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50 shrink-0">
-              <h3 className="display font-bold text-ink">
+          <div className="fixed inset-0 z-[100] bg-ink/70 flex items-center justify-center p-[2.5vw] sm:p-4 overflow-y-auto">
+          <div className="modal-card max-w-lg w-full max-h-[90vh] max-lg:max-h-[95dvh] flex flex-col">
+            <div className="px-[4.5vw] py-[3.5vw] sm:px-6 sm:py-4 border-b border-paper-200 flex items-center justify-between gap-3 bg-paper-50 shrink-0">
+              <h3 className="display font-bold text-ink text-[clamp(15px,4.6vw,18px)] sm:text-lg min-w-0">
                 {editingCampaign ? 'Edit Campaign' : 'Create Campaign'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-ink-mute hover:text-ink hover:bg-paper-100 rounded-[2px]"
+                className="p-[2.4vw] sm:p-1.5 text-ink-mute hover:text-ink hover:bg-paper-100 rounded-[2px] shrink-0"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" weight="bold" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-4 overflow-y-auto flex-1">
+            <form onSubmit={handleSave} className="p-[4.5vw] sm:p-6 space-y-[4vw] sm:space-y-4 overflow-y-auto flex-1 min-w-0">
               <div>
                 <label className="field-label">Campaign Name</label>
                 <input
@@ -433,18 +436,18 @@ export default function Campaigns() {
                   </span>
                 </div>
 
-                <div className="relative">
-                  <MagnifyingGlass className="w-4 h-4 absolute left-3 top-3 text-ink-mute" />
+                <div className="relative min-w-0">
+                  <MagnifyingGlass className="w-4 h-4 absolute left-3 top-3 max-lg:top-[4.2vw] text-ink-mute pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search available templates..."
                     value={templateSearch}
                     onChange={(e) => setTemplateSearch(e.target.value)}
-                    className="input !pl-9 text-xs"
+                    className="input !pl-9 !text-base sm:!text-xs"
                   />
                 </div>
 
-                <div className="max-h-48 overflow-y-auto border-2 border-paper-200 rounded-[2px] p-2 space-y-1.5 bg-paper-50">
+                <div className="max-h-48 max-lg:max-h-[52vw] overflow-y-auto border-2 border-paper-200 rounded-[2px] p-[2vw] sm:p-2 space-y-1.5 bg-paper-50">
                   {filteredTemplates.length === 0 ? (
                     <p className="text-xs text-ink-mute p-3 text-center">No templates match your search</p>
                   ) : (
@@ -454,7 +457,7 @@ export default function Campaigns() {
                         <div
                           key={t._id}
                           onClick={() => toggleTemplateSelection(t._id)}
-                          className={`flex items-center gap-3 p-2 rounded cursor-pointer transition-colors border ${
+                          className={`flex items-center gap-[3vw] sm:gap-3 p-[2.5vw] sm:p-2 rounded cursor-pointer transition-colors border min-w-0 ${
                             isSelected
                               ? 'bg-flame-500/10 border-flame-500/40 text-flame-700'
                               : 'bg-white border-paper-200 hover:bg-paper-100 text-ink'
@@ -464,16 +467,16 @@ export default function Campaigns() {
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => {}}
-                            className="w-4 h-4 rounded accent-glow-500"
+                            className="w-4 h-4 max-lg:w-5 max-lg:h-5 rounded accent-glow-500 shrink-0"
                           />
                           {t.previewUrl ? (
                             <img
                               src={t.previewUrl}
                               alt=""
-                              className="w-10 h-10 rounded object-cover border border-paper-300 shrink-0"
+                              className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded object-cover border border-paper-300 shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded bg-night-900 shrink-0 flex items-center justify-center text-xs text-paper-200">
+                            <div className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded bg-night-900 shrink-0 flex items-center justify-center text-xs text-paper-200">
                               📷
                             </div>
                           )}
@@ -491,14 +494,14 @@ export default function Campaigns() {
               </div>
 
               {/* Toggles Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 bg-paper-100 border border-paper-300 rounded-[2px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[3vw] sm:gap-3 pt-1 [&>*]:min-w-0">
+                <div className="p-[3.5vw] sm:p-3 bg-paper-100 border border-paper-300 rounded-[2px] min-w-0">
                   <label className="flex items-center gap-2.5 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={formData.active}
                       onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                      className="w-4 h-4 rounded accent-glow-500 shrink-0 cursor-pointer"
+                      className="w-4 h-4 max-lg:w-5 max-lg:h-5 rounded accent-glow-500 shrink-0 cursor-pointer"
                     />
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-ink text-xs leading-tight">Active Campaign</span>
@@ -507,7 +510,7 @@ export default function Campaigns() {
                   </label>
                 </div>
 
-                <div className="p-3 bg-flame-500/10 border border-flame-500/30 rounded-[2px]">
+                <div className="p-[3.5vw] sm:p-3 bg-flame-500/10 border border-flame-500/30 rounded-[2px] min-w-0">
                   <label className="flex items-center gap-2.5 cursor-pointer select-none">
                     <input
                       type="checkbox"
@@ -519,7 +522,7 @@ export default function Campaigns() {
                           active: e.target.checked ? true : formData.active,
                         })
                       }
-                      className="w-4 h-4 rounded accent-glow-500 shrink-0 cursor-pointer"
+                      className="w-4 h-4 max-lg:w-5 max-lg:h-5 rounded accent-glow-500 shrink-0 cursor-pointer"
                     />
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-flame-700 text-xs leading-tight">Auto-Open on Launch</span>
@@ -529,11 +532,11 @@ export default function Campaigns() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-[3vw] sm:gap-3 pt-2">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary w-full sm:w-auto">
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary">
+                <button type="submit" className="btn-primary w-full sm:w-auto justify-center">
                   <FloppyDisk className="w-4 h-4" weight="fill" /> Save Campaign
                 </button>
               </div>

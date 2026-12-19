@@ -237,6 +237,136 @@
   }
 }
 
+/* ============================================================
+   Mobile / tablet layer — strictly below the desktop breakpoint
+   (max-width: 1023.98px, i.e. < lg). Sizes track the viewport
+   width (vw) with clamps so every control scales proportionally
+   to the screen instead of using desktop-fixed measurements.
+   Desktop (>= 1024px) is completely unaffected.
+   Kept inside @layer components so Tailwind utilities on the
+   same element (e.g. pl-10, py-2) still take precedence,
+   exactly like the base component classes above.
+   ============================================================ */
+@layer components {
+@media screen and (max-width: 1023.98px) {
+  /* Clip horizontal bleed from decorative elements without
+     breaking the sticky header (overflow: clip creates no
+     scroll container, unlike overflow: hidden). */
+  #root {
+    overflow-x: clip;
+  }
+
+  /* Chunky desktop slabs -> compact fluid slabs */
+  .btn {
+    padding: 2.6vw 4vw;
+    font-size: clamp(11px, 3.4vw, 13px);
+    gap: 1.8vw;
+    line-height: 1.25;
+    min-height: 36px;
+  }
+  .panel {
+    box-shadow: 3px 3px 0 0 #17120C;
+  }
+  .panel-hover:hover {
+    box-shadow: 4px 4px 0 0 #17120C;
+  }
+
+  /* Form controls: shorter vertical rhythm, viewport-relative
+     padding. Font stays >= 16px so iOS Safari does not
+     auto-zoom the page when a field is focused.
+     .input-field is included because the AI Credits page uses
+     that class name (it has no desktop rule — mobile only). */
+  .input,
+  .select,
+  .textarea,
+  .input-field {
+    padding: 2.8vw 3.2vw;
+    font-size: 16px;
+  }
+  .input-field {
+    @apply bg-white border-2 border-ink rounded-[2px] text-ink placeholder-ink-faint font-medium w-full;
+    padding: 2.8vw 3.2vw;
+  }
+  .input-field:focus {
+    @apply outline-none border-flame-500 shadow-hard-sm;
+  }
+  .field-label {
+    font-size: clamp(11px, 3vw, 12px);
+    margin-bottom: 1.4vw;
+  }
+  input[type='date'].input,
+  input[type='date'].select {
+    min-height: 44px;
+  }
+
+  /* Badges, labels, chips */
+  .badge {
+    padding: 0.7vw 2vw;
+    font-size: clamp(9px, 2.5vw, 10px);
+    border-width: 1.5px;
+  }
+  .label {
+    font-size: clamp(8.5px, 2.4vw, 10px);
+  }
+  .icon-chip {
+    width: clamp(34px, 10vw, 44px);
+    height: clamp(34px, 10vw, 44px);
+  }
+  .link-chip {
+    font-size: clamp(11px, 3vw, 12px);
+  }
+
+  /* Tables: fluid cell padding/type; min-width scales with the
+     viewport (165vw, capped at the desktop 720px) so far fewer
+     columns hide off-screen while nothing is ever clipped —
+     horizontal scroll (see TableScroll) reveals the rest. */
+  .data-table {
+    min-width: clamp(540px, 165vw, 720px);
+  }
+  .data-table thead th {
+    padding: 3vw 3.4vw;
+    font-size: clamp(8.5px, 2.5vw, 10px);
+  }
+  .data-table tbody td {
+    padding: 3vw 3.4vw;
+    font-size: clamp(12px, 3.5vw, 14px);
+  }
+
+  /* Modals: viewport-relative gutter + height */
+  .modal-backdrop {
+    padding: 3vw;
+  }
+  .modal-card {
+    width: 94vw;
+    max-height: 94dvh;
+  }
+
+  /* Thinner scrollbars on touch screens */
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .table-scroll::-webkit-scrollbar,
+  .top-scrollbar-track::-webkit-scrollbar {
+    height: 8px;
+  }
+}
+
+@media screen and (max-width: 639.98px) {
+  .btn {
+    padding: 3vw 4.2vw;
+    font-size: clamp(11px, 3.6vw, 13px);
+  }
+  .modal-backdrop {
+    padding: 2.5vw;
+  }
+  .modal-card {
+    width: 95vw;
+    max-height: 95dvh;
+  }
+}
+} /* end @layer components (mobile) */
+
 @keyframes skeleton-stripes {
   0% {
     background-position: 0 0;

@@ -42,14 +42,10 @@ export default function Purchases() {
   const [invoicePurchase, setInvoicePurchase] = useState(null);
 
   const handleInvoiceClick = (p) => {
+    // Show the invoice modal at every screen size — on phones it
+    // renders in the fluid mobile layout; its Print button still
+    // produces the exact A4 document via the print stylesheet.
     setInvoicePurchase(p);
-    if (window.innerWidth < 640) {
-      setTimeout(() => {
-        printDocument(() => {
-          setInvoicePurchase(null);
-        });
-      }, 150);
-    }
   };
 
   const fetchPurchases = async () => {
@@ -85,8 +81,8 @@ export default function Purchases() {
   ];
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
           icon={<CreditCard className="w-6 h-6" weight="duotone" />}
           title="Purchases & Financial Ledger"
@@ -104,10 +100,10 @@ export default function Purchases() {
         />
 
         {/* Filters Toolbar */}
-        <div className="panel p-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+        <div className="panel p-[3.5vw] sm:p-4">
+          <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3">
+            <div className="flex-1 min-w-0 relative">
+              <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search transaction ID, order ID, user name, phone, email, or plan..."
@@ -116,12 +112,12 @@ export default function Purchases() {
                 className="input pl-10"
               />
             </div>
-            <div className="relative">
-              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+            <div className="relative min-w-0">
+              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="select pl-10 sm:w-48"
+                className="select pl-10 w-full sm:w-48"
               >
                 <option value="all">All Statuses</option>
                 <option value="successful">Successful</option>
@@ -134,7 +130,7 @@ export default function Purchases() {
         </div>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
         <PrintHeader
           title="Purchases & Financial Ledger"
           subtitle="Filtered revenue transactions, VIP passes, AI credit packs & payment attempts"
@@ -143,13 +139,13 @@ export default function Purchases() {
         />
 
         {/* Financial Summary Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3.5">
-          <div className="panel p-2.5 sm:p-4 flex items-center justify-between border-amber-500/20 bg-amber-500/5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[2.8vw] sm:gap-3.5">
+          <div className="panel p-[3vw] sm:p-4 flex items-center justify-between min-w-0 border-amber-500/20 bg-amber-500/5">
             <div className="min-w-0 flex-1">
               <p className="text-[9px] sm:text-[11px] font-semibold text-amber-700 uppercase tracking-wide truncate">
                 Total Revenue
               </p>
-              <h3 className="text-base sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
+              <h3 className="text-[clamp(14px,4.6vw,17px)] sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
                 ₹{(metrics.totalRevenue || 0).toLocaleString('en-IN')}
               </h3>
             </div>
@@ -158,12 +154,12 @@ export default function Purchases() {
             </div>
           </div>
 
-          <div className="panel p-2.5 sm:p-4 flex items-center justify-between border-emerald-600/20 bg-emerald-500/5">
+          <div className="panel p-[3vw] sm:p-4 flex items-center justify-between min-w-0 border-emerald-600/20 bg-emerald-500/5">
             <div className="min-w-0 flex-1">
               <p className="text-[9px] sm:text-[11px] font-semibold text-emerald-700 uppercase tracking-wide truncate">
                 Successful
               </p>
-              <h3 className="text-base sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
+              <h3 className="text-[clamp(14px,4.6vw,17px)] sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
                 {metrics.successfulCount || 0}
               </h3>
             </div>
@@ -172,12 +168,12 @@ export default function Purchases() {
             </div>
           </div>
 
-          <div className="panel p-2.5 sm:p-4 flex items-center justify-between border-amber-600/20 bg-amber-500/5">
+          <div className="panel p-[3vw] sm:p-4 flex items-center justify-between min-w-0 border-amber-600/20 bg-amber-500/5">
             <div className="min-w-0 flex-1">
               <p className="text-[9px] sm:text-[11px] font-semibold text-amber-700 uppercase tracking-wide truncate">
                 Pending
               </p>
-              <h3 className="text-base sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
+              <h3 className="text-[clamp(14px,4.6vw,17px)] sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
                 {metrics.pendingCount || 0}
               </h3>
             </div>
@@ -186,12 +182,12 @@ export default function Purchases() {
             </div>
           </div>
 
-          <div className="panel p-2.5 sm:p-4 flex items-center justify-between border-red-600/20 bg-red-500/5">
+          <div className="panel p-[3vw] sm:p-4 flex items-center justify-between min-w-0 border-red-600/20 bg-red-500/5">
             <div className="min-w-0 flex-1">
               <p className="text-[9px] sm:text-[11px] font-semibold text-red-700 uppercase tracking-wide truncate">
                 Failed
               </p>
-              <h3 className="text-base sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
+              <h3 className="text-[clamp(14px,4.6vw,17px)] sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
                 {metrics.failedCount || 0}
               </h3>
             </div>
@@ -200,12 +196,12 @@ export default function Purchases() {
             </div>
           </div>
 
-          <div className="panel p-2.5 sm:p-4 flex items-center justify-between border-sky-500/20 bg-sky-500/5 col-span-2 sm:col-span-1">
+          <div className="panel p-[3vw] sm:p-4 flex items-center justify-between min-w-0 border-sky-500/20 bg-sky-500/5 col-span-2 sm:col-span-1">
             <div className="min-w-0 flex-1">
               <p className="text-[9px] sm:text-[11px] font-semibold text-sky-700 uppercase tracking-wide truncate">
                 Avg Order (AOV)
               </p>
-              <h3 className="text-base sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
+              <h3 className="text-[clamp(14px,4.6vw,17px)] sm:text-xl font-bold text-ink mt-0.5 sm:mt-1 tabular-nums truncate">
                 ₹{metrics.avgOrderValue || 0}
               </h3>
             </div>
@@ -219,9 +215,9 @@ export default function Purchases() {
         {loading ? (
           <TableSkeleton rows={6} cols={8} />
         ) : purchases.length === 0 ? (
-          <div className="panel p-12 text-center">
+          <div className="panel p-[8vw] sm:p-12 text-center">
             <Receipt className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-            <p className="text-sm text-ink-mute font-medium">No transactions match the selected filters.</p>
+            <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No transactions match the selected filters.</p>
           </div>
         ) : (
             <TableScroll className="anim">
@@ -324,7 +320,7 @@ export default function Purchases() {
                           </span>
                           {(p.failureCode || p.failureReason) && (
                             <p
-                              className="text-[10px] font-mono text-amber-800 max-w-[180px] truncate"
+                              className="text-[10px] font-mono text-amber-800 max-w-[44vw] sm:max-w-[180px] truncate"
                               title={p.failureReason || p.failureCode}
                             >
                               {p.failureCode || p.failureReason}
@@ -338,7 +334,7 @@ export default function Purchases() {
                           </span>
                           {(p.failureCode || p.failureReason) && (
                             <p
-                              className="text-[10px] font-mono text-red-700 max-w-[180px] truncate"
+                              className="text-[10px] font-mono text-red-700 max-w-[44vw] sm:max-w-[180px] truncate"
                               title={p.failureReason || p.failureCode}
                             >
                               {p.failureCode || p.failureReason}
@@ -358,7 +354,7 @@ export default function Purchases() {
                         <button
                           onClick={() => handleInvoiceClick(p)}
                           title="View / print invoice"
-                          className="inline-flex items-center gap-1.5 border-2 border-ink bg-paper-50 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink hover:bg-flame-500 hover:text-white hover:shadow-hard-sm transition-all whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 border-2 border-ink bg-paper-50 px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider text-ink hover:bg-flame-500 hover:text-white hover:shadow-hard-sm transition-all whitespace-nowrap"
                         >
                           <Receipt className="w-3.5 h-3.5" weight="duotone" /> Invoice
                         </button>

@@ -281,8 +281,8 @@ export default function Templates() {
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
           icon={activeTab === 'templates' ? <Layout className="w-6 h-6" weight="duotone" /> : <ImageSquare className="w-6 h-6 text-flame-500" weight="duotone" />}
           title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content'}
@@ -292,7 +292,7 @@ export default function Templates() {
               : `Showing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} non-AI status creations generated from home page)`
           }
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => printFilteredPage('landscape')}
@@ -311,35 +311,35 @@ export default function Templates() {
         />
 
         {/* Sub-Navigation Tabs */}
-        <div className="flex border-b-2 border-ink gap-2">
+        <div className="flex border-b-2 border-ink gap-[2vw] sm:gap-2 max-lg:overflow-x-auto">
           <button
             type="button"
             onClick={() => handleTabChange('templates')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'templates'
                 ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <Layout className="w-4 h-4" />
-            <span>Templates Studio ({pagination.totalItems})</span>
+            <Layout className="w-4 h-4 shrink-0 max-[380px]:hidden" />
+            <span className="truncate">Templates Studio ({pagination.totalItems})</span>
           </button>
           <button
             type="button"
             onClick={() => handleTabChange('creations')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'creations'
                 ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <ImageSquare className="w-4 h-4" weight="fill" />
-            <span>User Generated Content ({creationPagination.totalItems})</span>
+            <ImageSquare className="w-4 h-4 shrink-0 max-[380px]:hidden" weight="fill" />
+            <span className="truncate">User Generated Content ({creationPagination.totalItems})</span>
           </button>
         </div>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
         <PrintHeader
           title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content (Non-AI)'}
           subtitle={activeTab === 'templates' ? 'Filtered status templates list' : 'Filtered user generated creations'}
@@ -365,10 +365,10 @@ export default function Templates() {
       {activeTab === 'templates' ? (
         <>
           {/* Toolbar with Search, Category filter, and Status filter */}
-      <div className="panel p-2.5 sm:p-4 print:hidden">
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-          <div className="flex-1 relative">
-            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+      <div className="panel p-[3vw] sm:p-4 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3">
+          <div className="flex-1 min-w-0 relative">
+            <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
             <input
               type="text"
               placeholder="Search templates…"
@@ -377,13 +377,13 @@ export default function Templates() {
               className="input pl-10"
             />
           </div>
-          <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
-            <div className="relative">
-              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:flex gap-[2.5vw] sm:gap-3 min-w-0">
+            <div className="relative min-w-0">
+              <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm"
+                className="select pl-8 sm:pl-10 w-full sm:w-48 max-lg:text-base sm:text-sm"
               >
                 <option value="">All Categories</option>
                 {categories.map((c) => (
@@ -393,12 +393,12 @@ export default function Templates() {
                 ))}
               </select>
             </div>
-            <div className="relative">
-              <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 pointer-events-none" />
+            <div className="relative min-w-0">
+              <Eye className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="select pl-8 sm:pl-10 w-full sm:w-48 text-xs sm:text-sm font-semibold"
+                className="select pl-8 sm:pl-10 w-full sm:w-48 max-lg:text-base sm:text-sm font-semibold"
               >
                 <option value="all">All Statuses</option>
                 <option value="published">Published Only</option>
@@ -414,10 +414,10 @@ export default function Templates() {
       {loading ? (
         <TableSkeleton rows={6} cols={7} />
       ) : templates.length === 0 ? (
-        <div className="panel p-12 text-center">
+        <div className="panel p-[8vw] sm:p-12 text-center">
           <Layout className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-          <p className="text-sm text-ink-mute font-medium">No templates found</p>
-          <p className="text-xs text-ink-mute mt-1">
+          <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No templates found</p>
+          <p className="text-[clamp(11px,3.2vw,12px)] sm:text-xs text-ink-mute mt-1">
             {statusFilter === 'unpublished'
               ? 'No unpublished/hidden templates found.'
               : 'Adjust your search, category or status filters, or create a new template.'}
@@ -448,11 +448,11 @@ export default function Templates() {
                     </span>
                   </td>
                   <td>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-[2.5vw] sm:gap-3 min-w-0 max-w-[52vw] sm:max-w-none">
                       {isVideoUrl(t.thumbnail || t.previewAsset || t.mainMedia) ? (
                         <video
                           src={t.thumbnail || t.previewAsset || t.mainMedia}
-                          className="w-10 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px]"
+                          className="w-[8vw] max-w-10 min-w-8 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px]"
                           muted
                           playsInline
                         />
@@ -464,11 +464,11 @@ export default function Templates() {
                             e.target.onerror = null;
                             e.target.src = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80';
                           }}
-                          className="w-10 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px]"
+                          className="w-[8vw] max-w-10 min-w-8 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px]"
                         />
                       )}
-                      <div>
-                        <p className="font-semibold text-ink line-clamp-1">{t.name}</p>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink line-clamp-1 max-w-[64vw] sm:max-w-none">{t.name}</p>
                       </div>
                     </div>
                   </td>
@@ -484,7 +484,7 @@ export default function Templates() {
                   <td>
                     <button
                       onClick={() => setStatusTarget(t)}
-                      className={`badge transition-all cursor-pointer ${t.active ? 'badge-success hover:opacity-75' : 'badge-muted hover:opacity-75'}`}
+                      className={`badge transition-all cursor-pointer whitespace-nowrap ${t.active ? 'badge-success hover:opacity-75' : 'badge-muted hover:opacity-75'}`}
                       title="Click to toggle published status"
                     >
                       {t.active ? <Eye className="w-3 h-3" weight="fill" /> : <EyeSlash className="w-3 h-3" weight="fill" />}
@@ -494,10 +494,10 @@ export default function Templates() {
                   <td className="print:hidden">
                     <div className="flex items-center justify-end gap-1.5">
                       {t.isPinned && <span className="badge-amber" title="Pinned"><PushPin className="w-3 h-3" weight="fill" /></span>}
-                      <button onClick={() => handleOpenEdit(t)} className="p-2 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors">
+                      <button onClick={() => handleOpenEdit(t)} className="p-[2.4vw] sm:p-2 text-ink-mute hover:text-flame-600 hover:bg-flame-500/10 rounded-[2px] transition-colors shrink-0" aria-label="Edit template">
                         <PencilSimple className="w-4 h-4" weight="duotone" />
                       </button>
-                      <button onClick={() => setDeleteTarget(t)} className="p-2 text-ink-mute hover:text-red-600 hover:bg-red-500/10 rounded-[2px] transition-colors">
+                      <button onClick={() => setDeleteTarget(t)} className="p-[2.4vw] sm:p-2 text-ink-mute hover:text-red-600 hover:bg-red-500/10 rounded-[2px] transition-colors shrink-0" aria-label="Delete template">
                         <Trash className="w-4 h-4" weight="duotone" />
                       </button>
                     </div>

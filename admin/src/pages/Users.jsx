@@ -195,8 +195,8 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="print:hidden space-y-3.5 sm:space-y-5">
+    <div className="space-y-[4vw] sm:space-y-5 min-w-0">
+      <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
           icon={<UsersThree className="w-6 h-6" weight="duotone" />}
           title="User Management & Audit Trail"
@@ -218,35 +218,35 @@ export default function UsersPage() {
         />
 
         {/* Sub Navigation Tabs */}
-        <div className="flex border-b-2 border-ink gap-2">
+        <div className="flex border-b-2 border-ink gap-[2vw] sm:gap-2 max-lg:overflow-x-auto min-w-0">
           <button
             type="button"
             onClick={() => setActiveTab('directory')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(10px,3vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'directory'
                 ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <UsersThree className="w-4 h-4" />
-            <span>User Directory</span>
+            <UsersThree className="w-4 h-4 shrink-0" />
+            <span className="truncate">User Directory</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('deletions')}
-            className={`px-4 py-2.5 font-bold uppercase text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-2 transition-all ${
+            className={`shrink-0 justify-center px-[3vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(10px,3vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'deletions'
                 ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
                 : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
             }`}
           >
-            <Trash className="w-4 h-4" />
-            <span>Account Deletion Logs</span>
+            <Trash className="w-4 h-4 shrink-0" />
+            <span className="truncate">Account Deletion Logs</span>
           </button>
         </div>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-5">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-5 min-w-0">
         <PrintHeader
           title={activeTab === 'directory' ? 'User Directory' : 'Account Deletion Logs'}
           subtitle={activeTab === 'directory' ? 'Filtered registered mobile app users' : 'Filtered account deletion audit records'}
@@ -269,10 +269,10 @@ export default function UsersPage() {
       {activeTab === 'directory' ? (
         <>
           {/* Directory Toolbar */}
-          <div className="panel p-2.5 sm:p-4 print:hidden">
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <div className="flex-1 relative">
-                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+          <div className="panel p-[3vw] sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3">
+              <div className="flex-1 min-w-0 relative">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search by user name, phone number, or email..."
@@ -281,23 +281,23 @@ export default function UsersPage() {
                   className="input pl-10"
                 />
               </div>
-              <div className="relative">
-                <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 pointer-events-none" />
+              <div className="relative min-w-0">
+                <FunnelSimple className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <select
                   value={filterVip}
                   onChange={(e) => setFilterVip(e.target.value)}
-                  className="select pl-10 sm:w-44"
+                  className="select pl-10 w-full sm:w-44"
                 >
                   <option value="all">All VIP Types</option>
                   <option value="vip">VIP Premium Only</option>
                   <option value="free">Free Users Only</option>
                 </select>
               </div>
-              <div className="relative">
+              <div className="relative min-w-0">
                 <select
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="select font-bold uppercase text-xs sm:w-44"
+                  className="select w-full font-bold uppercase text-base sm:text-xs sm:w-44"
                 >
                   <option value="all">All Accounts</option>
                   <option value="active">Active Members</option>
@@ -311,9 +311,9 @@ export default function UsersPage() {
           {loading ? (
             <TableSkeleton rows={6} cols={6} />
           ) : users.length === 0 ? (
-            <div className="panel p-12 text-center">
+            <div className="panel p-[8vw] sm:p-12 text-center">
               <UsersThree className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-              <p className="text-sm text-ink-mute font-medium">No users match your criteria.</p>
+              <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No users match your criteria.</p>
             </div>
           ) : (
           <TableScroll className="anim">
@@ -354,7 +354,7 @@ export default function UsersPage() {
                                   });
                                 }}
                                 title="Click to view full photo"
-                                className="w-10 h-10 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 hover:scale-105 transition-all"
+                                className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-paper-300 shadow-sm shrink-0 bg-ink cursor-pointer hover:ring-2 hover:ring-flame-500 hover:scale-105 transition-all"
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
                                   if (e.currentTarget.nextElementSibling) {
@@ -365,23 +365,23 @@ export default function UsersPage() {
                             ) : null}
                             <div
                               style={{ display: u.profilePhoto ? 'none' : 'flex' }}
-                              className="w-10 h-10 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display font-bold shrink-0 shadow-sm"
+                              className="w-[10vw] h-[10vw] max-w-10 max-h-10 min-w-9 min-h-9 sm:w-10 sm:h-10 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display font-bold shrink-0 shadow-sm"
                             >
                               {(u.name || 'S').substring(0, 1).toUpperCase()}
                             </div>
                           </div>
-                          <div>
-                            <p className="font-semibold text-ink flex items-center gap-2">
-                              {u.name || BRAND.defaultMobileUserName}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="truncate max-w-[44vw] sm:max-w-none">{u.name || BRAND.defaultMobileUserName}</span>
                               {u.isDeleted && (
-                                <span className="text-[9px] font-mono font-bold text-rose-600 bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 uppercase">
+                                <span className="text-[9px] font-mono font-bold text-rose-600 bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 uppercase shrink-0 whitespace-nowrap">
                                   Account Deleted
                                 </span>
                               )}
                             </p>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <p className="text-[11px] text-ink-mute flex items-center gap-1 font-mono">
-                                <UserCircle className="w-3 h-3" /> {u._id}
+                            <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                              <p className="text-[11px] text-ink-mute flex items-center gap-1 font-mono truncate max-w-[42vw] sm:max-w-none">
+                                <UserCircle className="w-3 h-3 shrink-0" /> <span className="truncate">{u._id}</span>
                               </p>
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-600/30 px-1.5 py-0.2">
                                 <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 240}
@@ -450,7 +450,7 @@ export default function UsersPage() {
                             type="button"
                             onClick={() => setDetailUser(u)}
                             title="View full user details"
-                            className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                            className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                           >
                             <Eye className="w-3.5 h-3.5" weight="bold" /> Details
                           </button>
@@ -458,7 +458,7 @@ export default function UsersPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenRestoreModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-emerald-700 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              className="inline-flex items-center gap-1 border-2 border-emerald-700 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
                               <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" /> Restore
                             </button>
@@ -466,7 +466,7 @@ export default function UsersPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenVipModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
                               <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
                             </button>
@@ -474,7 +474,7 @@ export default function UsersPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenVipModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
                               <CrownSimple className="w-3.5 h-3.5" weight="fill" /> Grant VIP
                             </button>
@@ -502,10 +502,10 @@ export default function UsersPage() {
       ) : (
         <>
           {/* Deletion Logs Toolbar */}
-          <div className="panel p-2.5 sm:p-4 print:hidden">
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <div className="flex-1 relative">
-                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3" />
+          <div className="panel p-[3vw] sm:p-4 print:hidden">
+            <div className="flex flex-col sm:flex-row gap-[2.5vw] sm:gap-3">
+              <div className="flex-1 min-w-0 relative">
+                <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search deletion logs by phone, user name, or reason..."
@@ -521,9 +521,9 @@ export default function UsersPage() {
           {delLoading ? (
             <TableSkeleton rows={6} cols={5} />
           ) : deletionLogs.length === 0 ? (
-            <div className="panel p-12 text-center">
+            <div className="panel p-[8vw] sm:p-12 text-center">
               <Trash className="w-8 h-8 text-paper-400 mx-auto mb-2" />
-              <p className="text-sm text-ink-mute font-medium">No account deletion logs recorded yet.</p>
+              <p className="text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink-mute font-medium">No account deletion logs recorded yet.</p>
             </div>
           ) : (
             <TableScroll className="anim">
@@ -542,11 +542,11 @@ export default function UsersPage() {
                     <tr key={log._id}>
                       <td>
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-rose-500/10 text-rose-600 border border-rose-500/30 flex items-center justify-center font-bold text-xs shrink-0">
+                          <div className="w-[8vw] h-[8vw] max-w-8 max-h-8 min-w-7 min-h-7 sm:w-8 sm:h-8 rounded-full bg-rose-500/10 text-rose-600 border border-rose-500/30 flex items-center justify-center font-bold text-xs shrink-0">
                             {(log.userName || 'U').charAt(0).toUpperCase()}
                           </div>
-                          <div>
-                            <p className="font-bold text-ink text-xs">{log.userName || BRAND.defaultUserName}</p>
+                          <div className="min-w-0">
+                            <p className="font-bold text-ink text-xs truncate max-w-[38vw] sm:max-w-none">{log.userName || BRAND.defaultUserName}</p>
                             <p className="font-mono text-xs text-ink-soft flex items-center gap-1">
                               <Phone className="w-3 h-3 text-flame-600" />
                               {log.phoneNumber}
@@ -554,7 +554,7 @@ export default function UsersPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-[280px]">
+                      <td className="max-w-[52vw] sm:max-w-[280px]">
                         <div className="bg-paper-100 p-2 border border-ink/20 rounded-[2px]">
                           <p className="font-bold text-ink text-xs flex items-start gap-1.5">
                             <Info className="w-3.5 h-3.5 text-flame-600 shrink-0 mt-0.5" />
@@ -656,16 +656,16 @@ export default function UsersPage() {
       {selectedPhotoUser && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 z-[110] flex items-center justify-center p-[3vw] bg-ink/80 backdrop-blur-sm animate-fade-in"
             onClick={() => setSelectedPhotoUser(null)}
           >
             <div
-              className="bg-paper-50 border-2 border-ink shadow-hard-lg max-w-sm w-full overflow-hidden animate-scale-up"
+              className="bg-paper-50 border-2 border-ink shadow-hard-lg max-w-sm w-[94vw] sm:w-full overflow-hidden animate-scale-up max-h-[95dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between p-3.5 border-b-2 border-ink bg-paper-100">
+              <div className="flex items-center justify-between gap-2 p-[3.5vw] sm:p-3.5 border-b-2 border-ink bg-paper-100">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display font-bold text-xs shrink-0">
+                  <div className="w-[8vw] h-[8vw] max-w-7 max-h-7 min-w-7 min-h-7 sm:w-7 sm:h-7 rounded-full bg-ink text-flame-400 border border-ink flex items-center justify-center font-display font-bold text-xs shrink-0">
                     {(selectedPhotoUser.name || 'U').substring(0, 1).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -680,22 +680,23 @@ export default function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedPhotoUser(null)}
-                  className="p-1 text-ink hover:bg-paper-200 border-2 border-transparent hover:border-ink transition-all"
+                  className="p-[2.4vw] sm:p-1 text-ink hover:bg-paper-200 border-2 border-transparent hover:border-ink transition-all shrink-0"
                   title="Close preview"
+                  aria-label="Close preview"
                 >
                   <X className="w-4 h-4" weight="bold" />
                 </button>
               </div>
 
-              <div className="p-3 bg-ink/5 flex items-center justify-center">
+              <div className="p-[3vw] sm:p-3 bg-ink/5 flex items-center justify-center">
                 <img
                   src={selectedPhotoUser.photo}
                   alt={selectedPhotoUser.name || 'User Profile Photo'}
-                  className="max-h-[60vh] max-w-full object-contain border-2 border-ink bg-ink shadow-hard-sm"
+                  className="max-h-[60dvh] max-w-full object-contain border-2 border-ink bg-ink shadow-hard-sm"
                 />
               </div>
 
-              <div className="p-2.5 bg-paper-100 border-t-2 border-ink flex items-center justify-between">
+              <div className="p-[3vw] sm:p-2.5 bg-paper-100 border-t-2 border-ink flex flex-wrap items-center justify-between gap-2">
                 <span className="label text-[9px]">Full Resolution Preview</span>
                 <a
                   href={selectedPhotoUser.photo}

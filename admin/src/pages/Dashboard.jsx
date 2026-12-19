@@ -109,9 +109,9 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="space-y-3.5 sm:space-y-6">
+    <div className="space-y-[4vw] sm:space-y-6">
       {/* Filter & Print Toolbar — hidden when printing */}
-      <div className="panel p-3 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 print:hidden">
+      <div className="panel p-[3.5vw] sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-[3vw] sm:gap-3 print:hidden">
         <DateFilterBar value={dateFilter} onChange={setDateFilter} compact className="flex-1" />
         <button
           type="button"
@@ -122,7 +122,7 @@ export default function Dashboard() {
         </button>
       </div>
 
-      <div id="page-print-area" className="space-y-3.5 sm:space-y-6">
+      <div id="page-print-area" className="space-y-[4vw] sm:space-y-6">
         <PrintHeader
           title="Platform Analytics Pulse"
           subtitle="Overview of users, templates, purchases, reports & telemetry"
@@ -137,15 +137,15 @@ export default function Dashboard() {
         <div className="relative overflow-hidden bg-ink border-2 border-ink shadow-hard-flame print:hidden">
         {/* Flame corner block */}
         <div className="absolute -right-10 -top-10 w-24 h-24 sm:w-36 sm:h-36 bg-flame-500 pointer-events-none" />
-        <div className="relative p-3.5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
+        <div className="relative p-[4vw] sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-[3vw] sm:gap-4">
+          <div className="min-w-0">
             <p className="label !text-flame-300 mb-0.5 sm:mb-1.5 text-[9px] sm:text-[10px]">Control Room · Live</p>
-            <h2 className="display text-lg sm:text-2xl text-paper-50 tracking-tight flex items-center gap-2">
+            <h2 className="display text-[clamp(16px,5vw,20px)] sm:text-2xl text-paper-50 tracking-tight flex items-center gap-2">
               Platform Analytics Pulse
             </h2>
-            <p className="text-xs sm:text-sm text-paper-100/70 mt-0.5 sm:mt-1">Users, purchases, templates & event telemetry — all in one glance.</p>
+            <p className="text-[clamp(11px,3.4vw,13px)] sm:text-sm text-paper-100/70 mt-0.5 sm:mt-1">Users, purchases, templates & event telemetry — all in one glance.</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 sm:gap-2 bg-flame-500 text-white border-2 border-ink px-2.5 py-1 sm:px-3.5 sm:py-2 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] shadow-hard-sm w-max">
+          <span className="inline-flex items-center gap-1.5 sm:gap-2 bg-flame-500 text-white border-2 border-ink px-2.5 py-1 sm:px-3.5 sm:py-2 font-mono text-[clamp(8px,2.5vw,10px)] sm:text-[10px] font-bold uppercase tracking-[0.16em] leading-snug shadow-hard-sm w-max max-w-full">
             <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-white animate-pulse-dot" />
             Operational · All systems live
           </span>
@@ -153,13 +153,13 @@ export default function Dashboard() {
       </div>
 
       {/* Main Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-[2.8vw] sm:gap-4 lg:gap-5">
         {cards.map((c) => (
-          <div key={c.label} className="panel panel-hover p-2.5 sm:p-5 flex items-start justify-between">
+          <div key={c.label} className="panel panel-hover p-[3vw] sm:p-5 flex items-start justify-between min-w-0">
             <div className="min-w-0 flex-1">
-              <p className="label text-[9px] sm:text-[10px] truncate">{c.label}</p>
-              <h3 className="display text-lg sm:text-2xl font-bold text-ink mt-0.5 sm:mt-1.5 truncate tabular-nums">{c.value}</h3>
-              <p className="text-[9px] sm:text-xs text-ink-mute font-medium mt-0.5 sm:mt-1.5 flex items-center gap-0.5 sm:gap-1 truncate">
+              <p className="label text-[clamp(8px,2.5vw,10px)] sm:text-[10px] truncate">{c.label}</p>
+              <h3 className="display text-[clamp(15px,5vw,20px)] sm:text-2xl font-bold text-ink mt-0.5 sm:mt-1.5 truncate tabular-nums">{c.value}</h3>
+              <p className="text-[clamp(8.5px,2.6vw,11px)] sm:text-xs text-ink-mute font-medium mt-0.5 sm:mt-1.5 flex items-center gap-0.5 sm:gap-1 truncate">
                 <CaretUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-glow-600 shrink-0" weight="bold" />
                 <span className="truncate">{c.caption}</span>
               </p>
@@ -172,31 +172,31 @@ export default function Dashboard() {
       </div>
 
       {/* Entity Sub-metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 lg:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-[2.8vw] sm:gap-3 lg:gap-4">
         {subCards.map((sc) => {
           const inner = (
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="w-7 h-7 sm:w-9 sm:h-9 bg-paper-100 border-2 border-ink flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-[2.2vw] sm:gap-3 min-w-0">
+              <div className="w-[8vw] h-[8vw] max-w-9 max-h-9 min-w-7 min-h-7 sm:w-9 sm:h-9 bg-paper-100 border-2 border-ink flex items-center justify-center shrink-0">
                 <sc.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${sc.color}`} weight="duotone" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-[10px] sm:text-[11px] text-ink-mute font-medium leading-tight truncate">{sc.label}</p>
+                <div className="flex items-center justify-between gap-1 min-w-0">
+                  <p className="text-[clamp(9px,2.8vw,11px)] sm:text-[11px] text-ink-mute font-medium leading-tight truncate">{sc.label}</p>
                   {sc.badge && (
-                    <span className="badge-amber text-[9px] px-1 py-0 font-bold shrink-0">{sc.badge}</span>
+                    <span className="badge-amber text-[8.5px] sm:text-[9px] px-1 py-0 font-bold shrink-0 whitespace-nowrap">{sc.badge}</span>
                   )}
                 </div>
-                <p className="text-base sm:text-lg font-bold text-ink tabular-nums">{sc.value}</p>
+                <p className="text-[clamp(14px,4.4vw,18px)] sm:text-lg font-bold text-ink tabular-nums truncate">{sc.value}</p>
               </div>
             </div>
           );
 
           return sc.href ? (
-            <Link key={sc.label} to={sc.href} className="panel panel-hover p-2.5 sm:p-4 block">
+            <Link key={sc.label} to={sc.href} className="panel panel-hover p-[3vw] sm:p-4 block min-w-0">
               {inner}
             </Link>
           ) : (
-            <div key={sc.label} className="panel panel-hover p-2.5 sm:p-4">
+            <div key={sc.label} className="panel panel-hover p-[3vw] sm:p-4 min-w-0">
               {inner}
             </div>
           );
@@ -204,26 +204,26 @@ export default function Dashboard() {
       </div>
 
       {/* Event Telemetry Activity Bar */}
-      <div className="panel p-3 sm:p-5">
-        <h3 className="display font-bold text-ink text-xs sm:text-sm flex items-center gap-2 mb-2.5 sm:mb-4">
-          <ChartLineUp className="w-4 h-4 sm:w-5 sm:h-5 text-glow-600" weight="duotone" /> Real-Time Event Telemetry
+      <div className="panel p-[3.5vw] sm:p-5">
+        <h3 className="display font-bold text-ink text-[clamp(11px,3.4vw,13px)] sm:text-sm flex items-center gap-2 mb-[3vw] sm:mb-4">
+          <ChartLineUp className="w-4 h-4 sm:w-5 sm:h-5 text-glow-600 shrink-0" weight="duotone" /> Real-Time Event Telemetry
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-[2.5vw] sm:gap-3">
           {telemetry.map((t) => (
-            <div key={t.label} className="bg-paper-100 border-2 border-ink/20 p-2 sm:p-3 flex items-center gap-2 sm:gap-3">
-              <t.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${t.color}`} weight="duotone" />
-              <div>
-                <p className="text-[9px] sm:text-[10px] text-ink-mute uppercase font-semibold">{t.label}</p>
-                <p className="text-sm sm:text-base font-bold text-ink tabular-nums">{t.value}</p>
+            <div key={t.label} className="bg-paper-100 border-2 border-ink/20 p-[2.6vw] sm:p-3 flex items-center gap-[2vw] sm:gap-3 min-w-0">
+              <t.icon className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${t.color}`} weight="duotone" />
+              <div className="min-w-0">
+                <p className="text-[clamp(8px,2.5vw,10px)] sm:text-[10px] text-ink-mute uppercase font-semibold leading-tight truncate">{t.label}</p>
+                <p className="text-[clamp(12px,3.8vw,15px)] sm:text-base font-bold text-ink tabular-nums truncate">{t.value}</p>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-[4vw] lg:gap-5">
         {/* Top templates */}
-        <div className="panel p-3.5 sm:p-6">
+        <div className="panel p-[4vw] sm:p-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3.5 sm:mb-5 gap-1 sm:gap-2">
             <h3 className="display font-bold text-ink text-sm sm:text-base flex items-center gap-2">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" weight="fill" /> Top Templates Overview
@@ -231,10 +231,10 @@ export default function Dashboard() {
             <span className="label text-[9px] sm:text-[10px]">By usage & views</span>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-[4.5vw] sm:space-y-4">
             {stats?.topTemplates?.map((t) => (
-              <div key={t._id} className="flex items-center justify-between gap-3 group">
-                <div className="flex items-center gap-3 min-w-0">
+              <div key={t._id} className="flex items-center justify-between gap-[3vw] sm:gap-3 group min-w-0">
+                <div className="flex items-center gap-[3vw] sm:gap-3 min-w-0">
                   <img
                     src={t.thumbnail || t.previewAsset || t.mainMedia || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80'}
                     alt={t.name}
@@ -242,23 +242,23 @@ export default function Dashboard() {
                       e.target.onerror = null;
                       e.target.src = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80';
                     }}
-                    className="w-11 h-14 object-cover border-2 border-ink/20 group-hover:border-flame-500 transition-colors"
+                    className="w-[11vw] h-[14vw] max-w-11 max-h-14 min-w-9 min-h-11 sm:w-11 sm:h-14 object-cover border-2 border-ink/20 group-hover:border-flame-500 transition-colors shrink-0"
                   />
                   <div className="min-w-0">
-                    <h4 className="text-sm font-semibold text-ink truncate">{t.name}</h4>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className={`badge ${t.accessType === 'free' ? 'badge-success' : 'badge-amber'}`}>
+                    <h4 className="text-[clamp(12px,3.6vw,14px)] sm:text-sm font-semibold text-ink truncate">{t.name}</h4>
+                    <div className="flex items-center gap-2 mt-1 min-w-0">
+                      <span className={`badge ${t.accessType === 'free' ? 'badge-success' : 'badge-amber'} shrink-0`}>
                         {t.accessType === 'free' ? 'Free' : t.accessType === 'vip' ? 'VIP' : `₹${t.price}`}
                       </span>
                       {t.categoryId?.name && (
-                        <span className="text-[10px] text-ink-mute">{t.categoryId.icon} {t.categoryId.name}</span>
+                        <span className="text-[10px] text-ink-mute truncate">{t.categoryId.icon} {t.categoryId.name}</span>
                       )}
                     </div>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-sm font-bold text-ink tabular-nums">{t.uses} <span className="text-[10px] font-medium text-ink-mute">uses</span></p>
-                  <p className="text-[11px] text-ink-mute tabular-nums">{t.views} views</p>
+                  <p className="text-[clamp(12px,3.6vw,14px)] sm:text-sm font-bold text-ink tabular-nums whitespace-nowrap">{t.uses} <span className="text-[10px] font-medium text-ink-mute">uses</span></p>
+                  <p className="text-[clamp(10px,3vw,11px)] sm:text-[11px] text-ink-mute tabular-nums whitespace-nowrap">{t.views} views</p>
                 </div>
               </div>
             ))}
@@ -266,7 +266,7 @@ export default function Dashboard() {
         </div>
 
         {/* Recent purchases */}
-        <div className="panel p-3.5 sm:p-6">
+        <div className="panel p-[4vw] sm:p-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3.5 sm:mb-5 gap-1 sm:gap-2">
             <h3 className="display font-bold text-ink text-sm sm:text-base flex items-center gap-2">
               <CrownSimple className="w-4 h-4 sm:w-5 sm:h-5 text-glow-600 shrink-0" weight="fill" /> Live Purchase Transactions
@@ -275,15 +275,15 @@ export default function Dashboard() {
           </div>
 
           {stats?.recentPurchases?.length === 0 ? (
-            <div className="py-12 text-center">
+            <div className="py-[10vw] sm:py-12 text-center">
               <CreditCard className="w-8 h-8 text-paper-400 mx-auto mb-2" />
               <p className="text-xs text-ink-mute">No purchases recorded yet.</p>
             </div>
           ) : (
             <div className="space-y-4">
               {stats?.recentPurchases?.map((p) => (
-                <div key={p._id} className="flex items-center justify-between gap-3 py-2 border-b border-paper-100 last:border-0">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div key={p._id} className="flex items-center justify-between gap-[3vw] sm:gap-3 py-2 border-b border-paper-100 last:border-0 min-w-0">
+                  <div className="flex items-center gap-[3vw] sm:gap-3 min-w-0">
                     {p.templateId ? (
                       <img
                         src={p.templateId?.thumbnail || p.finalAssetUrl || p.templateId?.previewAsset || p.templateId?.mainMedia || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80'}
@@ -292,15 +292,15 @@ export default function Dashboard() {
                           e.target.onerror = null;
                           e.target.src = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80';
                         }}
-                        className="w-11 h-11 object-cover border-2 border-ink/20 shrink-0"
+                        className="w-[11vw] h-[11vw] max-w-11 max-h-11 min-w-9 min-h-9 sm:w-11 sm:h-11 object-cover border-2 border-ink/20 shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 bg-ink border-2 border-ink flex items-center justify-center text-amber-400 shrink-0">
+                      <div className="w-[11vw] h-[11vw] max-w-11 max-h-11 min-w-9 min-h-9 sm:w-11 sm:h-11 bg-ink border-2 border-ink flex items-center justify-center text-amber-400 shrink-0">
                         <CrownSimple className="w-5 h-5" weight="fill" />
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h4 className="text-sm font-semibold text-ink truncate">
+                      <h4 className="text-[clamp(12px,3.6vw,14px)] sm:text-sm font-semibold text-ink truncate">
                         {p.userId?.name && p.userId.name !== 'Trial Name'
                           ? p.userId.name
                           : p.userId?.phoneNumber
@@ -324,30 +324,30 @@ export default function Dashboard() {
       </div>
 
       {/* Recent Issues & Feedbacks Section */}
-      <div className="panel p-3.5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3.5 sm:mb-5 gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-[2px] bg-amber-100 border-2 border-ink flex items-center justify-center text-amber-700 shrink-0 shadow-hard-sm">
+      <div className="panel p-[4vw] sm:p-6 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-[4vw] sm:mb-5 gap-[3vw] sm:gap-2">
+          <div className="flex items-center gap-[2.8vw] sm:gap-2.5 min-w-0">
+            <div className="w-[10vw] h-[10vw] max-w-9 max-h-9 min-w-8 min-h-8 sm:w-9 sm:h-9 rounded-[2px] bg-amber-100 border-2 border-ink flex items-center justify-center text-amber-700 shrink-0 shadow-hard-sm">
               <ChatDots className="w-5 h-5" weight="duotone" />
             </div>
-            <div>
-              <h3 className="display font-bold text-ink text-sm sm:text-base flex items-center gap-2">
+            <div className="min-w-0">
+              <h3 className="display font-bold text-ink text-[clamp(13px,4vw,15px)] sm:text-base flex flex-wrap items-center gap-2">
                 Recent Issues & Feedbacks
                 {metrics.pendingReports > 0 && (
-                  <span className="badge-amber text-[10px] py-0.5 px-2">
+                  <span className="badge-amber text-[9px] sm:text-[10px] py-0.5 px-2 whitespace-nowrap">
                     {metrics.pendingReports} Pending Review
                   </span>
                 )}
               </h3>
-              <p className="text-[11px] text-ink-mute">Live user feedback tickets, bug reports & support requests</p>
+              <p className="text-[clamp(10px,3vw,11px)] sm:text-[11px] text-ink-mute">Live user feedback tickets, bug reports & support requests</p>
             </div>
           </div>
           <Link
             to="/user-reports"
-            className="btn-secondary text-xs py-1.5 px-3 w-fit flex items-center gap-1.5"
+            className="btn-secondary text-[clamp(10px,3vw,12px)] sm:text-xs sm:py-1.5 px-3 w-fit max-w-full flex items-center gap-1.5"
           >
-            <span>Manage All Issues & Feedbacks ({metrics.totalReports || 0})</span>
-            <ArrowSquareOut className="w-3.5 h-3.5" />
+            <span className="truncate">Manage All Issues & Feedbacks ({metrics.totalReports || 0})</span>
+            <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" />
           </Link>
         </div>
 
@@ -357,7 +357,7 @@ export default function Dashboard() {
             <p className="text-xs text-ink-mute font-medium">No user issues or feedbacks submitted yet.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[3vw] sm:gap-3">
             {stats?.recentReports?.map((rep) => {
               const u = rep.userId;
               const isFeedback = rep.type === 'feedback';
@@ -367,7 +367,7 @@ export default function Dashboard() {
                 <Link
                   key={rep._id}
                   to="/user-reports"
-                  className="p-3.5 bg-white border-2 border-ink rounded-[2px] hover:border-flame-500 hover:shadow-hard-sm transition-all group flex flex-col justify-between"
+                  className="p-[4vw] sm:p-3.5 bg-white border-2 border-ink rounded-[2px] hover:border-flame-500 hover:shadow-hard-sm transition-all group flex flex-col justify-between min-w-0"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
