@@ -2,11 +2,16 @@ import axios from 'axios';
 import { BRAND } from '../config/brand';
 
 const getBaseUrl = () => {
-  return import.meta.env.VITE_API_URL || '';
+  const configured = import.meta.env.VITE_API_URL;
+  if (configured && String(configured).trim()) {
+    return String(configured).trim().replace(/\/+$/, '');
+  }
+  return '/api';
 };
 
 const API = axios.create({
   baseURL: getBaseUrl(),
+  timeout: 30000,
 });
 
 API.interceptors.request.use((config) => {

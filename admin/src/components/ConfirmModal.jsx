@@ -12,6 +12,7 @@ export default function ConfirmModal({
   loading = false,
   onConfirm,
   onClose,
+  children,
 }) {
   if (!isOpen) return null;
 
@@ -27,7 +28,9 @@ export default function ConfirmModal({
             {danger ? <Trash className="w-6 h-6" weight="duotone" /> : <Warning className="w-6 h-6" weight="duotone" />}
           </div>
           <h3 className="display text-[clamp(17px,5vw,20px)] sm:text-xl text-ink mb-1.5">{title}</h3>
-          <p className="text-[clamp(11px,3.4vw,12px)] sm:text-xs text-ink-mute mb-[5vw] sm:mb-6 leading-relaxed font-medium">{message}</p>
+          <p className="text-[clamp(11px,3.4vw,12px)] sm:text-xs text-ink-mute mb-[4vw] sm:mb-4 leading-relaxed font-medium">{message}</p>
+
+          {children ? <div className="mb-[4vw] sm:mb-5 text-left">{children}</div> : null}
 
           <div className="flex items-center gap-[3vw] sm:gap-3">
             <button

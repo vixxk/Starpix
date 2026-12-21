@@ -2,202 +2,362 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execSync } = require('child_process');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const sharp = require('sharp');
 const { v4: uuidv4 } = require('uuid');
-const { uploadToS3, getSignedDownloadUrl, saveLocally } = require('./s3Service');
+const {
+  uploadToS3WithKey,
+  uploadFilePathToS3WithKey,
+  getSignedDownloadUrl,
+  saveLocally,
+} = require('./s3Service');
 const { BRAND } = require('../config/brand');
+
+const execFileAsync = promisify(execFile);
 
 const CANVAS_WIDTH = 720;
 const CANVAS_HEIGHT = 1280;
 
-const MEDIA_CACHE_DIR = path.join(__dirname, '../../uploads/media-cache');
+const DEAD_CF_HOST = 'd3arutsevouzgm.cloudfront.net';
+const S3_CANONICAL_HOST = 'starpix-media-production.s3.ap-south-1.amazonaws.com';
+const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+const MEDIA_CACHE_DIR = path.join(UPLOADS_ROOT, 'media-cache');
+
 if (!fs.existsSync(MEDIA_CACHE_DIR)) {
   try {
     fs.mkdirSync(MEDIA_CACHE_DIR, { recursive: true });
-  } catch (e) {}
+  } catch (_) {}
 }
+
+// Bounded in-memory LRU caches to skip repeated disk reads & Sharp resizes
+const mediaBufferCache = new Map(); // key -> { buf, size }
+let mediaBufferCacheBytes = 0;
+const MAX_MEDIA_CACHE_BYTES = 64 * 1024 * 1024; // 64 MB
+const MAX_SINGLE_CACHE_ITEM = 8 * 1024 * 1024; // 8 MB (keep large videos on disk only)
+
+const resizedFooterCache = new Map(); // key -> Buffer
+const MAX_FOOTER_CACHE_ITEMS = 40;
+
+const lruGet = (map, key) => {
+  if (!map.has(key)) return undefined;
+  const val = map.get(key);
+  map.delete(key);
+  map.set(key, val);
+  return val;
+};
+
+const cacheMediaBuffer = (key, buf) => {
+  if (!buf || buf.length > MAX_SINGLE_CACHE_ITEM) return;
+  if (mediaBufferCache.has(key)) {
+    mediaBufferCacheBytes -= mediaBufferCache.get(key).size;
+    mediaBufferCache.delete(key);
+  }
+  while (mediaBufferCacheBytes + buf.length > MAX_MEDIA_CACHE_BYTES && mediaBufferCache.size > 0) {
+    const oldestKey = mediaBufferCache.keys().next().value;
+    mediaBufferCacheBytes -= mediaBufferCache.get(oldestKey).size;
+    mediaBufferCache.delete(oldestKey);
+  }
+  mediaBufferCache.set(key, { buf, size: buf.length });
+  mediaBufferCacheBytes += buf.length;
+};
+
+const cacheResizedFooter = (key, buf) => {
+  if (!buf) return;
+  if (resizedFooterCache.has(key)) {
+    resizedFooterCache.delete(key);
+  }
+  while (resizedFooterCache.size >= MAX_FOOTER_CACHE_ITEMS) {
+    const oldestKey = resizedFooterCache.keys().next().value;
+    resizedFooterCache.delete(oldestKey);
+  }
+  resizedFooterCache.set(key, buf);
+};
 
 function getCacheKey(url) {
   return crypto.createHash('sha256').update(String(url)).digest('hex');
 }
 
-/**
- * Extracts video dimensions (width, height) via ffprobe
- */
-function getVideoDimensions(filePath) {
-  if (!filePath || !fs.existsSync(filePath)) return null;
-  try {
-    const out = execSync(
-      `ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "${filePath}"`,
-      { timeout: 5000 }
-    ).toString().trim();
-    const parts = out.split('x');
-    if (parts.length === 2) {
-      return { width: parseInt(parts[0], 10), height: parseInt(parts[1], 10) };
+function normalizeRenderUrl(raw) {
+  if (!raw || typeof raw !== 'string') return raw;
+  let out = raw.trim();
+  if (out.includes('/api/uploads/proxy-image')) {
+    try {
+      const parsed = new URL(out, 'http://localhost');
+      const inner = parsed.searchParams.get('url');
+      if (inner) out = inner;
+    } catch (_) {}
+  }
+  if (out.includes(DEAD_CF_HOST)) {
+    out = out.replace(DEAD_CF_HOST, S3_CANONICAL_HOST);
+  }
+  return out;
+}
+
+function resolveLocalUploadPath(urlOrPath) {
+  if (!urlOrPath || typeof urlOrPath !== 'string') return null;
+  if (urlOrPath.includes('/uploads/')) {
+    const subPath = urlOrPath.substring(urlOrPath.indexOf('/uploads/') + '/uploads/'.length).split('?')[0];
+    const candidate = path.resolve(UPLOADS_ROOT, subPath);
+    if (candidate.startsWith(UPLOADS_ROOT + path.sep) && fs.existsSync(candidate)) {
+      return candidate;
     }
-  } catch (e) {}
+  }
   return null;
 }
 
-/**
- * Safely normalizes coordinate / dimension value.
- * Values > 3 are treated as 0-100 percentages (e.g. 100, 40).
- * Values <= 3 are treated as normalized coordinates (e.g. 0.5, 1.0, 1.01, 1.5).
- */
+function isValidMediaBytes(buf, contentType = '', expectedKind = 'any') {
+  if (!buf || buf.length < 16) return false;
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('text/html') || ct.includes('application/json') || ct.includes('text/plain')) {
+    return false;
+  }
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isGif = buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46;
+  const isWebp = buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP';
+  const isMp4 = buf.length > 12 && buf.slice(4, 8).toString() === 'ftyp';
+  const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+
+  if (expectedKind === 'image') {
+    return isJpeg || isPng || isGif || isWebp || ct.startsWith('image/');
+  }
+  if (expectedKind === 'video') {
+    return isMp4 || isWebm || ct.startsWith('video/');
+  }
+  return isJpeg || isPng || isGif || isWebp || isMp4 || isWebm || ct.startsWith('image/') || ct.startsWith('video/');
+}
+
+const isVideoMedia = (url) => {
+  if (!url || typeof url !== 'string') return false;
+  const clean = url.split('?')[0];
+  return Boolean(clean.match(/\.(mp4|webm|mov|m4v)$/i) || clean.includes('/video/'));
+};
+
 const parseNorm = (val, def) => {
   if (typeof val !== 'number' || isNaN(val)) return def;
   return val > 3 ? val / 100 : val;
 };
 
-/**
- * Checks whether a URL or path represents a video file
- */
-const isVideoMedia = (url) => {
-  if (!url || typeof url !== 'string') return false;
-  return Boolean(
-    url.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i) ||
-    url.includes('/video/') ||
-    url.includes('.mp4')
-  );
+const buildLocalPublicUrl = (folder, fileName, req = null) => {
+  let host = process.env.BASE_URL;
+  if (!host && req) {
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+    const hostHeader = req.headers['x-forwarded-host'] || req.get('host');
+    if (hostHeader) host = `${proto}://${hostHeader}`;
+  }
+  if (!host) {
+    host = process.env.PORT ? `http://localhost:${process.env.PORT}` : 'http://localhost:5000';
+  }
+  return `${host}/uploads/${folder}/${fileName}`;
 };
 
+async function fetchWithRetry(url, headers = {}, retries = 2) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+      if (res.ok) return res;
+      lastErr = new Error(`HTTP ${res.status}`);
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+        break;
+      }
+    } catch (err) {
+      clearTimeout(timeout);
+      lastErr = err;
+    }
+    if (attempt < retries) {
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  throw lastErr || new Error(`Failed to fetch ${url}`);
+}
+
 /**
- * Extracts video duration in seconds via ffprobe
+ * Single async ffprobe call returning width, height, duration, and audio presence in one subprocess.
  */
-function getVideoDuration(filePath) {
-  if (!filePath || !fs.existsSync(filePath)) return null;
+async function probeMediaInfo(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return { width: 0, height: 0, duration: null, hasAudio: false };
+  }
   try {
-    const out = execSync(
-      `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${filePath}"`,
+    const { stdout } = await execFileAsync(
+      'ffprobe',
+      [
+        '-v', 'error',
+        '-print_format', 'json',
+        '-show_format',
+        '-show_streams',
+        filePath,
+      ],
       { timeout: 10000 }
-    ).toString().trim();
-    const num = parseFloat(out);
-    return !isNaN(num) && num > 0 ? num : null;
-  } catch (e) {
-    return null;
+    );
+    const data = JSON.parse(stdout || '{}');
+    const streams = Array.isArray(data.streams) ? data.streams : [];
+    const videoStream = streams.find((s) => s.codec_type === 'video');
+    const audioStream = streams.find((s) => s.codec_type === 'audio');
+    const durRaw = parseFloat(data?.format?.duration || videoStream?.duration || '');
+    return {
+      width: videoStream?.width ? Number(videoStream.width) : 0,
+      height: videoStream?.height ? Number(videoStream.height) : 0,
+      duration: !isNaN(durRaw) && durRaw > 0 ? durRaw : null,
+      hasAudio: Boolean(audioStream),
+    };
+  } catch (_) {
+    return { width: 0, height: 0, duration: null, hasAudio: false };
   }
 }
 
 /**
- * Checks whether a media file contains an audio stream
- */
-function hasAudioStream(filePath) {
-  if (!filePath || !fs.existsSync(filePath)) return false;
-  try {
-    const out = execSync(
-      `ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 "${filePath}"`,
-      { timeout: 10000 }
-    ).toString().trim();
-    return Boolean(out && out.length > 0);
-  } catch (e) {
-    return false;
-  }
-}
-
-/**
- * Downloads a remote URL or resolves a local file to a temp file path,
- * using persistent disk cache for repeated remote template assets.
+ * Resolves a remote URL, data URI, or local path into a temp file path (using persistent disk cache).
  */
 async function downloadToTemp(urlOrPath, tempDir, prefix = 'media') {
   if (!urlOrPath) return null;
+  const normalized = normalizeRenderUrl(urlOrPath);
 
-  const extMatch = typeof urlOrPath === 'string' ? urlOrPath.match(/\.([a-zA-Z0-9]+)(\?.*)?$/) : null;
+  const extMatch = typeof normalized === 'string' ? normalized.split('?')[0].match(/\.([a-zA-Z0-9]+)$/) : null;
   const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '.tmp';
   const destPath = path.join(tempDir, `${prefix}_${uuidv4()}${ext}`);
 
-  if (urlOrPath.startsWith('http://') || urlOrPath.startsWith('https://')) {
-    const cacheKey = getCacheKey(urlOrPath);
+  const localUpload = resolveLocalUploadPath(normalized);
+  if (localUpload) {
+    // Return local disk path directly (zero copy for read-only FFmpeg/Sharp inputs!)
+    return { path: localUpload, isTemp: false };
+  }
+
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+    const cacheKey = getCacheKey(normalized);
     const cachedFilePath = path.join(MEDIA_CACHE_DIR, `${cacheKey}${ext}`);
 
     if (fs.existsSync(cachedFilePath) && fs.statSync(cachedFilePath).size > 0) {
-      try {
-        fs.copyFileSync(cachedFilePath, destPath);
-        return destPath;
-      } catch (cErr) {}
+      // Return cached disk file directly (zero copy!)
+      return { path: cachedFilePath, isTemp: false };
     }
 
-    const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': BRAND.renderUserAgent },
-    });
-    if (!res.ok) throw new Error(`Failed to fetch media from ${urlOrPath}: status ${res.status}`);
+    const res = await fetchWithRetry(normalized, { 'User-Agent': BRAND.renderUserAgent }, 2);
+    const contentType = res.headers.get('content-type') || '';
     const arrayBuf = await res.arrayBuffer();
     const buf = Buffer.from(arrayBuf);
-    fs.writeFileSync(destPath, buf);
+    if (!isValidMediaBytes(buf, contentType)) {
+      throw new Error(`Invalid media received from ${normalized} (content-type: ${contentType})`);
+    }
 
-    // Save to persistent cache so subsequent renders avoid re-downloading
+    // Write atomically to persistent cache and return it directly
     try {
-      fs.writeFileSync(cachedFilePath, buf);
-    } catch (cErr) {}
-
-    return destPath;
+      const tmpCache = `${cachedFilePath}.${uuidv4()}.tmp`;
+      fs.writeFileSync(tmpCache, buf);
+      fs.renameSync(tmpCache, cachedFilePath);
+      return { path: cachedFilePath, isTemp: false };
+    } catch (_) {
+      fs.writeFileSync(destPath, buf);
+      return { path: destPath, isTemp: true };
+    }
   }
 
-  // Handle data URI
-  if (urlOrPath.startsWith('data:')) {
-    const base64Data = urlOrPath.split(',')[1];
+  if (normalized.startsWith('data:')) {
+    const base64Data = normalized.split(',')[1];
+    if (!base64Data) return null;
     fs.writeFileSync(destPath, Buffer.from(base64Data, 'base64'));
-    return destPath;
+    return { path: destPath, isTemp: true };
   }
 
-  // Handle local filesystem path
-  if (fs.existsSync(urlOrPath)) {
-    fs.copyFileSync(urlOrPath, destPath);
-    return destPath;
+  if (!normalized.startsWith('file://') && !normalized.startsWith('content://') && fs.existsSync(normalized)) {
+    return { path: normalized, isTemp: false };
   }
 
   return null;
 }
 
 /**
- * Reads a media source (URL, base64, or local path) into a Buffer,
- * utilizing cache for remote template media.
+ * Reads a media source into a Buffer using LRU memory cache + validated disk cache.
  */
-async function getMediaBuffer(urlOrPath) {
+async function getMediaBuffer(urlOrPath, expectedKind = 'image') {
   if (!urlOrPath) return null;
   if (Buffer.isBuffer(urlOrPath)) return urlOrPath;
+  const normalized = normalizeRenderUrl(urlOrPath);
 
-  if (urlOrPath.startsWith('http://') || urlOrPath.startsWith('https://')) {
-    const extMatch = typeof urlOrPath === 'string' ? urlOrPath.match(/\.([a-zA-Z0-9]+)(\?.*)?$/) : null;
+  if (normalized.startsWith('data:')) {
+    const base64Data = normalized.split(',')[1];
+    if (!base64Data) return null;
+    const buf = Buffer.from(base64Data, 'base64');
+    return isValidMediaBytes(buf, normalized.slice(5).split(';')[0], expectedKind) ? buf : null;
+  }
+
+  const memKey = `${expectedKind}::${normalized}`;
+  const memHit = lruGet(mediaBufferCache, memKey);
+  if (memHit?.buf) {
+    return memHit.buf;
+  }
+
+  const localUpload = resolveLocalUploadPath(normalized);
+  if (localUpload) {
+    try {
+      const buf = fs.readFileSync(localUpload);
+      if (isValidMediaBytes(buf, '', expectedKind)) {
+        cacheMediaBuffer(memKey, buf);
+        return buf;
+      }
+    } catch (e) {
+      console.warn('[Renderer] Local upload read error:', e.message);
+    }
+  }
+
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+    const extMatch = typeof normalized === 'string' ? normalized.split('?')[0].match(/\.([a-zA-Z0-9]+)$/) : null;
     const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '.tmp';
-    const cacheKey = getCacheKey(urlOrPath);
+    const cacheKey = getCacheKey(normalized);
     const cachedFilePath = path.join(MEDIA_CACHE_DIR, `${cacheKey}${ext}`);
 
     if (fs.existsSync(cachedFilePath) && fs.statSync(cachedFilePath).size > 0) {
       try {
-        return fs.readFileSync(cachedFilePath);
-      } catch (cErr) {}
+        const cachedBuf = fs.readFileSync(cachedFilePath);
+        if (isValidMediaBytes(cachedBuf, '', expectedKind)) {
+          cacheMediaBuffer(memKey, cachedBuf);
+          return cachedBuf;
+        }
+        fs.unlinkSync(cachedFilePath);
+      } catch (_) {}
     }
 
-    const res = await fetch(urlOrPath, {
-      headers: { 'User-Agent': BRAND.renderUserAgent },
-    });
-    if (!res.ok) return null;
-    const arrayBuf = await res.arrayBuffer();
-    const buf = Buffer.from(arrayBuf);
-
     try {
-      fs.writeFileSync(cachedFilePath, buf);
-    } catch (cErr) {}
+      const res = await fetchWithRetry(normalized, { 'User-Agent': BRAND.renderUserAgent }, 2);
+      const contentType = res.headers.get('content-type') || '';
+      const arrayBuf = await res.arrayBuffer();
+      const buf = Buffer.from(arrayBuf);
+      if (!isValidMediaBytes(buf, contentType, expectedKind)) {
+        console.warn(`[Renderer] Rejected invalid ${expectedKind} from ${normalized} (ct=${contentType}, bytes=${buf.length})`);
+        return null;
+      }
 
-    return buf;
+      try {
+        const tmpCache = `${cachedFilePath}.${uuidv4()}.tmp`;
+        fs.writeFileSync(tmpCache, buf);
+        fs.renameSync(tmpCache, cachedFilePath);
+      } catch (_) {}
+      cacheMediaBuffer(memKey, buf);
+      return buf;
+    } catch (fetchErr) {
+      console.warn(`[Renderer] Failed to fetch ${expectedKind} from ${normalized}: ${fetchErr.message}`);
+      return null;
+    }
   }
 
-  if (urlOrPath.startsWith('data:')) {
-    const base64Data = urlOrPath.split(',')[1];
-    return Buffer.from(base64Data, 'base64');
-  }
-
-  if (fs.existsSync(urlOrPath)) {
-    return fs.readFileSync(urlOrPath);
+  if (!normalized.startsWith('file://') && !normalized.startsWith('content://') && fs.existsSync(normalized)) {
+    try {
+      const buf = fs.readFileSync(normalized);
+      if (isValidMediaBytes(buf, '', expectedKind)) {
+        cacheMediaBuffer(memKey, buf);
+        return buf;
+      }
+    } catch (_) {}
   }
 
   return null;
 }
 
-/**
- * Generates an SVG clipping mask matching the mobile app's ShapeClippedPhoto
- */
 function getShapeMaskSvg(shape, w, h) {
   const minDim = Math.min(w, h);
   const heartPoints = `${w * 0.5},${h * 0.15} ${w * 0.65},0 ${w * 0.85},0 ${w},${h * 0.15} ${w},${h * 0.35} ${w * 0.5},${h * 0.90} 0,${h * 0.35} 0,${h * 0.15} ${w * 0.15},0 ${w * 0.35},0`;
@@ -208,9 +368,10 @@ function getShapeMaskSvg(shape, w, h) {
   switch (String(shape || '').toLowerCase()) {
     case 'circle':
       return `<circle cx="${w / 2}" cy="${h / 2}" r="${minDim / 2}" fill="#fff" />`;
-    case 'rounded':
+    case 'rounded': {
       const r = minDim * 0.2;
       return `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ry="${r}" fill="#fff" />`;
+    }
     case 'diamond':
       return `<polygon points="${diamondPoints}" fill="#fff" />`;
     case 'hexagon':
@@ -225,9 +386,6 @@ function getShapeMaskSvg(shape, w, h) {
   }
 }
 
-/**
- * Generates outer white border stroke matching the mobile app's ShapeClippedPhoto renderStrokeShape
- */
 function getShapeStrokeSvg(shape, w, h, strokeWidth = 3) {
   const minDim = Math.min(w, h);
   const halfStroke = strokeWidth / 2;
@@ -239,9 +397,10 @@ function getShapeStrokeSvg(shape, w, h, strokeWidth = 3) {
   switch (String(shape || '').toLowerCase()) {
     case 'circle':
       return `<circle cx="${w / 2}" cy="${h / 2}" r="${minDim / 2 - halfStroke}" stroke="#FFFFFF" stroke-width="${strokeWidth}" fill="none" />`;
-    case 'rounded':
+    case 'rounded': {
       const r = minDim * 0.2;
       return `<rect x="${halfStroke}" y="${halfStroke}" width="${w - strokeWidth}" height="${h - strokeWidth}" rx="${r}" ry="${r}" stroke="#FFFFFF" stroke-width="${strokeWidth}" fill="none" />`;
+    }
     case 'diamond':
       return `<polygon points="${diamondPoints}" stroke="#FFFFFF" stroke-width="${strokeWidth}" fill="none" />`;
     case 'hexagon':
@@ -256,9 +415,6 @@ function getShapeStrokeSvg(shape, w, h, strokeWidth = 3) {
   }
 }
 
-/**
- * Escapes special XML characters for SVG text
- */
 function escapeXml(unsafe) {
   if (!unsafe) return '';
   return String(unsafe).replace(/[<>&'"]/g, (c) => {
@@ -266,135 +422,79 @@ function escapeXml(unsafe) {
       case '<': return '&lt;';
       case '>': return '&gt;';
       case '&': return '&amp;';
-      case '\'': return '&apos;';
+      case "'": return '&apos;';
       case '"': return '&quot;';
+      default: return c;
     }
   });
 }
 
-/**
- * Creates the shaped user photo buffer using Sharp with exact shape, crisp white stroke border,
- * and default avatar placeholder if no user photo was provided.
- */
 async function processUserPhoto(photoBuffer, w, h, shape = 'rectangle') {
-  const minDim = Math.min(w, h);
+  if (!photoBuffer) return null;
   const strokeSvg = getShapeStrokeSvg(shape, w, h, 3);
   const maskSvg = getShapeMaskSvg(shape, w, h);
 
-  if (!photoBuffer) {
-    return null;
-  }
-
   try {
+    const maskBuffer = Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${maskSvg}</svg>`);
+    const borderBuffer = Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${strokeSvg}</svg>`);
+
     const resizedPhoto = await sharp(photoBuffer)
+      .rotate()
+      .toColorspace('srgb')
       .resize(w, h, { fit: 'cover', position: 'center' })
       .ensureAlpha()
       .toBuffer();
 
-    const maskBuffer = Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${maskSvg}</svg>`);
-    const borderBuffer = Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${strokeSvg}</svg>`);
-
-    const shapedPhoto = await sharp(resizedPhoto)
+    return await sharp(resizedPhoto)
       .composite([
         { input: maskBuffer, blend: 'dest-in' },
         { input: borderBuffer, blend: 'over' },
       ])
-      .png()
+      .png({ compressionLevel: 1 })
       .toBuffer();
-
-    return shapedPhoto;
   } catch (err) {
     console.error('[Renderer] Error shaping user photo:', err.message);
     return null;
   }
 }
 
-/**
- * Generates SVG buffer for User Name text layer matching mobile text rendering with drop shadow
- */
 function generateTextSvg(text, x, y, width, height, fontSize, fontColor = '#FFFFFF', textAlign = 'center', fontWeight = 'bold') {
   if (!text || !text.trim()) return null;
 
   const trimmedText = text.trim();
   const escapedText = escapeXml(trimmedText);
-
-  // Auto-fit font size if text exceeds width (clamped to realistic canvas limits)
-  let effFontSize = fontSize;
-  const approxTextWidth = trimmedText.length * fontSize * 0.58;
-  const renderWidth = Math.min(CANVAS_WIDTH, Math.max(100, width));
-  if (approxTextWidth > renderWidth && renderWidth > 0) {
-    effFontSize = Math.max(16, Math.floor((renderWidth / approxTextWidth) * fontSize));
-  }
+  const safeFontSize = Math.max(18, Math.round(fontSize || 28));
+  const safeColor = fontColor || '#111827';
+  const safeWeight = fontWeight || 'bold';
 
   let anchor = 'middle';
   let textX = x + width / 2;
-
   if (textAlign === 'left') {
     anchor = 'start';
-    textX = x;
-    if (textX < 20) textX = 20;
-    if (textX > CANVAS_WIDTH - 100) textX = Math.round(0.1 * CANVAS_WIDTH);
+    textX = x + 6;
   } else if (textAlign === 'right') {
     anchor = 'end';
-    textX = x + width;
-    if (textX > CANVAS_WIDTH - 20) textX = CANVAS_WIDTH - 20;
-    if (textX < 100) textX = Math.round(0.9 * CANVAS_WIDTH);
-  } else {
-    if (textX < 50 || textX > CANVAS_WIDTH - 50) {
-      textX = CANVAS_WIDTH / 2;
-    }
+    textX = x + width - 6;
   }
+  const textY = y + height / 2 + safeFontSize * 0.34;
 
-  const textY = Math.round(y + height / 2 + effFontSize * 0.35);
-
-  const isDarkColor = Boolean(
-    fontColor &&
-    (fontColor.toLowerCase() === '#000000' ||
-     fontColor.toLowerCase() === '#000' ||
-     fontColor.toLowerCase() === 'black' ||
-     fontColor.toLowerCase() === '#111827' ||
-     fontColor.toLowerCase() === '#1e293b')
+  const isDark = ['#000000', '#000', 'black', '#111827', '#1a1a1a', '#1e293b'].includes(
+    String(safeColor).toLowerCase()
   );
 
-  const shadowFilter = isDarkColor
+  const shadowEl = isDark
     ? ''
-    : `
-      <defs>
-        <filter id="textShadow" x="-30%" y="-30%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.95" />
-        </filter>
-      </defs>`;
+    : `<text x="${textX}" y="${textY + 2}" font-family="Noto Sans, Poppins, DejaVu Sans, Arial, sans-serif" font-size="${safeFontSize}" font-weight="${safeWeight}" text-anchor="${anchor}" fill="rgba(0,0,0,0.65)">${escapedText}</text>`;
 
-  const filterAttr = isDarkColor ? '' : 'filter="url(#textShadow)"';
-
-  const svgContent = `
-    <svg width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-      ${shadowFilter}
-      <text
-        x="${textX}"
-        y="${textY}"
-        font-family="sans-serif"
-        font-size="${effFontSize}"
-        font-weight="${fontWeight}"
-        fill="${fontColor}"
-        text-anchor="${anchor}"
-        ${filterAttr}
-      >
-        ${escapedText}
-      </text>
-    </svg>
-  `;
-
-  return Buffer.from(svgContent);
+  const svg = `<svg width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" xmlns="http://www.w3.org/2000/svg">
+    ${shadowEl}
+    <text x="${textX}" y="${textY}" font-family="Noto Sans, Poppins, DejaVu Sans, Arial, sans-serif" font-size="${safeFontSize}" font-weight="${safeWeight}" text-anchor="${anchor}" fill="${safeColor}">${escapedText}</text>
+  </svg>`;
+  return Buffer.from(svg);
 }
 
-/**
- * Safely adds a buffer to the sharp composites list by clamping and cropping to canvas bounds [0, 0, CANVAS_WIDTH, CANVAS_HEIGHT].
- * Prevents Sharp from failing with "Image to composite must have same dimensions or smaller" or when left/top are negative.
- */
 async function safeAddComposite(composites, inputBuffer, targetLeft, targetTop, targetWidth, targetHeight) {
-  if (!inputBuffer || targetWidth <= 0 || targetHeight <= 0) return;
-
+  if (!inputBuffer) return;
   const srcLeft = Math.max(0, -targetLeft);
   const srcTop = Math.max(0, -targetTop);
   const dstLeft = Math.max(0, targetLeft);
@@ -409,48 +509,52 @@ async function safeAddComposite(composites, inputBuffer, targetLeft, targetTop, 
         .extract({ left: srcLeft, top: srcTop, width: cropW, height: cropH })
         .toBuffer();
     }
-    composites.push({
-      input: finalBuf,
-      left: dstLeft,
-      top: dstTop,
-    });
+    composites.push({ input: finalBuf, left: dstLeft, top: dstTop });
   }
 }
 
-/**
- * Builds the composite transparent overlay PNG (containing shaped photo, text layer, and static footer if image)
- */
+async function getResizedFooterBuffer(footerUrl, footerBuffer, footerRect) {
+  const key = `${footerUrl}::${footerRect.width}x${footerRect.height}::${footerRect.fit}`;
+  const cached = lruGet(resizedFooterCache, key);
+  if (cached) return cached;
+
+  const resized = await sharp(footerBuffer)
+    .resize(footerRect.width, footerRect.height, {
+      fit: footerRect.fit === 'fill' ? 'fill' : footerRect.fit === 'cover' ? 'cover' : 'contain',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+
+  cacheResizedFooter(key, resized);
+  return resized;
+}
+
 async function buildOverlayPng({
   photoBuffer,
   photoLayer,
   userNameText,
   effectiveTextLayer,
+  footerUrl,
   imageFooterBuffer,
   footerRect,
   photoTransform,
   nameTransform,
+  fastPng = true,
 }) {
   const composites = [];
 
-  // 1. Static Image Footer (zIndex 10)
   if (imageFooterBuffer && footerRect) {
     try {
-      const resizedFooter = await sharp(imageFooterBuffer)
-        .resize(footerRect.width, footerRect.height, {
-          fit: footerRect.fit === 'fill' ? 'fill' : (footerRect.fit === 'cover' ? 'cover' : 'contain'),
-          background: { r: 0, g: 0, b: 0, alpha: 0 },
-        })
-        .png()
-        .toBuffer();
-
+      const resizedFooter = await getResizedFooterBuffer(footerUrl || 'inline', imageFooterBuffer, footerRect);
       await safeAddComposite(composites, resizedFooter, footerRect.left, footerRect.top, footerRect.width, footerRect.height);
     } catch (e) {
       console.warn('[Renderer] Error preparing image footer:', e.message);
     }
   }
 
-  // 2. Shaped User Photo with White Border (zIndex 15)
-  if (photoLayer) {
+  let shapedPhotoApplied = false;
+  if (photoLayer && photoBuffer) {
     const scale = photoTransform?.scale || 1;
     const isCircle = (photoLayer.shape || 'circle') === 'circle';
     let photoW = Math.max(40, Math.round(photoLayer.width * CANVAS_WIDTH * scale));
@@ -463,16 +567,15 @@ async function buildOverlayPng({
     const photoLeft = Math.round(photoLayer.x * CANVAS_WIDTH - photoW / 2 + (photoTransform?.offsetX || 0));
     const photoTop = Math.round(photoLayer.y * CANVAS_HEIGHT - photoH / 2 + (photoTransform?.offsetY || 0));
 
-    // Only process if photo is on-screen
-    if (photoLeft < CANVAS_WIDTH && photoTop < CANVAS_HEIGHT && (photoLeft + photoW) > 0 && (photoTop + photoH) > 0) {
+    if (photoLeft < CANVAS_WIDTH && photoTop < CANVAS_HEIGHT && photoLeft + photoW > 0 && photoTop + photoH > 0) {
       const shaped = await processUserPhoto(photoBuffer, photoW, photoH, photoLayer.shape || 'rectangle');
       if (shaped) {
         await safeAddComposite(composites, shaped, photoLeft, photoTop, photoW, photoH);
+        shapedPhotoApplied = true;
       }
     }
   }
 
-  // 3. User Name Text (zIndex 20)
   if (userNameText && effectiveTextLayer) {
     const fontSizeScale = nameTransform?.fontSizeScale || 1;
     const effWidth = Math.round((effectiveTextLayer.width || 0.6) * CANVAS_WIDTH);
@@ -492,34 +595,57 @@ async function buildOverlayPng({
       effectiveTextLayer.textAlign || 'center',
       effectiveTextLayer.fontWeight || 'bold'
     );
-
     if (textSvgBuf) {
-      composites.push({
-        input: textSvgBuf,
-        left: 0,
-        top: 0,
-      });
+      composites.push({ input: textSvgBuf, left: 0, top: 0 });
     }
   }
 
   if (composites.length === 0) {
-    return null;
+    return { buffer: null, shapedPhotoApplied };
   }
 
-  const baseTransparent = sharp({
+  const buffer = await sharp({
     create: {
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       channels: 4,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
-  });
+  })
+    .composite(composites)
+    .png({ compressionLevel: fastPng ? 1 : 6 })
+    .toBuffer();
 
-  return await baseTransparent.composite(composites).png().toBuffer();
+  return { buffer, shapedPhotoApplied };
 }
 
 /**
- * Main rendering method to composite full personalized template video or image
+ * Persists a rendered video file from tempDir to local uploads with zero RAM read,
+ * and triggers a non-blocking stream upload to S3.
+ */
+function persistRenderedVideoFile(outputVideoPath, req) {
+  const fileName = `status_${Date.now()}_${uuidv4().slice(0, 8)}.mp4`;
+  const uploadsDir = path.join(UPLOADS_ROOT, 'user-creations');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  const finalDiskPath = path.join(uploadsDir, fileName);
+  try {
+    fs.renameSync(outputVideoPath, finalDiskPath);
+  } catch (_) {
+    fs.copyFileSync(outputVideoPath, finalDiskPath);
+  }
+
+  const localUrl = buildLocalPublicUrl('user-creations', fileName, req);
+  // Async stream to S3 (never blocks response and never loads video into Node RAM)
+  uploadFilePathToS3WithKey(finalDiskPath, fileName, 'video/mp4', 'user-creations', req).catch((e) => {
+    console.warn('[Renderer] Background S3 video upload notice:', e.message);
+  });
+  return localUrl;
+}
+
+/**
+ * Main non-blocking rendering pipeline for personalized and clean status templates.
  */
 async function renderPersonalizedTemplate({
   template,
@@ -533,17 +659,37 @@ async function renderPersonalizedTemplate({
   req = null,
 }) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), BRAND.tmpRenderPrefix));
-  const tempFilesToClean = [tempDir];
 
   try {
-    const effectiveWithPersonalization = withPersonalization !== false && req?.body?.withPersonalization !== false && req?.query?.withPersonalization !== 'false';
+    const effectiveWithPersonalization =
+      withPersonalization !== false &&
+      req?.body?.withPersonalization !== false &&
+      req?.query?.withPersonalization !== 'false';
 
-    // 1. Identify active footer
+    const rawBgImage =
+      (template.canvasConfig && template.canvasConfig.backgroundImage) ||
+      template.mainMedia ||
+      template.previewAsset ||
+      template.thumbnail;
+    const canonicalBgUrl = normalizeRenderUrl(rawBgImage);
+
+    // Fast-path 1: clean unpersonalized download — return canonical URL immediately (0ms render, CDN-cacheable!)
+    if (!effectiveWithPersonalization) {
+      const isVid = Boolean(template.type === 'video' || isVideoMedia(canonicalBgUrl));
+      return {
+        downloadUrl: canonicalBgUrl,
+        isVideo: isVid,
+        format: isVid ? 'mp4' : 'jpg',
+        photoRequested: false,
+        photoApplied: false,
+        photoMissing: false,
+      };
+    }
+
+    // 1. Resolve active footer
     const templateFooters = template.footers || [];
     let activeFooter = null;
-
     const isNoneFooter =
-      !effectiveWithPersonalization ||
       selectedFooter === 'none' ||
       selectedFooter === null ||
       selectedFooter === false ||
@@ -588,398 +734,326 @@ async function renderPersonalizedTemplate({
           const fIdxStr = `footer${idx + 1}`;
           return fid === norm || fname === norm || fIdxStr === norm || String(idx) === norm;
         });
-
         if (found) {
           activeFooter = typeof found.toObject === 'function' ? found.toObject() : { ...found };
         }
       }
     }
 
-    // Default to first footer if personalization is enabled but activeFooter wasn't resolved
     if (!isNoneFooter && !activeFooter && templateFooters.length > 0) {
       const firstF = templateFooters[0];
       activeFooter = typeof firstF.toObject === 'function' ? firstF.toObject() : { ...firstF };
     }
 
     const rawFooterAsset = activeFooter ? (activeFooter.videoAsset || activeFooter.asset || activeFooter.imageUrl) : null;
-    const hasFooterToRender = Boolean(activeFooter && rawFooterAsset);
+    const footerAssetUrl = rawFooterAsset ? normalizeRenderUrl(rawFooterAsset) : null;
+    const hasFooterToRender = Boolean(activeFooter && footerAssetUrl);
+    const isBaseVideo = Boolean(template.type === 'video' || isVideoMedia(canonicalBgUrl));
+    const isFooterVideo = Boolean(footerAssetUrl && (activeFooter?.type === 'video' || isVideoMedia(footerAssetUrl)));
+    const isOutputVideo = isBaseVideo || isFooterVideo;
 
-    // Fast-path: If no footer is selected and personalization is not chosen, return clean template directly
-    if (!hasFooterToRender && !effectiveWithPersonalization) {
-      const rawBgImage = (template.canvasConfig && template.canvasConfig.backgroundImage) || template.mainMedia || template.previewAsset || template.thumbnail;
-      const isVid = Boolean(template.type === 'video' || isVideoMedia(rawBgImage));
-      const downloadUrl = await getSignedDownloadUrl(rawBgImage, 300);
-      return {
-        downloadUrl: downloadUrl || rawBgImage,
-        isVideo: isVid,
-        format: isVid ? 'mp4' : 'jpg',
-      };
+    // 2. Fetch photo, base media, and footer IN PARALLEL for minimum latency!
+    const photoRequested = Boolean(userPhotoUri && typeof userPhotoUri === 'string' && userPhotoUri.trim() !== '');
+    const [photoBuffer, baseMediaInfo, footerAssetData] = await Promise.all([
+      photoRequested ? getMediaBuffer(userPhotoUri, 'image') : Promise.resolve(null),
+      isOutputVideo ? downloadToTemp(canonicalBgUrl, tempDir, 'base') : getMediaBuffer(canonicalBgUrl, 'image'),
+      hasFooterToRender
+        ? (isFooterVideo ? downloadToTemp(footerAssetUrl, tempDir, 'foot_vid') : getMediaBuffer(footerAssetUrl, 'image'))
+        : Promise.resolve(null),
+    ]);
+
+    if (photoRequested && !photoBuffer) {
+      console.warn('[Renderer] User photo requested but could not be loaded/validated:', String(userPhotoUri).slice(0, 120));
     }
 
-    // 2. Identify Layers from CanvasConfig & Active Footer
-    let photoBuffer = null;
-    if (effectiveWithPersonalization && userPhotoUri && typeof userPhotoUri === 'string' && userPhotoUri.trim() !== '') {
-      photoBuffer = await getMediaBuffer(userPhotoUri);
-    }
-
+    // 3. Resolve photo & text layer geometry
     const canvasConfig = template.canvasConfig || {};
     const canvasLayers = canvasConfig.layers || [];
-
     const basePhotoLayer = canvasLayers.find((l) => l.type === 'photo');
     const footerPhotoPos = activeFooter?.userPhotoPosition;
     const footerPhotoShape = activeFooter?.userPhotoShape || activeFooter?.shape || footerPhotoPos?.shape;
 
     let effectivePhotoLayer = null;
-    if (effectiveWithPersonalization && photoBuffer) {
-      const rawX = footerPhotoPos?.x !== undefined ? footerPhotoPos.x : basePhotoLayer?.x;
-      const rawY = footerPhotoPos?.y !== undefined ? footerPhotoPos.y : basePhotoLayer?.y;
-      const rawW = footerPhotoPos?.width !== undefined ? footerPhotoPos.width : basePhotoLayer?.width;
-      const rawH = footerPhotoPos?.height !== undefined ? footerPhotoPos.height : basePhotoLayer?.height;
-
+    if (photoBuffer) {
       effectivePhotoLayer = {
-        x: parseNorm(rawX, 0.787),
-        y: parseNorm(rawY, 0.825),
-        width: parseNorm(rawW, 0.35),
-        height: parseNorm(rawH, 0.197),
+        x: parseNorm(footerPhotoPos?.x !== undefined ? footerPhotoPos.x : basePhotoLayer?.x, 0.787),
+        y: parseNorm(footerPhotoPos?.y !== undefined ? footerPhotoPos.y : basePhotoLayer?.y, 0.825),
+        width: parseNorm(footerPhotoPos?.width !== undefined ? footerPhotoPos.width : basePhotoLayer?.width, 0.35),
+        height: parseNorm(footerPhotoPos?.height !== undefined ? footerPhotoPos.height : basePhotoLayer?.height, 0.197),
         shape: footerPhotoShape || basePhotoLayer?.shape || 'circle',
       };
     }
 
-    const baseTextNameLayer = canvasLayers.find((l) => l.type === 'text' && (l.fieldName === 'name' || !l.fieldName)) || canvasLayers.find((l) => l.type === 'text');
+    const baseTextNameLayer =
+      canvasLayers.find((l) => l.type === 'text' && (l.fieldName === 'name' || !l.fieldName)) ||
+      canvasLayers.find((l) => l.type === 'text');
     const footerTextPos = activeFooter?.userNamePosition;
+    const effectiveName = userNameText && typeof userNameText === 'string' && userNameText.trim() !== '' ? userNameText.trim() : '';
 
     let effectiveTextLayer = null;
-    const effectiveName = effectiveWithPersonalization && userNameText && typeof userNameText === 'string' && userNameText.trim() !== ''
-      ? userNameText.trim()
-      : '';
-
-    if (effectiveWithPersonalization && effectiveName) {
-      const rawX = footerTextPos?.x !== undefined ? footerTextPos.x : baseTextNameLayer?.x;
-      const rawY = footerTextPos?.y !== undefined ? footerTextPos.y : baseTextNameLayer?.y;
-      const rawW = footerTextPos?.width !== undefined ? footerTextPos.width : baseTextNameLayer?.width;
-      const rawH = footerTextPos?.height !== undefined ? footerTextPos.height : baseTextNameLayer?.height;
-
-      const parsedY = parseNorm(rawY, 0.95);
+    if (effectiveName) {
+      const parsedY = parseNorm(footerTextPos?.y !== undefined ? footerTextPos.y : baseTextNameLayer?.y, 0.95);
       let resolvedColor = footerTextPos?.fontColor || baseTextNameLayer?.fontColor || '#111827';
       if (parsedY >= 0.88 && (!resolvedColor || resolvedColor.toUpperCase() === '#FFFFFF' || resolvedColor.toUpperCase() === '#FFF')) {
         resolvedColor = '#111827';
       }
-
       const rawFontSize = footerTextPos?.fontSize !== undefined ? footerTextPos.fontSize : baseTextNameLayer?.fontSize;
-      const effectiveFontSize = (!rawFontSize || rawFontSize < 34) ? 36 : rawFontSize;
-
-      const parsedX = parseNorm(rawX, 0.54);
-      const effectiveX = (!parsedX || parsedX <= 0.50) ? 0.54 : parsedX;
-
-      const parsedW = parseNorm(rawW, 0.32);
-      const effectiveW = (!parsedW || parsedW > 0.38) ? 0.32 : parsedW;
+      const parsedX = parseNorm(footerTextPos?.x !== undefined ? footerTextPos.x : baseTextNameLayer?.x, 0.54);
+      const parsedW = parseNorm(footerTextPos?.width !== undefined ? footerTextPos.width : baseTextNameLayer?.width, 0.32);
 
       effectiveTextLayer = {
-        x: effectiveX,
+        x: !parsedX || parsedX <= 0.5 ? 0.54 : parsedX,
         y: parsedY,
-        width: effectiveW,
-        height: Math.max(0.07, parseNorm(rawH, 0.08)),
-        fontSize: effectiveFontSize,
+        width: !parsedW || parsedW > 0.38 ? 0.32 : parsedW,
+        height: Math.max(0.07, parseNorm(footerTextPos?.height !== undefined ? footerTextPos.height : baseTextNameLayer?.height, 0.08)),
+        fontSize: !rawFontSize || rawFontSize < 34 ? 36 : rawFontSize,
         fontColor: resolvedColor,
         textAlign: footerTextPos?.textAlign || baseTextNameLayer?.textAlign || 'center',
         fontWeight: footerTextPos?.fontWeight || baseTextNameLayer?.fontWeight || '900',
       };
     }
 
-    // If no footer to render and no valid personalization layers exist, return clean raw media
+    // Fast-path 2: nothing to composite onto the template — return canonical URL immediately
     if (!hasFooterToRender && !effectivePhotoLayer && !effectiveTextLayer) {
-      const rawBgImage = (template.canvasConfig && template.canvasConfig.backgroundImage) || template.mainMedia || template.previewAsset || template.thumbnail;
-      const isVid = Boolean(template.type === 'video' || isVideoMedia(rawBgImage));
-      const downloadUrl = await getSignedDownloadUrl(rawBgImage, 300);
       return {
-        downloadUrl: downloadUrl || rawBgImage,
-        isVideo: isVid,
-        format: isVid ? 'mp4' : 'jpg',
+        downloadUrl: canonicalBgUrl,
+        isVideo: isBaseVideo,
+        format: isBaseVideo ? 'mp4' : 'jpg',
+        photoRequested,
+        photoApplied: false,
+        photoMissing: Boolean(photoRequested),
       };
     }
 
-    // 3. Determine media types
-    const rawBgImage = canvasConfig.backgroundImage || template.mainMedia || template.previewAsset || template.thumbnail;
-    const isBaseVideo = Boolean(template.type === 'video' || isVideoMedia(rawBgImage));
-
-    const isFooterVideo = Boolean(rawFooterAsset && (activeFooter.type === 'video' || isVideoMedia(rawFooterAsset)));
-    const isOutputVideo = isBaseVideo || isFooterVideo;
-
-    // 4. Download / Fetch resources
-    const baseMediaPath = await downloadToTemp(rawBgImage, tempDir, 'base');
-    if (!baseMediaPath) {
-      throw new Error('Failed to resolve template background media');
-    }
-    tempFilesToClean.push(baseMediaPath);
-
-    // 5. Calculate Footer Geometry matching mobile TemplateRenderer / index.jsx
+    // 4. Calculate footer geometry
     let footerRect = null;
-    let footerVideoPath = null;
-    let imageFooterBuffer = null;
-
-    if (activeFooter && rawFooterAsset) {
-      const heightVal = activeFooter.height !== undefined
-        ? parseNorm(activeFooter.height, null)
-        : (typeof activeFooter.heightPercent === 'number' ? activeFooter.heightPercent / 100 : null);
+    if (hasFooterToRender) {
+      const heightVal =
+        activeFooter.height !== undefined
+          ? parseNorm(activeFooter.height, null)
+          : typeof activeFooter.heightPercent === 'number'
+          ? activeFooter.heightPercent / 100
+          : null;
       const heightNorm = heightVal !== null ? heightVal : 0.4;
-
-      const widthVal = activeFooter.width !== undefined
-        ? parseNorm(activeFooter.width, 1.0)
-        : 1.0;
-      const widthNorm = widthVal !== null ? widthVal : 1.0;
-
-      const xNorm = activeFooter.x !== undefined
-        ? parseNorm(activeFooter.x, 0.5)
-        : 0.5;
-
-      const yNorm = activeFooter.y !== undefined
-        ? parseNorm(activeFooter.y, 1 - heightNorm / 2)
-        : (1 - heightNorm / 2);
-
+      const yNorm = activeFooter.y !== undefined ? parseNorm(activeFooter.y, 1 - heightNorm / 2) : 1 - heightNorm / 2;
       const isFullOverlay = heightNorm >= 0.75 || (typeof activeFooter.heightPercent === 'number' && activeFooter.heightPercent >= 75);
-
-      const fWidth = CANVAS_WIDTH;
       const fHeight = isFullOverlay ? CANVAS_HEIGHT : Math.round(heightNorm * CANVAS_HEIGHT);
-      const fLeft = 0;
       let fTop = isFullOverlay ? 0 : Math.round(yNorm * CANVAS_HEIGHT - fHeight / 2);
-
       if (!isFullOverlay) {
         if (fTop + fHeight > CANVAS_HEIGHT) fTop = CANVAS_HEIGHT - fHeight;
         if (fTop < 0) fTop = 0;
       }
-
-      const fitMode = isFullOverlay
-        ? 'fill'
-        : (activeFooter.objectFit === 'cover' ? 'cover' : (activeFooter.objectFit === 'contain' ? 'contain' : 'fill'));
-
       footerRect = {
-        width: fWidth,
+        width: CANVAS_WIDTH,
         height: fHeight,
-        left: fLeft,
+        left: 0,
         top: fTop,
-        fit: fitMode,
+        fit: isFullOverlay
+          ? 'fill'
+          : activeFooter.objectFit === 'cover'
+          ? 'cover'
+          : activeFooter.objectFit === 'contain'
+          ? 'contain'
+          : 'fill',
       };
-
-      if (isFooterVideo) {
-        footerVideoPath = await downloadToTemp(rawFooterAsset, tempDir, 'foot_vid');
-        if (footerVideoPath) tempFilesToClean.push(footerVideoPath);
-      } else {
-        imageFooterBuffer = await getMediaBuffer(rawFooterAsset);
-      }
     }
 
-    // 6. Build the static overlay PNG (User photo + User name + Static Image footer if not video)
-    const overlayBuffer = await buildOverlayPng({
+    // 5. Build static overlay PNG (fast compression for video temp overlay)
+    const { buffer: overlayBuffer, shapedPhotoApplied } = await buildOverlayPng({
       photoBuffer,
       photoLayer: effectivePhotoLayer,
       userNameText: effectiveName,
       effectiveTextLayer,
-      imageFooterBuffer: !isFooterVideo ? imageFooterBuffer : null,
+      footerUrl: footerAssetUrl,
+      imageFooterBuffer: !isFooterVideo ? footerAssetData : null,
       footerRect: !isFooterVideo ? footerRect : null,
       photoTransform,
       nameTransform,
+      fastPng: isOutputVideo,
     });
 
-    let overlayPngPath = null;
-    if (overlayBuffer) {
-      overlayPngPath = path.join(tempDir, `overlay_${Date.now()}.png`);
-      fs.writeFileSync(overlayPngPath, overlayBuffer);
-      tempFilesToClean.push(overlayPngPath);
-    }
+    const photoApplied = Boolean(shapedPhotoApplied);
+    const photoMissing = Boolean(photoRequested && !photoApplied);
 
-    // 7. Render Output Video or Image
-    if (isOutputVideo) {
-      const outputVideoPath = path.join(tempDir, `rendered_${Date.now()}.mp4`);
-      tempFilesToClean.push(outputVideoPath);
-
-      let ffmpegCmd = '';
-      const baseHasAudio = hasAudioStream(baseMediaPath);
-      const footerHasAudio = Boolean(isFooterVideo && footerVideoPath && hasAudioStream(footerVideoPath));
-
-      if (isBaseVideo) {
-        const baseDuration = getVideoDuration(baseMediaPath);
-        const durationLimit = baseDuration ? Math.min(60, Math.max(3, baseDuration)) : 15;
-        const durationArg = `-t ${durationLimit}`;
-        const fadeStart = Math.max(0, durationLimit - 0.5);
-        const audioFadeFilter = `-af "afade=t=out:st=${fadeStart}:d=0.5"`;
-
-        let audioMapArg = '';
-        if (baseHasAudio) {
-          audioMapArg = `-map 0:a:0? ${audioFadeFilter} -c:a aac -b:a 128k`;
-        }
-
-        if (isFooterVideo && footerVideoPath) {
-          // Both base and footer are videos:
-          const fWidth = footerRect.width;
-          const fHeight = footerRect.height;
-          const fLeft = footerRect.left;
-          const fTop = footerRect.top;
-          const fitMode = footerRect.fit;
-
-          let footScaleFilter = `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=increase,crop=${fWidth}:${fHeight}`;
-          if (fitMode === 'contain') {
-            footScaleFilter = `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=decrease,pad=${fWidth}:${fHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0`;
-          } else if (fitMode === 'fill') {
-            footScaleFilter = `scale=${fWidth}:${fHeight}`;
-          }
-
-          if (overlayPngPath) {
-            ffmpegCmd = `ffmpeg -y -threads 0 -i "${baseMediaPath}" -stream_loop -1 -i "${footerVideoPath}" -loop 1 -i "${overlayPngPath}" -filter_complex "[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScaleFilter}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[tmp];[tmp][2:v]overlay=0:0[outv]" -map "[outv]" ${audioMapArg} ${durationArg} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-          } else {
-            ffmpegCmd = `ffmpeg -y -threads 0 -i "${baseMediaPath}" -stream_loop -1 -i "${footerVideoPath}" -filter_complex "[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScaleFilter}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[outv]" -map "[outv]" ${audioMapArg} ${durationArg} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-          }
-        } else {
-          // Base is video, footer is static image or no footer (overlayPngPath already has footer, photo, text)
-          const baseDims = getVideoDimensions(baseMediaPath);
-          const needsRescale = !baseDims || baseDims.width !== CANVAS_WIDTH || baseDims.height !== CANVAS_HEIGHT;
-
-          if (overlayPngPath) {
-            const videoFilterChain = needsRescale
-              ? `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[base][1:v]overlay=0:0:shortest=1[outv]`
-              : `[0:v][1:v]overlay=0:0:shortest=1[outv]`;
-            ffmpegCmd = `ffmpeg -y -threads 0 -i "${baseMediaPath}" -loop 1 -i "${overlayPngPath}" -filter_complex "${videoFilterChain}" -map "[outv]" ${audioMapArg} ${durationArg} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-          } else {
-            if (needsRescale) {
-              ffmpegCmd = `ffmpeg -y -threads 0 -i "${baseMediaPath}" -vf "scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}" ${audioMapArg} ${durationArg} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-            } else {
-              ffmpegCmd = `ffmpeg -y -i "${baseMediaPath}" ${audioMapArg} ${durationArg} -c:v copy -movflags +faststart "${outputVideoPath}"`;
-            }
-          }
-        }
-      } else {
-        // Base is static image, but footer is video (animated status video!)
-        const footDuration = getVideoDuration(footerVideoPath);
-        const targetDuration = footDuration ? Math.min(30, Math.max(5, footDuration)) : 15;
-        const fadeStart = Math.max(0, targetDuration - 0.5);
-        const audioFadeFilter = `-af "afade=t=out:st=${fadeStart}:d=0.5"`;
-
-        let audioMapArg = '';
-        if (footerHasAudio) {
-          audioMapArg = `-map 1:a:0? ${audioFadeFilter} -c:a aac -b:a 128k`;
-        }
-
-        const fWidth = footerRect ? footerRect.width : CANVAS_WIDTH;
-        const fHeight = footerRect ? footerRect.height : Math.round(0.4 * CANVAS_HEIGHT);
-        const fLeft = footerRect ? footerRect.left : 0;
-        const fTop = footerRect ? footerRect.top : Math.round(0.6 * CANVAS_HEIGHT);
-        const fitMode = footerRect?.fit || 'contain';
-
-        let footScaleFilter = `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=increase,crop=${fWidth}:${fHeight}`;
-        if (fitMode === 'contain') {
-          footScaleFilter = `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=decrease,pad=${fWidth}:${fHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0`;
-        } else if (fitMode === 'fill') {
-          footScaleFilter = `scale=${fWidth}:${fHeight}`;
-        }
-
-        if (overlayPngPath) {
-          ffmpegCmd = `ffmpeg -y -threads 0 -loop 1 -i "${baseMediaPath}" -i "${footerVideoPath}" -loop 1 -i "${overlayPngPath}" -filter_complex "[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScaleFilter}[foot];[base][foot]overlay=${fLeft}:${fTop}[tmp];[tmp][2:v]overlay=0:0[outv]" -map "[outv]" ${audioMapArg} -t ${targetDuration} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-        } else {
-          ffmpegCmd = `ffmpeg -y -threads 0 -loop 1 -i "${baseMediaPath}" -i "${footerVideoPath}" -filter_complex "[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScaleFilter}[foot];[base][foot]overlay=${fLeft}:${fTop}[outv]" -map "[outv]" ${audioMapArg} -t ${targetDuration} -c:v libx264 -preset superfast -tune fastdecode -crf 24 -maxrate 3M -bufsize 6M -pix_fmt yuv420p -movflags +faststart "${outputVideoPath}"`;
-        }
+    // 6. IMAGE OUTPUT (Pure Sharp — typically ~40-120ms total!)
+    if (!isOutputVideo) {
+      if (!baseMediaInfo) {
+        throw new Error('Failed to load template background image');
       }
-
-      console.log('[Renderer] Executing FFmpeg video render...');
-      execSync(ffmpegCmd, { stdio: 'pipe', timeout: 120000 });
-
-      if (!fs.existsSync(outputVideoPath) || fs.statSync(outputVideoPath).size === 0) {
-        throw new Error('FFmpeg failed to produce final video');
-      }
-
-      const videoBuffer = fs.readFileSync(outputVideoPath);
-      let localUrl = null;
-      try {
-        localUrl = saveLocally(videoBuffer, `status_${Date.now()}.mp4`, 'user-creations', req);
-      } catch (lErr) {
-        console.warn('[Renderer] Local video save notice:', lErr.message);
-      }
-
-      if (localUrl) {
-        // High-speed fast path: Return local URL immediately and upload to S3 asynchronously in background
-        uploadToS3(videoBuffer, `status_${Date.now()}.mp4`, 'video/mp4', 'user-creations', req).catch((e) => {
-          console.warn('[Renderer] Background S3 video upload notice:', e.message);
-        });
-        return {
-          downloadUrl: localUrl,
-          format: 'mp4',
-          isVideo: true,
-        };
-      }
-
-      let s3Url = null;
-      try {
-        s3Url = await uploadToS3(videoBuffer, `status_${Date.now()}.mp4`, 'video/mp4', 'user-creations', req);
-      } catch (sErr) {
-        console.warn('[Renderer] S3 video upload notice:', sErr.message);
-      }
-
-      const finalUrl = s3Url || localUrl;
-      return {
-        downloadUrl: finalUrl,
-        format: 'mp4',
-        isVideo: true,
-      };
-    } else {
-      // Both base and footer are images (Static 1080x1920 image template)
-      const baseImageBuffer = fs.readFileSync(baseMediaPath);
-      let sharpCanvas = sharp(baseImageBuffer)
+      let sharpCanvas = sharp(baseMediaInfo)
+        .rotate()
+        .toColorspace('srgb')
         .resize(CANVAS_WIDTH, CANVAS_HEIGHT, { fit: 'cover', position: 'center' });
 
       if (overlayBuffer) {
         sharpCanvas = sharpCanvas.composite([{ input: overlayBuffer, left: 0, top: 0 }]);
       }
 
-      const finalJpgBuffer = await sharpCanvas.jpeg({ quality: 95 }).toBuffer();
-      let localUrl = null;
-      try {
-        localUrl = saveLocally(finalJpgBuffer, `status_${Date.now()}.jpg`, 'user-creations', req);
-      } catch (lErr) {
-        console.warn('[Renderer] Local image save notice:', lErr.message);
-      }
+      const finalJpgBuffer = await sharpCanvas.jpeg({ quality: 88, mozjpeg: false }).toBuffer();
+      const fileName = `status_${Date.now()}_${uuidv4().slice(0, 8)}.jpg`;
+      const localUrl = saveLocally(finalJpgBuffer, fileName, 'user-creations', req);
 
-      if (localUrl) {
-        // High-speed fast path: Return local URL immediately and upload to S3 asynchronously in background
-        uploadToS3(finalJpgBuffer, `status_${Date.now()}.jpg`, 'image/jpeg', 'user-creations', req).catch((e) => {
-          console.warn('[Renderer] Background S3 image upload notice:', e.message);
-        });
-        return {
-          downloadUrl: localUrl,
-          format: 'jpg',
-          isVideo: false,
-        };
-      }
+      // Background S3 upload so HTTP response returns immediately
+      uploadToS3WithKey(finalJpgBuffer, fileName, 'image/jpeg', 'user-creations', req).catch((e) => {
+        console.warn('[Renderer] Background S3 image upload notice:', e.message);
+      });
 
-      let s3Url = null;
-      try {
-        s3Url = await uploadToS3(finalJpgBuffer, `status_${Date.now()}.jpg`, 'image/jpeg', 'user-creations', req);
-      } catch (sErr) {
-        console.warn('[Renderer] S3 image upload notice:', sErr.message);
-      }
-
-      const finalUrl = s3Url || localUrl;
       return {
-        downloadUrl: finalUrl,
+        downloadUrl: localUrl,
         format: 'jpg',
         isVideo: false,
+        photoRequested,
+        photoApplied,
+        photoMissing,
       };
     }
-  } finally {
-    // Clean up temporary files
-    for (const f of tempFilesToClean) {
-      try {
-        if (fs.existsSync(f)) {
-          const stat = fs.statSync(f);
-          if (stat.isDirectory()) {
-            fs.rmSync(f, { recursive: true, force: true });
-          } else {
-            fs.unlinkSync(f);
-          }
-        }
-      } catch (cleanErr) {}
+
+    // 7. VIDEO OUTPUT (Async execFile + single-probe JSON + single-decode static PNG overlay!)
+    const baseMediaPath = baseMediaInfo?.path;
+    const footerVideoPath = isFooterVideo ? footerAssetData?.path : null;
+    if (!baseMediaPath || !fs.existsSync(baseMediaPath)) {
+      throw new Error('Failed to resolve template background media');
     }
+
+    let overlayPngPath = null;
+    if (overlayBuffer) {
+      overlayPngPath = path.join(tempDir, `overlay_${uuidv4().slice(0, 8)}.png`);
+      fs.writeFileSync(overlayPngPath, overlayBuffer);
+    }
+
+    const outputVideoPath = path.join(tempDir, `rendered_${uuidv4().slice(0, 8)}.mp4`);
+    const [baseProbe, footerProbe] = await Promise.all([
+      isBaseVideo ? probeMediaInfo(baseMediaPath) : Promise.resolve({ width: 0, height: 0, duration: null, hasAudio: false }),
+      footerVideoPath ? probeMediaInfo(footerVideoPath) : Promise.resolve({ width: 0, height: 0, duration: null, hasAudio: false }),
+    ]);
+
+    const args = ['-y', '-threads', '0'];
+
+    // Tuned for fast share: ~36% smaller MP4 than superfast-24 for only ~35ms extra encode time
+    const VIDEO_ENCODE_ARGS = [
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-tune', 'fastdecode',
+      '-crf', '25',
+      '-maxrate', '2000k',
+      '-bufsize', '4000k',
+      '-pix_fmt', 'yuv420p',
+      '-movflags', '+faststart',
+    ];
+
+    if (isBaseVideo) {
+      const baseDur = baseProbe.duration;
+      const durationLimit = baseDur ? Math.min(60, Math.max(3, baseDur)) : 15;
+      const isTrimmed = Boolean(baseDur && durationLimit < baseDur - 0.15);
+
+      const audioArgs = baseProbe.hasAudio
+        ? isTrimmed
+          ? ['-map', '0:a:0?', '-af', `afade=t=out:st=${Math.max(0, durationLimit - 0.5)}:d=0.5`, '-c:a', 'aac', '-b:a', '128k']
+          : ['-map', '0:a:0?', '-c:a', 'copy']
+        : [];
+
+      const needsRescale = baseProbe.width !== CANVAS_WIDTH || baseProbe.height !== CANVAS_HEIGHT;
+
+      if (footerVideoPath) {
+        const { width: fWidth, height: fHeight, left: fLeft, top: fTop, fit: fitMode } = footerRect;
+        const footScale =
+          fitMode === 'contain'
+            ? `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=decrease,pad=${fWidth}:${fHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+            : fitMode === 'fill'
+            ? `scale=${fWidth}:${fHeight}`
+            : `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=increase,crop=${fWidth}:${fHeight}`;
+
+        args.push('-i', baseMediaPath, '-stream_loop', '-1', '-i', footerVideoPath);
+        if (overlayPngPath) {
+          args.push('-i', overlayPngPath);
+          args.push(
+            '-filter_complex',
+            `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScale}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[tmp];[tmp][2:v]overlay=0:0:eof_action=repeat:repeatlast=1[outv]`
+          );
+        } else {
+          args.push(
+            '-filter_complex',
+            `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScale}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[outv]`
+          );
+        }
+        args.push('-map', '[outv]', ...audioArgs, '-t', String(durationLimit), ...VIDEO_ENCODE_ARGS, outputVideoPath);
+      } else if (overlayPngPath) {
+        // Static PNG overlay decoded ONCE via eof_action=repeat:repeatlast=1 (no -loop 1!)
+        const fc = needsRescale
+          ? `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[base][1:v]overlay=0:0:eof_action=repeat:repeatlast=1[outv]`
+          : `[0:v][1:v]overlay=0:0:eof_action=repeat:repeatlast=1[outv]`;
+        args.push('-i', baseMediaPath, '-i', overlayPngPath, '-filter_complex', fc, '-map', '[outv]', ...audioArgs, '-t', String(durationLimit), ...VIDEO_ENCODE_ARGS, outputVideoPath);
+      } else if (needsRescale) {
+        args.push('-i', baseMediaPath, '-vf', `scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}`, ...audioArgs, '-t', String(durationLimit), ...VIDEO_ENCODE_ARGS, outputVideoPath);
+      } else {
+        // Already exact size & no overlay — stream copy in milliseconds!
+        args.push('-i', baseMediaPath, ...audioArgs, '-t', String(durationLimit), '-c:v', 'copy', '-movflags', '+faststart', outputVideoPath);
+      }
+    } else {
+      // Static image base + animated video footer (single decode for both base image & static overlay!)
+      const footDur = footerProbe.duration;
+      const targetDuration = footDur ? Math.min(30, Math.max(5, footDur)) : 15;
+      const isTrimmed = Boolean(footDur && targetDuration < footDur - 0.15);
+      const audioArgs = footerProbe.hasAudio
+        ? isTrimmed
+          ? ['-map', '1:a:0?', '-af', `afade=t=out:st=${Math.max(0, targetDuration - 0.5)}:d=0.5`, '-c:a', 'aac', '-b:a', '128k']
+          : ['-map', '1:a:0?', '-c:a', 'copy']
+        : [];
+
+      const fWidth = footerRect ? footerRect.width : CANVAS_WIDTH;
+      const fHeight = footerRect ? footerRect.height : Math.round(0.4 * CANVAS_HEIGHT);
+      const fLeft = footerRect ? footerRect.left : 0;
+      const fTop = footerRect ? footerRect.top : Math.round(0.6 * CANVAS_HEIGHT);
+      const fitMode = footerRect?.fit || 'contain';
+      const footScale =
+        fitMode === 'contain'
+          ? `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=decrease,pad=${fWidth}:${fHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+          : fitMode === 'fill'
+          ? `scale=${fWidth}:${fHeight}`
+          : `scale=${fWidth}:${fHeight}:force_original_aspect_ratio=increase,crop=${fWidth}:${fHeight}`;
+
+      args.push('-i', baseMediaPath, '-i', footerVideoPath);
+      if (overlayPngPath) {
+        args.push('-i', overlayPngPath);
+        args.push(
+          '-filter_complex',
+          `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScale}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[tmp];[tmp][2:v]overlay=0:0:eof_action=repeat:repeatlast=1[outv]`
+        );
+      } else {
+        args.push(
+          '-filter_complex',
+          `[0:v]scale=${CANVAS_WIDTH}:${CANVAS_HEIGHT}:force_original_aspect_ratio=increase,crop=${CANVAS_WIDTH}:${CANVAS_HEIGHT}[base];[1:v]${footScale}[foot];[base][foot]overlay=${fLeft}:${fTop}:eof_action=pass[outv]`
+        );
+      }
+      args.push('-map', '[outv]', ...audioArgs, '-t', String(targetDuration), ...VIDEO_ENCODE_ARGS, outputVideoPath);
+    }
+
+    await execFileAsync('ffmpeg', args, { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+
+    if (!fs.existsSync(outputVideoPath) || fs.statSync(outputVideoPath).size === 0) {
+      throw new Error('FFmpeg failed to produce final video');
+    }
+
+    const localUrl = persistRenderedVideoFile(outputVideoPath, req);
+    return {
+      downloadUrl: localUrl,
+      format: 'mp4',
+      isVideo: true,
+      photoRequested,
+      photoApplied,
+      photoMissing,
+    };
+  } finally {
+    try {
+      if (fs.existsSync(tempDir)) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    } catch (_) {}
   }
 }
 
 module.exports = {
   renderPersonalizedTemplate,
   isVideoMedia,
+  normalizeRenderUrl,
 };

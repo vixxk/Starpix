@@ -516,9 +516,9 @@ export default function AICredits() {
                   />
                   <MediaUploadZone
                     folder="ai-credits"
-                    accept="image"
-                    currentUrl={item.image}
-                    onUploadComplete={(url) => handleGuideChange(idx, 'image', url)}
+                    accept="image/*"
+                    value={item.image || ''}
+                    onChange={(url) => handleGuideChange(idx, 'image', url)}
                     label="Upload Guide Thumbnail"
                   />
                 </div>

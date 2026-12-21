@@ -181,11 +181,11 @@ const postDeleteAccount = async (req, res) => {
       }
 
       await User.deleteOne({ _id: userId });
-      try {
-        await Creation.deleteMany({ userId });
-        await Purchase.deleteMany({ userId });
-        await Report.deleteMany({ user: userId });
-      } catch (e) {}
+      await Promise.allSettled([
+        Creation.deleteMany({ userId }),
+        Purchase.deleteMany({ userId }),
+        Report.deleteMany({ userId }),
+      ]);
 
       return renderAccountDeletionPage(req, res, {
         success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,
@@ -235,11 +235,11 @@ const postDeleteAccount = async (req, res) => {
     }
 
     await User.deleteOne({ _id: userId });
-    try {
-      await Creation.deleteMany({ userId });
-      await Purchase.deleteMany({ userId });
-      await Report.deleteMany({ user: userId });
-    } catch (e) {}
+    await Promise.allSettled([
+      Creation.deleteMany({ userId }),
+      Purchase.deleteMany({ userId }),
+      Report.deleteMany({ userId }),
+    ]);
 
     renderAccountDeletionPage(req, res, {
       success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,

@@ -1,10 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const upload = require('../middleware/uploadMiddleware');
-const { optionalProtectUser } = require('../middleware/authMiddleware');
+const { protectUser, optionalProtectUser } = require('../middleware/authMiddleware');
+const { protectAdmin } = require('../middleware/adminMiddleware');
 const {
   getAIVideoTemplates,
   generateAIVideo,
+  getAIGenerationJob,
+  getMyAIGenerationJobs,
+  cancelAIGenerationJob,
   recordAITemplateView,
   recordAITemplateUse,
   adminUploadAsset,
@@ -14,18 +18,23 @@ const {
   adminDeleteTemplate,
 } = require('../controllers/aiVideoController');
 
-// Public & User Endpoints
+// Public & Authenticated User Endpoints
 router.get('/templates', getAIVideoTemplates);
 router.post('/templates/:id/view', optionalProtectUser, recordAITemplateView);
 router.post('/templates/:id/use', optionalProtectUser, recordAITemplateUse);
-router.post('/generate', optionalProtectUser, generateAIVideo);
-router.post('/swap-face', optionalProtectUser, generateAIVideo);
 
-// Admin Management Endpoints
-router.post('/admin/upload', upload.single('file'), adminUploadAsset);
-router.get('/admin/templates', adminGetTemplates);
-router.post('/admin/templates', adminCreateTemplate);
-router.put('/admin/templates/:id', adminUpdateTemplate);
-router.delete('/admin/templates/:id', adminDeleteTemplate);
+// Authenticated Generation & Async Job Endpoints
+router.post('/generate', protectUser, generateAIVideo);
+router.post('/swap-face', protectUser, generateAIVideo);
+router.get('/jobs', protectUser, getMyAIGenerationJobs);
+router.get('/jobs/:jobId', protectUser, getAIGenerationJob);
+router.post('/jobs/:jobId/cancel', protectUser, cancelAIGenerationJob);
+
+// Admin Management Endpoints (protected)
+router.post('/admin/upload', protectAdmin, upload.single('file'), adminUploadAsset);
+router.get('/admin/templates', protectAdmin, adminGetTemplates);
+router.post('/admin/templates', protectAdmin, adminCreateTemplate);
+router.put('/admin/templates/:id', protectAdmin, adminUpdateTemplate);
+router.delete('/admin/templates/:id', protectAdmin, adminDeleteTemplate);
 
 module.exports = router;

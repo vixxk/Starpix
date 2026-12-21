@@ -183,7 +183,7 @@ const updateUserCredits = asyncHandler(async (req, res) => {
 
   const roundedAmount = Math.floor(numericAmount);
   const currentCredits =
-    user.credits !== undefined && user.credits !== null ? Number(user.credits) : 240;
+    user.credits !== undefined && user.credits !== null ? Number(user.credits) : 0;
 
   let nextCredits = currentCredits;
   if (mode === 'add') {
@@ -284,7 +284,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
     CreditTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50),
     Creation.find({ userId: user._id })
       .populate('templateId', 'name thumbnail accessType')
-      .populate('aiTemplateId', 'title thumbnailUrl sampleResultVideoUrl')
+      .populate('aiTemplateId', 'title thumbnailUrl')
       .sort({ createdAt: -1 })
       .limit(30),
     Report.find({ userId: user._id }).sort({ createdAt: -1 }).limit(20),
@@ -549,7 +549,7 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   const creations = await Creation.find(query)
     .populate('userId', 'name phoneNumber profilePhoto')
     .populate('templateId', 'name thumbnail price accessType')
-    .populate('aiTemplateId', 'title thumbnailUrl sampleResultVideoUrl')
+    .populate('aiTemplateId', 'title thumbnailUrl')
     .sort({ createdAt: -1 })
     .skip(skip)
     .limit(limit);
@@ -566,11 +566,77 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc    Permanently delete a user from Admin Panel (with audit log & cleanup)
+// @route   DELETE /api/admin/users/:id
+// @access  Private (Admin)
+const deleteUser = asyncHandler(async (req, res) => {
+  const mongoose = require('mongoose');
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ success: false, message: 'Invalid user ID' });
+  }
+
+  const user = await User.findById(id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+
+  const reason = (req.body?.reason || req.query?.reason || 'Deleted by Admin').trim() || 'Deleted by Admin';
+  const deletePurchases = req.body?.deletePurchases === true || req.query?.deletePurchases === 'true';
+
+  await DeletionLog.create({
+    userId: user._id,
+    userName: user.name || 'Starpix User',
+    phoneNumber: user.phoneNumber || 'unknown',
+    reason,
+    details: req.admin ? `Admin: ${req.admin.email || req.admin._id}` : 'Deleted via Admin Panel',
+    deletedVia: 'admin_panel',
+    ipAddress: req.ip || req.headers['x-forwarded-for'] || '',
+  });
+
+  const OtpCode = require('../models/OtpCode');
+  const AIGenerationJob = require('../models/AIGenerationJob');
+  const userId = user._id;
+
+  const cleanupTasks = [
+    Creation.deleteMany({ userId }),
+    CreditTransaction.deleteMany({ userId }),
+    Report.deleteMany({ userId }),
+    Analytics.deleteMany({ userId }),
+    AIGenerationJob.deleteMany({ userId }),
+  ];
+  if (user.phoneNumber) {
+    cleanupTasks.push(OtpCode.deleteMany({ phoneNumber: user.phoneNumber }));
+  }
+  if (deletePurchases) {
+    cleanupTasks.push(Purchase.deleteMany({ userId }));
+  }
+
+  const results = await Promise.allSettled(cleanupTasks);
+  results.forEach((r) => {
+    if (r.status === 'rejected') {
+      console.warn('[AdminUsers] Cleanup task warning during deleteUser:', r.reason?.message);
+    }
+  });
+
+  await User.deleteOne({ _id: userId });
+
+  res.status(200).json({
+    success: true,
+    message: `User ${user.name || user.phoneNumber} has been deleted permanently.`,
+    data: {
+      deletedUserId: id,
+      purchasesRetained: !deletePurchases,
+    },
+  });
+});
+
 module.exports = {
   getUsers,
   toggleUserVip,
   updateUserCredits,
   restoreUser,
+  deleteUser,
   getUserDetails,
   getSubscriptions,
   getDeletionLogs,

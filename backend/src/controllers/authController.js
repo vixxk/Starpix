@@ -215,13 +215,14 @@ const verifyOtp = asyncHandler(async (req, res) => {
       message: 'Authentication successful',
       data: {
         user: {
+          _id: user._id,
           id: user._id,
           phoneNumber: user.phoneNumber,
           name: user.name,
           email: user.email || '',
           profilePhoto: user.profilePhoto,
           isPremium: user.isPremium,
-          credits: user.credits !== undefined ? user.credits : 240,
+          credits: user.credits ?? 0,
           subscriptionStatus: user.subscriptionStatus,
           subscriptionPlan: user.subscriptionPlan,
           subscriptionExpiresAt: user.subscriptionExpiresAt,
@@ -294,7 +295,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
       const ext = mimeType.split('/')[1] || 'jpg';
       const base64Data = photoVal.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
       const buffer = Buffer.from(base64Data, 'base64');
-      const s3Url = await uploadToS3(buffer, `user_signup_${Date.now()}.${ext}`, mimeType, 'user-profiles');
+      const s3Url = await uploadToS3(buffer, `user_signup_${Date.now()}.${ext}`, mimeType, 'user-profiles', req);
       if (s3Url && (s3Url.startsWith('http://') || s3Url.startsWith('https://'))) {
         photoVal = s3Url;
       }
@@ -319,13 +320,14 @@ const verifyOtp = asyncHandler(async (req, res) => {
     message: 'Authentication successful',
     data: {
       user: {
+        _id: user._id,
         id: user._id,
         phoneNumber: user.phoneNumber,
         name: user.name,
         email: user.email || '',
         profilePhoto: user.profilePhoto,
         isPremium: user.isPremium,
-        credits: user.credits !== undefined ? user.credits : 240,
+        credits: user.credits ?? 0,
         subscriptionStatus: user.subscriptionStatus,
         subscriptionPlan: user.subscriptionPlan,
         subscriptionExpiresAt: user.subscriptionExpiresAt,
@@ -349,7 +351,7 @@ const getMe = asyncHandler(async (req, res) => {
     await user.save();
   }
   if (user && (user.credits === undefined || user.credits === null)) {
-    user.credits = 240;
+    user.credits = 0;
     await user.save();
   }
 
@@ -382,7 +384,7 @@ const updateProfile = asyncHandler(async (req, res) => {
         const ext = mimeType.split('/')[1] || 'jpg';
         const base64Data = photoVal.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
         const buffer = Buffer.from(base64Data, 'base64');
-        const s3Url = await uploadToS3(buffer, `user_${user._id}.${ext}`, mimeType, 'user-profiles');
+        const s3Url = await uploadToS3(buffer, `user_${user._id}.${ext}`, mimeType, 'user-profiles', req);
         if (s3Url && (s3Url.startsWith('http://') || s3Url.startsWith('https://'))) {
           photoVal = s3Url;
         } else {
@@ -452,10 +454,23 @@ const deleteAccount = asyncHandler(async (req, res) => {
   }
 
   await User.deleteOne({ _id: userId });
-  try {
-    await Creation.deleteMany({ userId });
-    await Purchase.deleteMany({ userId });
-  } catch (e) {}
+  const CreditTransaction = require('../models/CreditTransaction');
+  const Report = require('../models/Report');
+  const Analytics = require('../models/Analytics');
+  const OtpCode = require('../models/OtpCode');
+  const AIGenerationJob = require('../models/AIGenerationJob');
+  const cleanTasks = [
+    Creation.deleteMany({ userId }),
+    Purchase.deleteMany({ userId }),
+    CreditTransaction.deleteMany({ userId }),
+    Report.deleteMany({ userId }),
+    Analytics.deleteMany({ userId }),
+    AIGenerationJob.deleteMany({ userId }),
+  ];
+  if (user.phoneNumber) {
+    cleanTasks.push(OtpCode.deleteMany({ phoneNumber: user.phoneNumber }));
+  }
+  await Promise.allSettled(cleanTasks);
 
   res.status(200).json({
     success: true,

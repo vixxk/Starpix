@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema(
     },
     credits: {
       type: Number,
-      default: 240,
+      default: 0,
     },
     subscriptionStatus: {
       type: String,

@@ -18,6 +18,11 @@ export default function TemplateEditModal({
   onSave,
 }) {
   const latestFooterRef = React.useRef(null);
+  const [activeUploads, setActiveUploads] = React.useState(0);
+  const handleUploadState = React.useCallback((busy) => {
+    setActiveUploads((c) => Math.max(0, c + (busy ? 1 : -1)));
+  }, []);
+  const isUploading = activeUploads > 0;
 
   const handleAddFooter = () => {
     setFormData((prev) => ({
@@ -81,7 +86,8 @@ export default function TemplateEditModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-ghost p-[2.4vw] sm:p-1 text-ink shrink-0 max-lg:min-w-9 max-lg:min-h-9"
+                disabled={isUploading}
+                className="btn-ghost p-[2.4vw] sm:p-1 text-ink shrink-0 max-lg:min-w-9 max-lg:min-h-9 disabled:opacity-40"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
@@ -202,7 +208,7 @@ export default function TemplateEditModal({
                           mainMedia: url,
                           previewAsset: url,
                           thumbnail: prev.thumbnail || (isVid ? '' : url),
-                          type: isVid ? 'video' : prev.type,
+                          type: url ? (isVid ? 'video' : 'image') : prev.type,
                           canvasConfig: {
                             ...prev.canvasConfig,
                             backgroundImage: url || prev.canvasConfig?.backgroundImage || '',
@@ -210,8 +216,9 @@ export default function TemplateEditModal({
                         };
                       })
                     }
+                    onUploadingChange={handleUploadState}
                     folder="templates"
-                    accept="image/*,video/mp4,video/webm"
+                    accept="image/*,video/mp4,video/quicktime,video/webm,video/x-m4v"
                   />
                 </div>
 
@@ -225,6 +232,7 @@ export default function TemplateEditModal({
                         thumbnail: url,
                       }))
                     }
+                    onUploadingChange={handleUploadState}
                     folder="templates"
                     accept="image/*"
                   />
@@ -338,8 +346,9 @@ export default function TemplateEditModal({
                               }
                               setFormData({ ...formData, footers: next });
                             }}
+                            onUploadingChange={handleUploadState}
                             folder="footers"
-                            accept="image/*,video/mp4,video/webm"
+                            accept="image/*,video/mp4,video/quicktime,video/webm,video/x-m4v"
                           />
                           <MediaUploadZone
                             label="Footer Thumbnail Image (App Box Selector)"
@@ -417,12 +426,13 @@ export default function TemplateEditModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-secondary w-full sm:w-auto"
+                  disabled={isUploading}
+                  className="btn-secondary w-full sm:w-auto disabled:opacity-50"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary w-full sm:w-auto">
-                  <FloppyDisk className="w-4 h-4" weight="fill" /> Save Template
+                <button type="submit" disabled={isUploading} className="btn-primary w-full sm:w-auto disabled:opacity-50">
+                  <FloppyDisk className="w-4 h-4" weight="fill" /> {isUploading ? 'Uploading Media…' : 'Save Template'}
                 </button>
               </div>
             </form>

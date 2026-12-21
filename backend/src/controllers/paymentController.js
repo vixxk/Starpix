@@ -720,7 +720,7 @@ const buyCredits = asyncHandler(async (req, res) => {
         orderId: check.existingPurchase.orderId,
         purchaseId: check.existingPurchase._id,
         creditsAdded: creditsToAdd,
-        totalCredits: existingUser?.credits ?? 240,
+        totalCredits: existingUser?.credits ?? 0,
         user: existingUser,
       },
     });
@@ -770,7 +770,7 @@ const buyCredits = asyncHandler(async (req, res) => {
         orderId: purchase.orderId,
         purchaseId: purchase._id,
         creditsAdded: creditsToAdd,
-        totalCredits: existingUser?.credits ?? 240,
+        totalCredits: existingUser?.credits ?? 0,
         user: existingUser,
       },
     });
@@ -778,7 +778,7 @@ const buyCredits = asyncHandler(async (req, res) => {
 
   const user = await User.findById(userId);
   if (user) {
-    const currentCredits = (user.credits !== undefined && user.credits !== null) ? Number(user.credits) : 240;
+    const currentCredits = (user.credits !== undefined && user.credits !== null) ? Number(user.credits) : 0;
     user.credits = currentCredits + creditsToAdd;
     await user.save();
 
@@ -863,7 +863,7 @@ const getCreditTransactions = asyncHandler(async (req, res) => {
         userId,
         type: 'credit',
         amount: creditsNum,
-        balanceAfter: user?.credits || 240,
+        balanceAfter: user?.credits ?? 0,
         reason: 'purchase',
         title: p.planName || `${creditsNum} AI Credits`,
         description: `Purchased for ₹${p.amount}`,
@@ -891,7 +891,7 @@ const getCreditTransactions = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      currentBalance: user?.credits !== undefined ? user.credits : 240,
+      currentBalance: user?.credits ?? 0,
       totalBought,
       totalSpent,
       transactions,

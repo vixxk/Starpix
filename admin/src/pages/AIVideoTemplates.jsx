@@ -155,12 +155,10 @@ export default function AIVideoTemplates() {
       requiredPhotos: t.requiredPhotos || 1,
       videoUrl: t.videoUrl,
       thumbnailUrl: t.thumbnailUrl || '',
-      sampleSourceImageUrl: t.sampleSourceImageUrl || '',
-      sampleSourceImageUrls: t.sampleSourceImageUrls && t.sampleSourceImageUrls.length > 0 ? t.sampleSourceImageUrls : (t.sampleSourceImageUrl ? [t.sampleSourceImageUrl] : []),
-      sampleResultVideoUrl: t.sampleResultVideoUrl || '',
       durationSeconds: t.durationSeconds !== undefined ? t.durationSeconds : 10,
       creditsRequired: t.creditsRequired || 0,
       prompt: t.prompt || DEFAULT_PROMPT,
+      aiModel: t.aiModel || '',
       sortOrder: t.sortOrder || 0,
       isActive: t.isActive !== undefined ? t.isActive : true,
       uses: t.uses !== undefined ? t.uses : 0,
@@ -182,10 +180,7 @@ export default function AIVideoTemplates() {
     }
 
     try {
-      const payload = {
-        ...formData,
-        sampleSourceImageUrl: (formData.sampleSourceImageUrls && formData.sampleSourceImageUrls[0]) || formData.sampleSourceImageUrl || '',
-      };
+      const payload = { ...formData };
       if (editingTemplate) {
         await API.put(`/ai-video/admin/templates/${editingTemplate._id}`, payload);
         toast.success('AI Template updated successfully');
@@ -400,6 +395,7 @@ export default function AIVideoTemplates() {
                             <video
                               src={t.videoUrl}
                               poster={t.thumbnailUrl}
+                              preload="metadata"
                               className="w-[12vw] max-w-12 min-w-10 sm:w-12 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px] bg-black"
                               muted
                               loop

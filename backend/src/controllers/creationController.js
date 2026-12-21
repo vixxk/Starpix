@@ -1,14 +1,67 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const asyncHandler = require('../utils/asyncHandler');
 const Template = require('../models/Template');
-const Purchase = require('../models/Purchase');
 const User = require('../models/User');
 const Creation = require('../models/Creation');
 const Analytics = require('../models/Analytics');
-const { uploadToS3, getSignedDownloadUrl } = require('../services/s3Service');
-const { renderPersonalizedTemplate } = require('../services/videoRenderingService');
+const { uploadToS3 } = require('../services/s3Service');
+const { renderPersonalizedTemplate, normalizeRenderUrl, isVideoMedia } = require('../services/videoRenderingService');
 const { BRAND } = require('../config/brand');
 
-// @desc    Record a new download/creation (uploads image to AWS S3 & saves Creation document)
+const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+const MAX_RENDER_CACHE_ITEMS = 400;
+const RENDER_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+if (!global.__renderCache) global.__renderCache = new Map();
+if (!global.__renderInFlight) global.__renderInFlight = new Map();
+
+const setBoundedRenderCache = (hash, value) => {
+  const cache = global.__renderCache;
+  if (cache.has(hash)) cache.delete(hash);
+  while (cache.size >= MAX_RENDER_CACHE_ITEMS) {
+    cache.delete(cache.keys().next().value);
+  }
+  cache.set(hash, { ...value, cachedAt: Date.now() });
+};
+
+// Ensure cached local /uploads/... URL still exists on disk before serving a cache hit
+const isCachedUrlStillValid = (entry) => {
+  if (!entry || !entry.downloadUrl) return false;
+  if (entry.cachedAt && Date.now() - entry.cachedAt > RENDER_CACHE_TTL_MS) return false;
+  const url = entry.downloadUrl;
+  if (url.includes('/uploads/')) {
+    const subPath = url.substring(url.indexOf('/uploads/') + '/uploads/'.length).split('?')[0];
+    const diskPath = path.resolve(UPLOADS_ROOT, subPath);
+    if (diskPath.startsWith(UPLOADS_ROOT + path.sep)) {
+      return fs.existsSync(diskPath);
+    }
+  }
+  return true;
+};
+
+const buildTransformKey = (photoTransform, nameTransform) => {
+  const p = photoTransform || {};
+  const n = nameTransform || {};
+  const key = [
+    Number(p.scale || 1).toFixed(2),
+    Number(p.offsetX || 0).toFixed(0),
+    Number(p.offsetY || 0).toFixed(0),
+    Number(n.offsetX || 0).toFixed(0),
+    Number(n.offsetY || 0).toFixed(0),
+    Number(n.fontSizeScale || 1).toFixed(2),
+  ].join(',');
+  return key === '1.00,0,0,0,0,1.00' ? 'default' : key;
+};
+
+const computeRenderHash = ({ templateId, footerKey, userName, userPhoto, isPersonalized, transformKey = 'default' }) =>
+  crypto
+    .createHash('sha256')
+    .update(`v3::${templateId}::${footerKey}::${userName || ''}::${userPhoto || ''}::${Boolean(isPersonalized)}::${transformKey}`)
+    .digest('hex');
+
+// @desc    Record a new download/creation
 // @route   POST /api/creations/save-download
 // @access  Private (User)
 const saveCreationDownload = asyncHandler(async (req, res) => {
@@ -20,18 +73,14 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
 
   let finalImageUrl = clientImageUrl || '';
 
-  // If base64 image data is provided, upload directly to S3
   if (imageBase64) {
     try {
       const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
       const buffer = Buffer.from(cleanBase64, 'base64');
-      const s3Url = await uploadToS3(buffer, `creation_${Date.now()}.png`, 'image/png', 'user-creations');
-      if (s3Url) {
-        finalImageUrl = s3Url;
-      }
+      const s3Url = await uploadToS3(buffer, `creation_${Date.now()}.png`, 'image/png', 'user-creations', req);
+      if (s3Url) finalImageUrl = s3Url;
     } catch (err) {
       console.error('[Creation S3 Upload Error]:', err);
-      // Fallback to client provided URL or template preview asset if S3 fails
       if (!finalImageUrl && template) {
         finalImageUrl = template.previewAsset || template.thumbnail;
       }
@@ -40,23 +89,35 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
     finalImageUrl = template.previewAsset || template.thumbnail;
   }
 
-  const isVideo = template?.type === 'video' || Boolean(finalImageUrl?.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i));
+  const isVideo = template?.type === 'video' || isVideoMedia(finalImageUrl);
+  const isPersonalized = customizationState?.withPersonalization !== false;
+  const footerKey =
+    !isPersonalized || customizationState?.selectedFrame === 'none' || customizationState?.selectedFooter === 'none'
+      ? 'none'
+      : customizationState?.selectedFooter
+      ? String(customizationState.selectedFooter._id || customizationState.selectedFooter.id || customizationState.selectedFooter.name || 'default')
+      : customizationState?.selectedFrame
+      ? String(customizationState.selectedFrame)
+      : 'none';
 
-  const crypto = require('crypto');
-  const footerKey = customizationState?.selectedFooter
-    ? String(customizationState.selectedFooter._id || customizationState.selectedFooter.id || customizationState.selectedFooter.name || '')
-    : (customizationState?.selectedFrame || 'none');
-  const renderHash = req.body.renderHash || crypto
-    .createHash('sha256')
-    .update(`${templateId}::${footerKey}::${editedText || ''}::${editedPhoto || ''}::true`)
-    .digest('hex');
+  const transformKey = buildTransformKey(customizationState?.photoTransform, customizationState?.nameTransform);
+  const renderHash =
+    req.body.renderHash ||
+    computeRenderHash({
+      templateId,
+      footerKey,
+      userName: isPersonalized ? editedText || '' : '',
+      userPhoto: isPersonalized ? editedPhoto || '' : '',
+      isPersonalized,
+      transformKey,
+    });
 
   const creation = await Creation.create({
     userId,
     templateId,
     templateTitle,
-    editedText: editedText || '',
-    editedPhoto: editedPhoto || '',
+    editedText: isPersonalized ? editedText || '' : '',
+    editedPhoto: isPersonalized ? editedPhoto || '' : '',
     customizationState: customizationState || {},
     imageUrl: finalImageUrl,
     renderHash,
@@ -68,23 +129,25 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
 
   if (template) {
     const nextUses = (template.uses || 0) + 1;
-    const nextTrending = (template.views || 0) * 0.2 + nextUses * 0.4 + (template.favoritesCount || 0) * 0.2 + (template.purchasesCount || 0) * 0.2;
+    const nextTrending =
+      (template.views || 0) * 0.2 +
+      nextUses * 0.4 +
+      (template.favoritesCount || 0) * 0.2 +
+      (template.purchasesCount || 0) * 0.2;
     await Template.findByIdAndUpdate(template._id, {
-      $set: {
-        uses: nextUses,
-        trendingScore: nextTrending,
-      },
+      $set: { uses: nextUses, trendingScore: nextTrending },
     });
   }
 
-  try {
-    await Analytics.create({ eventType: 'template_download', userId, templateId: templateId || null });
-    if (editedPhoto || customizationState?.userPhotoUri) {
-      await Analytics.create({ eventType: 'photo_upload', userId, templateId: templateId || null });
-    }
-  } catch (e) {}
+  Analytics.create({ eventType: 'template_download', userId, templateId: templateId || null }).catch(() => {});
+  if (isPersonalized && (editedPhoto || customizationState?.userPhotoUri)) {
+    Analytics.create({ eventType: 'photo_upload', userId, templateId: templateId || null }).catch(() => {});
+  }
 
-  const populated = await Creation.findById(creation._id).populate('templateId', 'name nameTranslations thumbnail previewAsset mainMedia canvasConfig layers categoryId type accessType price footers');
+  const populated = await Creation.findById(creation._id).populate(
+    'templateId',
+    'name nameTranslations thumbnail previewAsset mainMedia canvasConfig layers categoryId type accessType price footers'
+  );
 
   res.status(201).json({
     success: true,
@@ -102,14 +165,11 @@ const getUserDownloads = asyncHandler(async (req, res) => {
     .populate({
       path: 'templateId',
       select: 'name nameTranslations thumbnail previewAsset mainMedia canvasConfig layers categoryId type accessType price footers',
-      populate: {
-        path: 'categoryId',
-        select: 'name icon',
-      },
+      populate: { path: 'categoryId', select: 'name icon' },
     })
     .populate({
       path: 'aiTemplateId',
-      select: 'title thumbnailUrl sampleSourceImageUrl mediaType videoUrl',
+      select: 'title thumbnailUrl mediaType videoUrl',
     })
     .sort({ downloadedAt: -1, createdAt: -1 });
 
@@ -119,36 +179,21 @@ const getUserDownloads = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Delete single creation entry
-// @route   DELETE /api/creations/:id
-// @access  Private (User)
 const deleteCreation = asyncHandler(async (req, res) => {
   const creation = await Creation.findOne({ _id: req.params.id, userId: req.user._id });
   if (!creation) {
     return res.status(404).json({ success: false, message: 'Creation not found' });
   }
-
   await creation.deleteOne();
-
-  res.status(200).json({
-    success: true,
-    message: 'Creation deleted successfully',
-  });
+  res.status(200).json({ success: true, message: 'Creation deleted successfully' });
 });
 
-// @desc    Clear all creations for user
-// @route   DELETE /api/creations
-// @access  Private (User)
 const clearAllDownloads = asyncHandler(async (req, res) => {
   await Creation.deleteMany({ userId: req.user._id });
-
-  res.status(200).json({
-    success: true,
-    message: 'All downloads cleared successfully',
-  });
+  res.status(200).json({ success: true, message: 'All downloads cleared successfully' });
 });
 
-// @desc    Download final high quality personalized creation
+// @desc    Download final high quality personalized OR clean template creation
 // @route   GET or POST /api/creations/:templateId/download
 // @access  Public (free) / Private (User)
 const downloadCreation = asyncHandler(async (req, res) => {
@@ -160,22 +205,15 @@ const downloadCreation = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'Template not found' });
   }
 
-  // Check entitlement before authorizing download
-  let isAuthorized = false;
-
-  if (template.accessType === 'free') {
-    isAuthorized = true;
-  } else if (userId) {
-    const user = await User.findById(userId);
-    const hasActiveVip = Boolean(
+  let isAuthorized = template.accessType === 'free';
+  if (!isAuthorized && userId) {
+    const user = await User.findById(userId).select('isPremium subscriptionStatus subscriptionExpiresAt');
+    isAuthorized = Boolean(
       user &&
       user.isPremium &&
       user.subscriptionStatus === 'active' &&
       (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > new Date())
     );
-    if (hasActiveVip) {
-      isAuthorized = true;
-    }
   }
 
   if (!isAuthorized) {
@@ -199,22 +237,52 @@ const downloadCreation = asyncHandler(async (req, res) => {
 
   const customState = customizationState || {};
   const isPersonalized = withPersonalization !== false && withPersonalization !== 'false';
-  const effectiveUserName = !isPersonalized
-    ? ''
-    : (userNameText !== undefined
-        ? userNameText
-        : (customState.userNameText !== undefined
-            ? customState.userNameText
-            : (req.user ? (req.user.name || req.user.displayName) : '')));
-  const effectiveUserPhoto = !isPersonalized
+
+  // Fast-path 0: Unpersonalized (clean) download returns canonical URL immediately in <2ms!
+  if (!isPersonalized) {
+    const rawBg =
+      (template.canvasConfig && template.canvasConfig.backgroundImage) ||
+      template.mainMedia ||
+      template.previewAsset ||
+      template.thumbnail;
+    const cleanUrl = normalizeRenderUrl(rawBg);
+    const isVid = Boolean(template.type === 'video' || isVideoMedia(cleanUrl));
+    return res.status(200).json({
+      success: true,
+      data: {
+        downloadUrl: cleanUrl,
+        shareUrl: cleanUrl,
+        expiresInSeconds: 3600,
+        format: isVid ? 'mp4' : 'jpg',
+        isVideo: isVid,
+        watermarkRemoved: true,
+        withPersonalization: false,
+        photoApplied: false,
+        photoMissing: false,
+        cached: true,
+        message: `Check out my status creation on ${BRAND.name}!`,
+      },
+    });
+  }
+
+  const effectiveUserName =
+    userNameText !== undefined
+      ? userNameText
+      : customState.userNameText !== undefined
+      ? customState.userNameText
+      : req.user
+      ? req.user.name || req.user.displayName || ''
+      : '';
+
+  const nonEmpty = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+  const removeUserPhoto = req.body?.removeUserPhoto === true || req.query?.removeUserPhoto === 'true';
+  const effectiveUserPhoto = removeUserPhoto
     ? null
-    : (userPhotoUri !== undefined
-        ? userPhotoUri
-        : (customState.userPhotoUri !== undefined
-            ? customState.userPhotoUri
-            : (req.user ? req.user.profilePhoto : null)));
+    : nonEmpty(userPhotoUri) ||
+      nonEmpty(customState.userPhotoUri) ||
+      (req.user ? nonEmpty(req.user.profilePhoto) : null);
+
   const isNoneFooter =
-    !isPersonalized ||
     selectedFooter === 'none' ||
     selectedFooter === null ||
     selectedFooter === false ||
@@ -227,110 +295,152 @@ const downloadCreation = asyncHandler(async (req, res) => {
 
   const effectiveFooter = isNoneFooter
     ? null
-    : (selectedFooter !== undefined && selectedFooter !== null
-        ? selectedFooter
-        : (customState.selectedFooter !== undefined && customState.selectedFooter !== null
-            ? customState.selectedFooter
-            : (template.footers && template.footers.length > 0 ? template.footers[0] : null)));
+    : selectedFooter !== undefined && selectedFooter !== null
+    ? selectedFooter
+    : customState.selectedFooter !== undefined && customState.selectedFooter !== null
+    ? customState.selectedFooter
+    : template.footers && template.footers.length > 0
+    ? template.footers[0]
+    : null;
 
-  const crypto = require('crypto');
+  const effPhotoTransform = photoTransform || customState.photoTransform || {};
+  const effNameTransform = nameTransform || customState.nameTransform || {};
+  const transformKey = buildTransformKey(effPhotoTransform, effNameTransform);
   const footerKey = effectiveFooter
     ? String(effectiveFooter._id || effectiveFooter.id || effectiveFooter.name || 'default')
     : 'none';
-  const renderHash = crypto
-    .createHash('sha256')
-    .update(`${templateId}::${footerKey}::${effectiveUserName}::${effectiveUserPhoto || ''}::${isPersonalized}`)
-    .digest('hex');
 
-  // Fast-Path 1: In-memory render cache (Instant response < 10ms)
-  if (!global.__renderCache) {
-    global.__renderCache = new Map();
-  }
+  const renderHash = computeRenderHash({
+    templateId,
+    footerKey,
+    userName: effectiveUserName,
+    userPhoto: effectiveUserPhoto,
+    isPersonalized: true,
+    transformKey,
+  });
+
+  // Fast-Path 1: Bounded LRU in-memory cache with disk validity check
   if (global.__renderCache.has(renderHash)) {
     const cached = global.__renderCache.get(renderHash);
-    console.log('[CreationController] In-memory Cache Hit for renderHash:', renderHash);
-    return res.status(200).json({
-      success: true,
-      data: {
-        downloadUrl: cached.downloadUrl,
-        shareUrl: cached.downloadUrl,
-        expiresInSeconds: 300,
-        format: cached.format,
-        isVideo: cached.isVideo,
-        watermarkRemoved: true,
-        cached: true,
-        renderHash,
-        message: `Check out my personalized status creation on ${BRAND.name}!`,
-      },
-    });
-  }
-
-  // Fast-Path 2: Database cache for previously rendered creation
-  try {
-    const existingCreation = await Creation.findOne({
-      templateId,
-      renderHash,
-      imageUrl: { $regex: /\.(mp4|jpg|jpeg|png)/i },
-    }).sort({ createdAt: -1 });
-
-    if (existingCreation && existingCreation.imageUrl) {
-      console.log('[CreationController] MongoDB Cache Hit for renderHash:', renderHash);
-      global.__renderCache.set(renderHash, {
-        downloadUrl: existingCreation.imageUrl,
-        format: existingCreation.format,
-        isVideo: existingCreation.mediaType === 'video',
-      });
+    if (isCachedUrlStillValid(cached)) {
       return res.status(200).json({
         success: true,
         data: {
-          downloadUrl: existingCreation.imageUrl,
-          shareUrl: existingCreation.imageUrl,
-          expiresInSeconds: 300,
-          format: existingCreation.format,
-          isVideo: existingCreation.mediaType === 'video',
+          downloadUrl: cached.downloadUrl,
+          shareUrl: cached.downloadUrl,
+          expiresInSeconds: 3600,
+          format: cached.format,
+          isVideo: cached.isVideo,
           watermarkRemoved: true,
+          withPersonalization: true,
+          photoApplied: cached.photoApplied !== undefined ? cached.photoApplied : true,
+          photoMissing: false,
           cached: true,
           renderHash,
           message: `Check out my personalized status creation on ${BRAND.name}!`,
         },
       });
     }
-  } catch (findErr) {}
+    global.__renderCache.delete(renderHash);
+  }
 
-  let downloadUrl = null;
-  let isVideoResult = Boolean(template.type === 'video');
-  let outputFormat = isVideoResult ? 'mp4' : 'jpg';
-
+  // Fast-Path 2: DB cache lookup
   try {
-    const rendered = await renderPersonalizedTemplate({
+    const existingCreation = await Creation.findOne({
+      templateId,
+      renderHash,
+      imageUrl: { $regex: /\.(mp4|jpg|jpeg|png)/i },
+    })
+      .select('imageUrl format mediaType')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (existingCreation?.imageUrl) {
+      const dbEntry = {
+        downloadUrl: existingCreation.imageUrl,
+        format: existingCreation.format,
+        isVideo: existingCreation.mediaType === 'video',
+        photoApplied: Boolean(effectiveUserPhoto),
+      };
+      if (isCachedUrlStillValid(dbEntry)) {
+        setBoundedRenderCache(renderHash, dbEntry);
+        return res.status(200).json({
+          success: true,
+          data: {
+            downloadUrl: dbEntry.downloadUrl,
+            shareUrl: dbEntry.downloadUrl,
+            expiresInSeconds: 3600,
+            format: dbEntry.format,
+            isVideo: dbEntry.isVideo,
+            watermarkRemoved: true,
+            withPersonalization: true,
+            photoApplied: dbEntry.photoApplied,
+            photoMissing: false,
+            cached: true,
+            renderHash,
+            message: `Check out my personalized status creation on ${BRAND.name}!`,
+          },
+        });
+      }
+    }
+  } catch (_) {}
+
+  // Fast-Path 3: Coalesce identical concurrent renders (prevents duplicate FFmpeg stampedes!)
+  let renderPromise = global.__renderInFlight.get(renderHash);
+  if (!renderPromise) {
+    renderPromise = renderPersonalizedTemplate({
       template,
       userNameText: effectiveUserName,
       userQuoteText: userQuoteText || customState.userQuoteText || '',
       userPhotoUri: effectiveUserPhoto,
       selectedFooter: effectiveFooter,
-      withPersonalization: isPersonalized,
-      photoTransform: photoTransform || customState.photoTransform || {},
-      nameTransform: nameTransform || customState.nameTransform || {},
+      withPersonalization: true,
+      photoTransform: effPhotoTransform,
+      nameTransform: effNameTransform,
       req,
-    });
+    })
+      .then((rendered) => {
+        if (rendered?.downloadUrl && !rendered.photoMissing) {
+          setBoundedRenderCache(renderHash, {
+            downloadUrl: rendered.downloadUrl,
+            format: rendered.format,
+            isVideo: rendered.isVideo,
+            photoApplied: rendered.photoApplied,
+          });
+        }
+        return rendered;
+      })
+      .finally(() => {
+        global.__renderInFlight.delete(renderHash);
+      });
+    global.__renderInFlight.set(renderHash, renderPromise);
+  }
 
-    if (rendered && rendered.downloadUrl) {
+  let downloadUrl = null;
+  let isVideoResult = Boolean(template.type === 'video');
+  let outputFormat = isVideoResult ? 'mp4' : 'jpg';
+  let photoApplied = !effectiveUserPhoto;
+  let photoMissing = false;
+
+  try {
+    const rendered = await renderPromise;
+    if (rendered?.downloadUrl) {
       downloadUrl = rendered.downloadUrl;
       isVideoResult = rendered.isVideo;
       outputFormat = rendered.format;
-
-      global.__renderCache.set(renderHash, {
-        downloadUrl,
-        format: outputFormat,
-        isVideo: isVideoResult,
-      });
+      photoApplied = rendered.photoApplied !== undefined ? rendered.photoApplied : true;
+      photoMissing = Boolean(rendered.photoMissing);
     }
   } catch (renderErr) {
-    console.warn('[CreationController] Error in personalized render, falling back to raw media:', renderErr.message);
+    console.warn('[CreationController] Render failed, returning canonical media:', renderErr.message);
   }
 
   if (!downloadUrl) {
-    downloadUrl = await getSignedDownloadUrl(template.mainMedia, 300);
+    downloadUrl = normalizeRenderUrl(template.mainMedia);
+    if (effectiveUserPhoto) {
+      photoApplied = false;
+      photoMissing = true;
+    }
   }
 
   res.status(200).json({
@@ -338,23 +448,20 @@ const downloadCreation = asyncHandler(async (req, res) => {
     data: {
       downloadUrl,
       shareUrl: downloadUrl,
-      expiresInSeconds: 300,
+      expiresInSeconds: 3600,
       format: outputFormat,
       isVideo: isVideoResult,
       watermarkRemoved: true,
+      withPersonalization: true,
+      photoApplied,
+      photoMissing,
       renderHash,
       message: `Check out my personalized status creation on ${BRAND.name}!`,
     },
   });
 });
 
-// @desc    Authorize and prepare share link for creation
-// @route   POST /api/creations/:templateId/share
-// @access  Public (free) / Private (User)
-const shareCreation = asyncHandler(async (req, res) => {
-  // Sharing requires the exact same personalized compositing and entitlement check as download
-  return downloadCreation(req, res);
-});
+const shareCreation = asyncHandler(async (req, res) => downloadCreation(req, res));
 
 module.exports = {
   saveCreationDownload,

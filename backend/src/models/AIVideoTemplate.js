@@ -44,20 +44,6 @@ const aiVideoTemplateSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
-    sampleSourceImageUrl: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    sampleSourceImageUrls: {
-      type: [String],
-      default: [],
-    },
-    sampleResultVideoUrl: {
-      type: String,
-      trim: true,
-      default: '',
-    },
     durationSeconds: {
       type: Number,
       default: 10,
@@ -69,6 +55,12 @@ const aiVideoTemplateSchema = new mongoose.Schema(
     prompt: {
       type: String,
       default: 'High-quality ultra-realistic 8k AI face swap. Swap ONLY the facial identity, skin texture, expression, and features from user image onto target media face. Keep all original clothing, garments, outfit, body, hairstyle, background, lighting, and pose from target media 100% identical, unchanged, and untouched. Do not alter any clothes or attire. Zero distortion.',
+      trim: true,
+    },
+    // Optional per-template fal.ai model override (empty = use best default automatically)
+    aiModel: {
+      type: String,
+      default: '',
       trim: true,
     },
     sortOrder: {

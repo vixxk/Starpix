@@ -84,7 +84,7 @@ const toDateInputValue = (d) => {
   return dt.toISOString().slice(0, 10);
 };
 
-export default function UserDetailModal({ isOpen, userId, initialUser, onClose, onUserUpdated, onOpenPhoto }) {
+export default function UserDetailModal({ isOpen, userId, initialUser, onClose, onUserUpdated, onOpenPhoto, onDeleteUser }) {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -172,7 +172,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
   const deletionLogs = details?.deletionLogs || [];
 
   const currentCredits =
-    user?.credits !== undefined && user?.credits !== null ? Number(user.credits) : 240;
+    user?.credits !== undefined && user?.credits !== null ? Number(user.credits) : 0;
 
   const previewCredits = useMemo(() => {
     const val = Math.floor(Math.max(0, Number(creditAmount) || 0));
@@ -718,6 +718,26 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                 )}
               </div>
             </div>
+
+            {onDeleteUser && user && (
+              <div className="bg-red-50/70 border-2 border-red-700 p-[3.5vw] sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-red-900 flex items-center gap-1.5">
+                    <Trash className="w-4 h-4 text-red-700" weight="bold" /> Danger Zone
+                  </p>
+                  <p className="text-[11px] text-red-800 mt-0.5">
+                    Permanently delete this user account, creations, credit logs, and reports. This cannot be undone.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteUser(user)}
+                  className="btn-danger text-xs px-4 py-2 shrink-0 flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                >
+                  <Trash className="w-3.5 h-3.5" weight="bold" /> Delete User
+                </button>
+              </div>
+            )}
 
             {/* Detail Tabs */}
             <div className="bg-white border-2 border-ink overflow-hidden">

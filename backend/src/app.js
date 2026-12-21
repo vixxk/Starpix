@@ -37,8 +37,16 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// Serve local upload fallback
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Serve local upload fallback with long cache headers & byte-range support
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, '../uploads'), {
+    maxAge: '7d',
+    acceptRanges: true,
+    etag: true,
+    lastModified: true,
+  })
+);
 
 // Rate limiting - safe behind reverse proxies
 const apiLimiter = rateLimit({
@@ -75,9 +83,20 @@ app.use('/', webRoutes);
 
 // Health check endpoints
 const healthCheckHandler = (req, res) => {
-  res.status(200).json({
-    success: true,
-    status: 'online',
+  const mongoose = require('mongoose');
+  const readyState = mongoose.connection.readyState;
+  const dbConnected = readyState === 1;
+  const statusMap = {
+    0: 'disconnected',
+    1: 'connected',
+    2: 'connecting',
+    3: 'disconnecting',
+  };
+
+  res.status(dbConnected ? 200 : 503).json({
+    success: dbConnected,
+    status: dbConnected ? 'online' : 'degraded',
+    database: statusMap[readyState] || 'unknown',
     app: `${BRAND.name} Backend API`,
     version: '1.0.0',
     timestamp: new Date().toISOString(),

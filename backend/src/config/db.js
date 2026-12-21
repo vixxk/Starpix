@@ -1,19 +1,23 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
-  try {
-    const mongoUri = process.env.MONGODB_URI;
-    if (!mongoUri) {
-      throw new Error('MONGODB_URI environment variable is missing in backend .env');
-    }
-
-    const conn = await mongoose.connect(mongoUri);
-    console.log(`[MongoDB] Connected to MongoDB Atlas: ${conn.connection.host}`);
-    return conn;
-  } catch (error) {
-    console.error(`[MongoDB] Connection error: ${error.message}`);
-    process.exit(1);
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI environment variable is missing in backend .env');
   }
+
+  const options = {
+    serverSelectionTimeoutMS: 10000,
+    socketTimeoutMS: 45000,
+  };
+  // Only override dbName when explicitly configured so existing Atlas DBs are never silently switched
+  if (process.env.MONGODB_DB_NAME && process.env.MONGODB_DB_NAME.trim()) {
+    options.dbName = process.env.MONGODB_DB_NAME.trim();
+  }
+
+  const conn = await mongoose.connect(mongoUri, options);
+  console.log(`[MongoDB] Connected to MongoDB: ${conn.connection.host} (db: ${conn.connection.name})`);
+  return conn;
 };
 
 module.exports = connectDB;

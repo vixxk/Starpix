@@ -21,6 +21,15 @@ const clearAllAdminStorage = () => {
   localStorage.removeItem(LEGACY_EXPIRY_KEY);
 };
 
+const safeParseAdmin = (raw) => {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(() => {
     const saved = localStorage.getItem(USER_KEY) || localStorage.getItem(LEGACY_USER_KEY);
@@ -29,9 +38,15 @@ export const AuthProvider = ({ children }) => {
       clearAllAdminStorage();
       return null;
     }
-    return saved ? JSON.parse(saved) : null;
+    const parsed = safeParseAdmin(saved);
+    if (saved && !parsed) {
+      clearAllAdminStorage();
+      return null;
+    }
+    return parsed;
   });
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -40,7 +55,6 @@ export const AuthProvider = ({ children }) => {
 
       if (token) {
         if (expiry && Date.now() > Number(expiry)) {
-          // Session expired after 7 days
           clearAllAdminStorage();
           setAdmin(null);
           setLoading(false);
@@ -50,15 +64,22 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await API.get('/admin/auth/me');
           setAdmin(res.data.data);
+          setAuthError(null);
           localStorage.setItem(TOKEN_KEY, token);
           localStorage.setItem(USER_KEY, JSON.stringify(res.data.data));
-          // If no expiry set yet, default to 7 days from now
           if (!expiry) {
             localStorage.setItem(EXPIRY_KEY, (Date.now() + SEVEN_DAYS_MS).toString());
           }
         } catch (err) {
-          setAdmin(null);
-          clearAllAdminStorage();
+          // Only clear stored session on explicit 401/403 — keep admin logged in during transient outages
+          const status = err?.response?.status;
+          if (status === 401 || status === 403) {
+            setAdmin(null);
+            clearAllAdminStorage();
+          } else {
+            console.warn('[Admin Auth] Backend unreachable during session refresh:', err?.message);
+            setAuthError(err?.response?.data?.message || err?.message || 'Unable to reach server');
+          }
         }
       }
       setLoading(false);
@@ -75,6 +96,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem(USER_KEY, JSON.stringify(admin));
     localStorage.setItem(EXPIRY_KEY, expiryTime.toString());
     setAdmin(admin);
+    setAuthError(null);
     return admin;
   };
 
@@ -86,10 +108,11 @@ export const AuthProvider = ({ children }) => {
     }
     clearAllAdminStorage();
     setAdmin(null);
+    setAuthError(null);
   };
 
   return (
-    <AuthContext.Provider value={{ admin, login, logout, loading }}>
+    <AuthContext.Provider value={{ admin, login, logout, loading, authError }}>
       {children}
     </AuthContext.Provider>
   );

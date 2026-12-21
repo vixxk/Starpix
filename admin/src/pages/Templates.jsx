@@ -220,8 +220,10 @@ export default function Templates() {
     try {
       if (editingTemplate) {
         await API.put(`/templates/${editingTemplate._id}`, payload);
+        toast.success('Template updated successfully');
       } else {
         await API.post('/templates', payload);
+        toast.success('Template created successfully');
       }
       setIsModalOpen(false);
       fetchTemplates();
@@ -452,6 +454,7 @@ export default function Templates() {
                       {isVideoUrl(t.thumbnail || t.previewAsset || t.mainMedia) ? (
                         <video
                           src={t.thumbnail || t.previewAsset || t.mainMedia}
+                          preload="metadata"
                           className="w-[8vw] max-w-10 min-w-8 aspect-[9/16] object-cover border-2 border-ink/20 shrink-0 rounded-[2px]"
                           muted
                           playsInline

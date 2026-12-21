@@ -32,7 +32,7 @@ const handleBalanceSSEConnection = async (req, res) => {
   // Fetch current user and calculate credit transaction totals
   const User = require('../models/User');
   const CreditTransaction = require('../models/CreditTransaction');
-  let currentCredits = req.user.credits !== undefined ? req.user.credits : 240;
+  let currentCredits = req.user.credits ?? 0;
   let totalBought = 0;
   let totalSpent = 0;
 
@@ -100,7 +100,7 @@ const broadcastBalanceUpdate = async (userId, customData = {}) => {
     let credits = customData.credits;
     if (credits === undefined) {
       const user = await User.findById(uId).select('credits').lean();
-      credits = user?.credits !== undefined ? user.credits : 240;
+      credits = user?.credits ?? 0;
     }
 
     let totalBought = customData.totalBought;

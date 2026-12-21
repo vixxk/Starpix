@@ -69,12 +69,21 @@ export default function UsersPage() {
   const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const [fetchError, setFetchError] = useState(null);
+  const [delFetchError, setDelFetchError] = useState(null);
+
   const [userToToggleVip, setUserToToggleVip] = useState(null);
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [togglingVip, setTogglingVip] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = { page, limit: 10, ...getDateFilterParams(dateFilter) };
       if (search) params.search = search;
@@ -96,6 +105,7 @@ export default function UsersPage() {
       }
     } catch (err) {
       console.error('Error fetching users:', err);
+      setFetchError(err?.response?.data?.message || err?.message || 'Unable to load users from server.');
     } finally {
       setLoading(false);
     }
@@ -103,6 +113,7 @@ export default function UsersPage() {
 
   const fetchDeletionLogs = async () => {
     setDelLoading(true);
+    setDelFetchError(null);
     try {
       const params = { page: delPage, limit: 10, ...getDateFilterParams(delDateFilter) };
       if (delSearch) params.search = delSearch;
@@ -121,6 +132,7 @@ export default function UsersPage() {
       }
     } catch (err) {
       console.error('Error fetching deletion logs:', err);
+      setDelFetchError(err?.response?.data?.message || err?.message || 'Unable to load deletion logs.');
     } finally {
       setDelLoading(false);
     }
@@ -174,6 +186,39 @@ export default function UsersPage() {
   const handleOpenRestoreModal = (user) => {
     setUserToRestore(user);
     setRestoreModalOpen(true);
+  };
+
+  const handleOpenDeleteModal = (user) => {
+    setUserToDelete(user);
+    setDeleteReason('');
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete) return;
+    setDeleting(true);
+    try {
+      const res = await API.delete(`/admin/users/${userToDelete._id}`, {
+        data: { reason: deleteReason.trim() || 'Deleted by Admin' },
+      });
+      if (res.data?.success) {
+        toast.success(res.data.message || 'User deleted permanently');
+        setDeleteModalOpen(false);
+        if (detailUser?._id === userToDelete._id) {
+          setDetailUser(null);
+        }
+        setUserToDelete(null);
+        setDeleteReason('');
+        fetchUsers();
+        if (activeTab === 'deletions') {
+          fetchDeletionLogs();
+        }
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete user');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleConfirmRestoreUser = async () => {
@@ -310,6 +355,14 @@ export default function UsersPage() {
 
           {loading ? (
             <TableSkeleton rows={6} cols={6} />
+          ) : fetchError ? (
+            <div className="panel p-[8vw] sm:p-10 text-center space-y-3 border-red-600">
+              <p className="text-sm font-bold text-red-700">Failed to fetch users</p>
+              <p className="text-xs text-ink-mute">{fetchError}</p>
+              <button type="button" onClick={fetchUsers} className="btn-primary text-xs px-4 py-2">
+                Retry
+              </button>
+            </div>
           ) : users.length === 0 ? (
             <div className="panel p-[8vw] sm:p-12 text-center">
               <UsersThree className="w-8 h-8 text-paper-400 mx-auto mb-2" />
@@ -384,7 +437,7 @@ export default function UsersPage() {
                                 <UserCircle className="w-3 h-3 shrink-0" /> <span className="truncate">{u._id}</span>
                               </p>
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-600/30 px-1.5 py-0.2">
-                                <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 240}
+                                <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 0}
                               </span>
                             </div>
                           </div>
@@ -479,6 +532,14 @@ export default function UsersPage() {
                               <CrownSimple className="w-3.5 h-3.5" weight="fill" /> Grant VIP
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDeleteModal(u)}
+                            title="Delete user permanently"
+                            className="inline-flex items-center gap-1 border-2 border-red-800 bg-red-600 hover:bg-red-700 text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                          >
+                            <Trash className="w-3.5 h-3.5" weight="bold" /> Delete
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -520,6 +581,14 @@ export default function UsersPage() {
 
           {delLoading ? (
             <TableSkeleton rows={6} cols={5} />
+          ) : delFetchError ? (
+            <div className="panel p-[8vw] sm:p-10 text-center space-y-3 border-red-600">
+              <p className="text-sm font-bold text-red-700">Failed to fetch deletion logs</p>
+              <p className="text-xs text-ink-mute">{delFetchError}</p>
+              <button type="button" onClick={fetchDeletionLogs} className="btn-primary text-xs px-4 py-2">
+                Retry
+              </button>
+            </div>
           ) : deletionLogs.length === 0 ? (
             <div className="panel p-[8vw] sm:p-12 text-center">
               <Trash className="w-8 h-8 text-paper-400 mx-auto mb-2" />
@@ -563,7 +632,11 @@ export default function UsersPage() {
                         </div>
                       </td>
                       <td>
-                        {log.deletedVia === 'web_app_token' ? (
+                        {log.deletedVia === 'admin_panel' ? (
+                          <span className="badge-red flex items-center gap-1 w-max text-[10px]">
+                            Admin Panel
+                          </span>
+                        ) : log.deletedVia === 'web_app_token' ? (
                           <span className="badge-amber flex items-center gap-1 w-max text-[10px]">
                             Web Portal (App Token)
                           </span>
@@ -613,6 +686,34 @@ export default function UsersPage() {
       )}
       </div>
 
+      {/* Delete User Permanently Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModalOpen}
+        title="Delete User Permanently?"
+        message={`This will permanently remove ${userToDelete?.name || userToDelete?.phoneNumber || 'this user'} along with their creations, credit history, reports, and active sessions. Purchase invoices are retained for audit. This action cannot be undone.`}
+        confirmText="Delete User"
+        cancelText="Cancel"
+        danger={true}
+        loading={deleting}
+        onClose={() => {
+          if (!deleting) {
+            setDeleteModalOpen(false);
+            setUserToDelete(null);
+            setDeleteReason('');
+          }
+        }}
+        onConfirm={handleConfirmDeleteUser}
+      >
+        <label className="field-label !text-[10px] mb-1">Reason (optional, saved in Deletion Logs)</label>
+        <input
+          type="text"
+          value={deleteReason}
+          onChange={(e) => setDeleteReason(e.target.value)}
+          placeholder="e.g. Duplicate account, Policy violation, User request"
+          className="input !py-2 text-xs"
+        />
+      </ConfirmModal>
+
       {/* Restore User Confirmation Modal */}
       <ConfirmModal
         isOpen={restoreModalOpen}
@@ -650,6 +751,7 @@ export default function UsersPage() {
         onClose={() => setDetailUser(null)}
         onUserUpdated={() => fetchUsers()}
         onOpenPhoto={(photoInfo) => setSelectedPhotoUser(photoInfo)}
+        onDeleteUser={(u) => handleOpenDeleteModal(u)}
       />
 
       {/* User Profile Photo Preview Lightbox Modal */}

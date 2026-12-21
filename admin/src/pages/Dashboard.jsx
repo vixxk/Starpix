@@ -31,18 +31,24 @@ import {
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
 
   useEffect(() => {
     let active = true;
     const fetchDashboard = async () => {
       setLoading(true);
+      setFetchError(null);
       try {
         const params = getDateFilterParams(dateFilter);
         const res = await API.get('/analytics/dashboard', { params });
         if (active) setStats(res.data.data);
       } catch (err) {
         console.error('Error fetching dashboard stats:', err);
+        if (active) {
+          setFetchError(err?.response?.data?.message || err?.message || 'Unable to connect to backend API.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -51,7 +57,7 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [dateFilter]);
+  }, [dateFilter, reloadKey]);
 
   const metrics = stats?.metrics || {};
   const eventCounts = metrics.eventCounts || {};
@@ -131,6 +137,18 @@ export default function Dashboard() {
 
         {loading ? (
           <DashboardSkeleton />
+        ) : fetchError ? (
+          <div className="panel p-[8vw] sm:p-10 text-center space-y-3 border-red-600">
+            <h3 className="display text-lg text-red-700">Failed to load dashboard data</h3>
+            <p className="text-xs text-ink-mute max-w-md mx-auto">{fetchError}</p>
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              className="btn-primary text-xs px-5 py-2"
+            >
+              Retry
+            </button>
+          </div>
         ) : (
           <>
         {/* Hero Banner — solid ink workbench slab */}
