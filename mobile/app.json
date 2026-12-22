@@ -64,7 +64,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Starpix needs access to your photos so you can select profile photos and business logos for posters."
+          "photosPermission": "Starpix needs access to your photos so you can select profile photos and business logos for posters.",
+          "cameraPermission": "Starpix needs access to your camera so you can take a selfie for your profile and personalized posters.",
+          "microphonePermission": false
         }
       ],
       [

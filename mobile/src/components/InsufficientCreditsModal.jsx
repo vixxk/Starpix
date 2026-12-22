@@ -115,7 +115,7 @@ export default function InsufficientCreditsModal({
           {/* Glowing Icon Badge */}
           <View style={styles.iconBadge}>
             <View style={styles.iconInner}>
-              <Ionicons name="sparkles" size={24} color={COLORS.orange} />
+              <Ionicons name="diamond" size={24} color={COLORS.orange} />
             </View>
           </View>
 
@@ -216,7 +216,7 @@ export default function InsufficientCreditsModal({
               style={styles.confirmBtn}
               contentStyle={styles.btnContent}
             >
-              <Ionicons name="sparkles" size={15} color={COLORS.white} />
+              <Ionicons name="diamond" size={15} color={COLORS.white} />
               <Text
                 style={styles.confirmText}
                 numberOfLines={1}

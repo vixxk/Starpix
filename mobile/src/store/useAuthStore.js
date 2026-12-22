@@ -7,6 +7,15 @@ import {
   removeStorageItemBoth,
 } from '../constants/brand';
 
+const normalizeUser = (u) => {
+  if (!u || typeof u !== 'object') return u;
+  const resolvedId = u._id || u.id || undefined;
+  return {
+    ...u,
+    ...(resolvedId ? { _id: resolvedId, id: resolvedId } : {}),
+  };
+};
+
 export const useAuthStore = create((set, get) => ({
   user: null,
   token: null,
@@ -20,48 +29,60 @@ export const useAuthStore = create((set, get) => ({
       const savedUser = await getStorageItemWithFallback(AsyncStorage, 'user_data');
 
       if (savedToken && savedUser) {
-        const parsed = JSON.parse(savedUser);
-        set({ token: savedToken, user: parsed });
+        let parsed = null;
+        try {
+          parsed = normalizeUser(JSON.parse(savedUser));
+        } catch (_) {
+          await removeStorageItemBoth(AsyncStorage, 'user_token');
+          await removeStorageItemBoth(AsyncStorage, 'user_data');
+          set({ user: null, token: null, isLoading: false });
+          return;
+        }
+
+        // Unblock UI immediately from cached session so offline/slow backend never shows a 15s white screen
+        set({ token: savedToken, user: parsed, isLoading: false });
+
         try {
           const { useCreationStore } = require('./useCreationStore');
           useCreationStore.getState().setDefaultUserNameText(parsed?.name || '');
           useCreationStore.getState().setDefaultUserPhotoUri(parsed?.profilePhoto || null);
         } catch (e) {}
 
-        try {
-          const { balanceSSEClient } = require('../services/balanceSSEClient');
-          balanceSSEClient.ensureConnected();
-        } catch (e) {}
-        // Refresh profile from API
-        try {
-          const res = await API.get('/auth/me');
-          if (res.data && res.data.success) {
-            set({ user: res.data.data });
-            await AsyncStorage.setItem(STORAGE_KEYS.USER_TOKEN, savedToken);
-            await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(res.data.data));
-            const { useCreationStore } = require('./useCreationStore');
-            useCreationStore.getState().setDefaultUserNameText(res.data.data.name || '');
-            useCreationStore.getState().setDefaultUserPhotoUri(res.data.data.profilePhoto || null);
-          }
-        } catch (e) {
-          if (e.response && e.response.status === 401) {
-            await removeStorageItemBoth(AsyncStorage, 'user_token');
-            await removeStorageItemBoth(AsyncStorage, 'user_data');
-            try {
-              const { useCreationStore } = require('./useCreationStore');
-              useCreationStore.getState().resetUserSession();
-            } catch (err) {}
-            set({ user: null, token: null });
-          }
-        }
-      } else {
-        set({ user: null, token: null });
+        // Refresh profile in the background
+        API.get('/auth/me')
+          .then(async (res) => {
+            if (res.data && res.data.success && res.data.data) {
+              const freshUser = normalizeUser(res.data.data);
+              set({ user: freshUser });
+              await AsyncStorage.setItem(STORAGE_KEYS.USER_TOKEN, savedToken);
+              await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(freshUser));
+              try {
+                const { useCreationStore } = require('./useCreationStore');
+                useCreationStore.getState().setDefaultUserNameText(freshUser.name || '');
+                useCreationStore.getState().setDefaultUserPhotoUri(freshUser.profilePhoto || null);
+              } catch (_) {}
+            }
+          })
+          .catch(async (e) => {
+            if (e?.response?.status === 401) {
+              await removeStorageItemBoth(AsyncStorage, 'user_token');
+              await removeStorageItemBoth(AsyncStorage, 'user_data');
+              try {
+                const { useCreationStore } = require('./useCreationStore');
+                useCreationStore.getState().resetUserSession();
+              } catch (err) {}
+              set({ user: null, token: null });
+            } else {
+              console.warn('[Auth] Background session refresh skipped:', e?.message);
+            }
+          });
+        return;
       }
+
+      set({ user: null, token: null, isLoading: false });
     } catch (err) {
       console.error('Error restoring auth state:', err);
-      set({ user: null, token: null });
-    } finally {
-      set({ isLoading: false });
+      set({ user: null, token: null, isLoading: false });
     }
   },
 
@@ -71,7 +92,7 @@ export const useAuthStore = create((set, get) => ({
     try {
       const res = await API.get('/auth/me');
       if (res.data && res.data.success) {
-        const u = res.data.data;
+        const u = normalizeUser(res.data.data);
         const photo = (u?.profilePhoto && u.profilePhoto.trim() !== '') ? u.profilePhoto.trim() : '';
         const cleanUser = { ...u, profilePhoto: photo };
         set({ user: cleanUser });
@@ -98,7 +119,6 @@ export const useAuthStore = create((set, get) => ({
     } catch (err) {
       const msg = (err.response && err.response.data && err.response.data.message) || 'Failed to send OTP';
       const code = err.response && err.response.data && err.response.data.code;
-      // Do not populate global banner error for flows handled gracefully by interactive prompt modals
       const isHandledByModal = code === 'USER_NOT_FOUND' || code === 'USER_ALREADY_EXISTS' || err.response?.status === 404 || err.response?.status === 409;
       set({ isAuthenticating: false, error: isHandledByModal ? null : msg });
       const errorObj = new Error(msg);
@@ -112,20 +132,19 @@ export const useAuthStore = create((set, get) => ({
     set({ isAuthenticating: true, error: null });
     try {
       const res = await API.post('/auth/verify-otp', { phoneNumber, countryCode, otp, name, email, isNewUser, profilePhoto });
-      const { user, token } = res.data.data;
+      const { user: rawUser, token } = res.data.data;
+      const user = normalizeUser(rawUser);
 
       await AsyncStorage.setItem(STORAGE_KEYS.USER_TOKEN, token);
       await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(user));
 
-      const { useCreationStore } = require('./useCreationStore');
-      useCreationStore.getState().setDefaultUserNameText(user?.name || '');
-      useCreationStore.getState().setDefaultUserPhotoUri(user?.profilePhoto || null);
+      try {
+        const { useCreationStore } = require('./useCreationStore');
+        useCreationStore.getState().setDefaultUserNameText(user?.name || '');
+        useCreationStore.getState().setDefaultUserPhotoUri(user?.profilePhoto || null);
+      } catch (_) {}
 
       set({ user, token, isAuthenticating: false });
-      try {
-        const { balanceSSEClient } = require('../services/balanceSSEClient');
-        balanceSSEClient.ensureConnected();
-      } catch (e) {}
       return user;
     } catch (err) {
       const msg = (err.response && err.response.data && err.response.data.message) || 'Invalid OTP code';
@@ -153,13 +172,14 @@ export const useAuthStore = create((set, get) => ({
   },
 
   setUser: (userData) => {
-    set({ user: userData });
-    if (userData) {
-      AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(userData)).catch(() => {});
+    const normalized = normalizeUser(userData);
+    set({ user: normalized });
+    if (normalized) {
+      AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(normalized)).catch(() => {});
       try {
         const { useCreationStore } = require('./useCreationStore');
-        useCreationStore.getState().setDefaultUserNameText(userData.name || '');
-        useCreationStore.getState().setDefaultUserPhotoUri(userData.profilePhoto || null);
+        useCreationStore.getState().setDefaultUserNameText(normalized.name || '');
+        useCreationStore.getState().setDefaultUserPhotoUri(normalized.profilePhoto || null);
       } catch (e) {}
     } else {
       try {
@@ -185,18 +205,17 @@ export const useAuthStore = create((set, get) => ({
         updatedData.profilePhoto === '' ||
         updatedData.profilePhoto === null;
 
-      // Optimistic update so store and local cache immediately reflect changes
       const currentUser = get().user;
       if (currentUser) {
         const nextPhoto = isPhotoClearing
           ? ''
           : (updatedData.profilePhoto !== undefined ? updatedData.profilePhoto : (currentUser.profilePhoto || ''));
-        const nextUser = {
+        const nextUser = normalizeUser({
           ...currentUser,
           name: updatedData.name !== undefined ? updatedData.name : currentUser.name,
           email: updatedData.email !== undefined ? updatedData.email : currentUser.email,
           profilePhoto: nextPhoto,
-        };
+        });
         set({ user: nextUser });
         AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(nextUser)).catch(() => {});
         try {
@@ -211,11 +230,11 @@ export const useAuthStore = create((set, get) => ({
 
       const res = await API.put('/auth/profile', updatedData);
       if (res.data && res.data.success) {
-        const serverUser = res.data.data;
+        const serverUser = normalizeUser(res.data.data);
         const finalPhoto = isPhotoClearing
           ? ''
           : (serverUser?.profilePhoto !== undefined ? serverUser.profilePhoto : (updatedData.profilePhoto || ''));
-        const mergedUser = { ...serverUser, profilePhoto: finalPhoto };
+        const mergedUser = normalizeUser({ ...serverUser, profilePhoto: finalPhoto });
         set({ user: mergedUser });
         await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(mergedUser));
         try {

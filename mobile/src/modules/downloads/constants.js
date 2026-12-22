@@ -13,6 +13,8 @@ export const getTemplateId = (item) => {
   if (!item) return '';
   if (typeof item.templateId === 'object' && item.templateId?._id) return String(item.templateId._id);
   if (typeof item.templateId === 'string' && item.templateId) return item.templateId;
+  if (typeof item.aiTemplateId === 'object' && item.aiTemplateId?._id) return String(item.aiTemplateId._id);
+  if (typeof item.aiTemplateId === 'string' && item.aiTemplateId) return item.aiTemplateId;
   if (typeof item.activeTemplate === 'object' && item.activeTemplate?._id) return String(item.activeTemplate._id);
   if (typeof item.template === 'object' && item.template?._id) return String(item.template._id);
   return '';
@@ -42,7 +44,7 @@ export const getCardThumbnail = (item) => {
     (typeof item.templateId === 'object' ? item.templateId : null);
 
   if (tObj) {
-    const adminThumb = tObj.thumbnailUrl || tObj.thumbnail || tObj.sampleSourceImageUrl || tObj.previewAsset;
+    const adminThumb = tObj.thumbnailUrl || tObj.thumbnail || tObj.previewAsset;
     if (adminThumb && typeof adminThumb === 'string' && !isVideoMedia(adminThumb)) {
       return resolveMediaUrl(adminThumb);
     }
@@ -54,10 +56,6 @@ export const getCardThumbnail = (item) => {
     if (cand && typeof cand === 'string' && !isVideoMedia(cand)) {
       return resolveMediaUrl(cand);
     }
-  }
-
-  if (tObj?.sampleSourceImageUrl && typeof tObj.sampleSourceImageUrl === 'string') {
-    return resolveMediaUrl(tObj.sampleSourceImageUrl);
   }
 
   return '';

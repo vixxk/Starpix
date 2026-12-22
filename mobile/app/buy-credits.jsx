@@ -112,7 +112,7 @@ export default function BuyCreditsScreen() {
     return playProductsMap[sku]?.displayPrice || pack?.price || '';
   };
 
-  const currentCredits = user?.credits !== undefined ? user.credits : 240;
+  const currentCredits = user?.credits ?? 0;
   const selectedPack = creditPacks.find((p) => p.id === selectedPackId) || creditPacks[0] || CREDIT_PACKS[2];
 
   const getPackCreditsText = (pack) => {
@@ -171,7 +171,7 @@ export default function BuyCreditsScreen() {
         sku,
         isConsumable: true,
         preferredType: 'in-app',
-        userId: user?._id,
+        userId: user?._id || user?.id || '',
         context: { packId: pack.id },
         verifyWithBackend: async (googlePlay) => {
           const res = await API.post('/payments/buy-credits', {
@@ -234,7 +234,7 @@ export default function BuyCreditsScreen() {
         <View style={styles.headerCenter}>
           <View style={styles.logoRow}>
             <MaterialCommunityIcons
-              name="star-four-points"
+              name="star"
               size={fontScale(18)}
               color="#EE1D24"
               style={styles.logoStar}
@@ -299,7 +299,7 @@ export default function BuyCreditsScreen() {
             <View style={styles.magicScriptWrap}>
               <Text style={styles.magicScriptText}>{(t('turn_photos_magic') !== 'turn_photos_magic' ? t('turn_photos_magic') : '') || heroBanner.magicScript}</Text>
               <MaterialCommunityIcons
-                name="star-four-points"
+                name="lightning-bolt"
                 size={fontScale(12)}
                 color="#EE1D24"
                 style={styles.magicStar}
@@ -458,7 +458,7 @@ export default function BuyCreditsScreen() {
           ) : (
             <React.Fragment>
               <MaterialCommunityIcons
-                name="star-four-points"
+                name="lightning-bolt"
                 size={fontScale(17)}
                 color="#FFFFFF"
                 style={{ marginRight: wp(0.015) }}
@@ -517,7 +517,7 @@ export default function BuyCreditsScreen() {
             : 'Credits updated successfully.'
         }
         confirmText={t('got_it')}
-        icon="sparkles"
+        icon="diamond"
         iconColor="#EE1D24"
         hideCancel
         onCancel={() => {

@@ -18,7 +18,16 @@ import API from '../../src/utils/api';
 import { hapticSuccess, hapticTap } from '../../src/utils/haptics';
 import { useCreationStore } from '../../src/store/useCreationStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
-import { uploadUserMedia } from '../../src/utils/upload';
+import { uploadUserMedia, resolveRemoteUserPhoto, getCachedUploadedPhoto } from '../../src/utils/upload';
+import { resolveMediaUrl } from '../../src/utils/media';
+import {
+  findCachedLocalCreation,
+  downloadMediaToDevice,
+  saveLocalMediaToGallery,
+  requestPersonalizedRender,
+  shareLocalFile,
+  buildTransformKey,
+} from '../../src/utils/templateDownload';
 import { checkCanAccessTemplate } from '../../src/utils/subscription';
 import { BRAND } from '../../src/constants/brand';
 
@@ -116,67 +125,46 @@ export default function PreviewScreen() {
       const effectiveUserName = withPersonalization ? userNameText : '';
       const effectiveUserQuote = withPersonalization ? userQuoteText : '';
       const frameKey = withPersonalization ? (selectedFrame || (effectiveFooter?._id || effectiveFooter?.id || 'default')) : 'none';
+      const photoTransform = { scale: photoScale, rotation: photoRotation, offsetX: photoOffsetX, offsetY: photoOffsetY };
+      const nameTransform = { offsetX: nameOffsetX, offsetY: nameOffsetY, fontSizeScale: nameFontSizeScale };
+      const transformKey = buildTransformKey(photoTransform, nameTransform);
 
-      // Fast-Path: If this creation is already downloaded locally, save directly with 0 network latency
-      const existingDownloaded = (useCreationStore.getState().downloadedCreations || []).find((c) =>
-        (c.templateId === activeTemplate._id || c.id === activeTemplate._id) &&
-        Boolean(c.localUri) &&
-        (!withPersonalization || (
-          (c.userNameText || '') === (effectiveUserName || '') &&
-          (c.selectedFrame || 'none') === (frameKey || 'none')
-        ))
-      );
+      const remoteUserPhoto = withPersonalization
+        ? await resolveRemoteUserPhoto(userPhotoUri, null, 'user-creations')
+        : null;
 
-      if (existingDownloaded?.localUri) {
-        try {
-          const fileInfo = await FileSystem.getInfoAsync(existingDownloaded.localUri);
-          if (fileInfo.exists && fileInfo.size > 0) {
-            if (Platform.OS !== 'web') {
-              try {
-                const { status } = await MediaLibrary.requestPermissionsAsync(true);
-                if (status === 'granted') {
-                  await MediaLibrary.createAssetAsync(existingDownloaded.localUri);
-                }
-              } catch (mErr) {}
-            }
-            if (activeTemplate?._id) {
-              API.post(`/templates/${activeTemplate._id}/use`, { action: 'download' }).catch(() => {});
-            }
-            setAlertInfo({
-              kind: 'saved',
-              message: 'Saved to photos successfully!',
-            });
-            setDownloading(false);
-            return;
-          }
-        } catch (checkErr) {}
-      }
+      // Strict Fast-Path: separates personalized vs clean, frame, name, photo AND transforms!
+      const cachedLocalUri = await findCachedLocalCreation({
+        templateId: activeTemplate._id,
+        withPersonalization,
+        userNameText: effectiveUserName,
+        selectedFrame: frameKey,
+        userPhotoUri: remoteUserPhoto || userPhotoUri || '',
+        transformKey,
+      });
 
-      let remoteUserPhoto = withPersonalization ? userPhotoUri : null;
-      if (remoteUserPhoto && !remoteUserPhoto.startsWith('http://') && !remoteUserPhoto.startsWith('https://')) {
-        try {
-          const uploaded = await uploadUserMedia(remoteUserPhoto, 'user-creations');
-          if (uploaded && (uploaded.startsWith('http://') || uploaded.startsWith('https://'))) {
-            remoteUserPhoto = uploaded;
-          } else {
-            const b64 = await FileSystem.readAsStringAsync(remoteUserPhoto, { encoding: FileSystem.EncodingType?.Base64 || 'base64' });
-            if (b64) remoteUserPhoto = `data:image/jpeg;base64,${b64}`;
-          }
-        } catch (uploadErr) {
-          console.warn('Could not upload user photo to remote:', uploadErr);
-          try {
-            const b64 = await FileSystem.readAsStringAsync(remoteUserPhoto, { encoding: FileSystem.EncodingType?.Base64 || 'base64' });
-            if (b64) remoteUserPhoto = `data:image/jpeg;base64,${b64}`;
-          } catch (b64Err) {}
+      if (cachedLocalUri) {
+        if (Platform.OS !== 'web') {
+          await saveLocalMediaToGallery(cachedLocalUri);
         }
+        if (activeTemplate?._id) {
+          API.post(`/templates/${activeTemplate._id}/use`, { action: 'download' }).catch(() => {});
+        }
+        setAlertInfo({
+          kind: 'saved',
+          message: 'Saved to photos successfully!',
+        });
+        setDownloading(false);
+        return;
       }
 
       const customizationState = {
+        withPersonalization,
         activeTemplate,
         userPhotoUri: remoteUserPhoto,
         userNameText: effectiveUserName,
         userQuoteText: effectiveUserQuote,
-        selectedFrame: withPersonalization ? selectedFrame : null,
+        selectedFrame: withPersonalization ? frameKey : 'none',
         selectedEffect: withPersonalization ? selectedEffect : null,
         selectedFooter: effectiveFooter,
         photoScale,
@@ -186,6 +174,8 @@ export default function PreviewScreen() {
         nameOffsetX,
         nameOffsetY,
         nameFontSizeScale,
+        photoTransform,
+        nameTransform,
         footers: activeTemplate?.footers || [],
         canvasConfig: activeTemplate?.canvasConfig || null,
       };
@@ -197,35 +187,30 @@ export default function PreviewScreen() {
         (downloadUrl && (downloadUrl.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i) || downloadUrl.includes('/video/')))
       );
 
-      try {
-        const res = await API.post(`/creations/${activeTemplate._id}/download`, {
-          userNameText: effectiveUserName,
-          userQuoteText: effectiveUserQuote,
-          userPhotoUri: remoteUserPhoto,
-          selectedFooter: effectiveFooter,
-          withPersonalization,
-          photoTransform: {
-            scale: photoScale,
-            rotation: photoRotation,
-            offsetX: photoOffsetX,
-            offsetY: photoOffsetY,
-          },
-          nameTransform: {
-            offsetX: nameOffsetX,
-            offsetY: nameOffsetY,
-            fontSizeScale: nameFontSizeScale,
-          },
-          customizationState,
-        }, { timeout: 120000 });
+      // Clean downloads skip server render completely (0ms latency!)
+      if (withPersonalization) {
+        try {
+          const res = await API.post(`/creations/${activeTemplate._id}/download`, {
+            userNameText: effectiveUserName,
+            userQuoteText: effectiveUserQuote,
+            userPhotoUri: remoteUserPhoto,
+            removeUserPhoto: !remoteUserPhoto,
+            selectedFooter: effectiveFooter,
+            withPersonalization: true,
+            photoTransform,
+            nameTransform,
+            customizationState,
+          }, { timeout: 120000 });
 
-        if (res.data && res.data.data && res.data.data.downloadUrl) {
-          downloadUrl = res.data.data.downloadUrl;
-          if (typeof res.data.data.isVideo === 'boolean') {
-            isVideo = res.data.data.isVideo;
+          if (res.data?.data?.downloadUrl) {
+            downloadUrl = res.data.data.downloadUrl;
+            if (typeof res.data.data.isVideo === 'boolean') {
+              isVideo = res.data.data.isVideo;
+            }
           }
+        } catch (errApi) {
+          console.log('Download endpoint notice:', errApi?.message);
         }
-      } catch (errApi) {
-        console.log('Download endpoint notice:', errApi?.message);
       }
 
       const ext = isVideo ? 'mp4' : 'jpg';
@@ -246,24 +231,11 @@ export default function PreviewScreen() {
           console.warn('Web download error:', webErr);
         }
       } else {
-        // Native iOS / Android download flow
+        // Native iOS / Android download flow with status verification & proxy->S3 fallback
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
-          const downloadSourceUrl = resolveMediaUrl(downloadUrl);
-          const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
-          targetUri = downloaded.uri;
+          targetUri = await downloadMediaToDevice(downloadUrl, ext, withPersonalization ? 'prev' : 'prev_clean');
         }
-
-        // Save directly to User System Gallery / Media Library
-        try {
-          const { status } = await MediaLibrary.requestPermissionsAsync(true);
-          if (status === 'granted') {
-            await MediaLibrary.createAssetAsync(targetUri);
-            savedToSystem = true;
-          }
-        } catch (mediaErr) {
-          console.warn('[MediaLibrary Save Notice]:', mediaErr?.message);
-        }
+        savedToSystem = await saveLocalMediaToGallery(targetUri);
       }
 
       // Save creation entry in backend database
@@ -304,7 +276,9 @@ export default function PreviewScreen() {
         userPhotoUri: remoteUserPhoto,
         userNameText: effectiveUserName,
         userQuoteText: effectiveUserQuote,
-        selectedFrame: withPersonalization ? selectedFrame : null,
+        withPersonalization,
+        transformKey,
+        selectedFrame: withPersonalization ? frameKey : 'none',
         selectedEffect: withPersonalization ? selectedEffect : null,
         photoScale,
         photoOffsetX,
@@ -330,8 +304,8 @@ export default function PreviewScreen() {
     } catch (err) {
       console.error('HD Download error:', err);
       setAlertInfo({
-        kind: 'saved',
-        message: t('download_saved_msg', { defaultValue: 'Your status has been saved to your downloads library!' }),
+        kind: 'error',
+        message: t('download_failed_msg', { defaultValue: 'Could not download this status right now. Please check your connection and try again.' }),
       });
     } finally {
       setDownloading(false);
@@ -370,66 +344,50 @@ export default function PreviewScreen() {
         (activeTemplate.mainMedia && (activeTemplate.mainMedia.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i) || activeTemplate.mainMedia.includes('/video/')))
       );
 
-      // Fast-Path: If this creation is already downloaded locally, share directly with 0 network latency
-      const existingDownloaded = (useCreationStore.getState().downloadedCreations || []).find((c) =>
-        (c.templateId === activeTemplate._id || c.id === activeTemplate._id) &&
-        Boolean(c.localUri) &&
-        (!withPersonalization || (
-          (c.userNameText || '') === (effectiveUserName || '') &&
-          (c.selectedFrame || 'none') === (frameKey || 'none')
-        ))
-      );
+      const photoTransform = { scale: photoScale, rotation: photoRotation, offsetX: photoOffsetX, offsetY: photoOffsetY };
+      const nameTransform = { offsetX: nameOffsetX, offsetY: nameOffsetY, fontSizeScale: nameFontSizeScale };
+      const transformKey = buildTransformKey(photoTransform, nameTransform);
 
-      if (existingDownloaded?.localUri) {
-        try {
-          const fileInfo = await FileSystem.getInfoAsync(existingDownloaded.localUri);
-          if (fileInfo.exists && fileInfo.size > 0) {
-            const ext = isVideo ? 'mp4' : 'jpg';
-            const mimeType = isVideo ? 'video/mp4' : 'image/jpeg';
-            if (Platform.OS !== 'web' && await Sharing.isAvailableAsync()) {
-              await Sharing.shareAsync(existingDownloaded.localUri, {
-                mimeType,
-                dialogTitle: 'Share Creation',
-              });
-            } else {
-              await Share.share({
-                message: `Check out my custom status created with ${BRAND.name}!`,
-              });
-            }
-            if (activeTemplate?._id) {
-              API.post(`/templates/${activeTemplate._id}/use`, { action: 'share' }).catch(() => {});
-            }
-            setSharing(false);
-            return;
-          }
-        } catch (checkErr) {}
-      }
+      // 1. Check local cache FIRST before any photo upload network call
+      const knownRemotePhoto = withPersonalization ? getCachedUploadedPhoto(userPhotoUri, 'user-creations') : null;
+      const cachedLocalUri = await findCachedLocalCreation({
+        templateId: activeTemplate._id,
+        withPersonalization,
+        userNameText: effectiveUserName,
+        selectedFrame: frameKey,
+        userPhotoUri: knownRemotePhoto || userPhotoUri || '',
+        alternatePhotoUri: userPhotoUri || '',
+        transformKey,
+      });
 
-      let remoteUserPhoto = withPersonalization ? userPhotoUri : null;
-      if (remoteUserPhoto && !remoteUserPhoto.startsWith('http://') && !remoteUserPhoto.startsWith('https://')) {
-        try {
-          const uploaded = await uploadUserMedia(remoteUserPhoto, 'user-creations');
-          if (uploaded && (uploaded.startsWith('http://') || uploaded.startsWith('https://'))) {
-            remoteUserPhoto = uploaded;
-          } else {
-            const b64 = await FileSystem.readAsStringAsync(remoteUserPhoto, { encoding: FileSystem.EncodingType?.Base64 || 'base64' });
-            if (b64) remoteUserPhoto = `data:image/jpeg;base64,${b64}`;
-          }
-        } catch (uploadErr) {
-          console.warn('Could not upload user photo to remote:', uploadErr);
-          try {
-            const b64 = await FileSystem.readAsStringAsync(remoteUserPhoto, { encoding: FileSystem.EncodingType?.Base64 || 'base64' });
-            if (b64) remoteUserPhoto = `data:image/jpeg;base64,${b64}`;
-          } catch (b64Err) {}
+      if (cachedLocalUri) {
+        if (activeTemplate?._id) {
+          API.post(`/templates/${activeTemplate._id}/use`, { action: 'share' }).catch(() => {});
         }
+        const mimeType = isVideo ? 'video/mp4' : 'image/jpeg';
+        const shared = Platform.OS !== 'web'
+          ? await shareLocalFile(cachedLocalUri, { mimeType, dialogTitle: 'Share Creation' })
+          : false;
+        if (!shared) {
+          await Share.share({
+            message: `Check out my custom status created with ${BRAND.name}!`,
+          });
+        }
+        setSharing(false);
+        return;
       }
+
+      const remoteUserPhoto = withPersonalization
+        ? (knownRemotePhoto || await resolveRemoteUserPhoto(userPhotoUri, null, 'user-creations'))
+        : null;
 
       const customizationState = {
+        withPersonalization,
         activeTemplate,
         userPhotoUri: remoteUserPhoto,
         userNameText: effectiveUserName,
         userQuoteText: effectiveUserQuote,
-        selectedFrame: withPersonalization ? selectedFrame : null,
+        selectedFrame: withPersonalization ? frameKey : 'none',
         selectedEffect: withPersonalization ? selectedEffect : null,
         selectedFooter: effectiveFooter,
         photoScale,
@@ -439,6 +397,8 @@ export default function PreviewScreen() {
         nameOffsetX,
         nameOffsetY,
         nameFontSizeScale,
+        photoTransform,
+        nameTransform,
         footers: activeTemplate?.footers || [],
         canvasConfig: activeTemplate?.canvasConfig || null,
       };
@@ -450,68 +410,35 @@ export default function PreviewScreen() {
         (downloadUrl && (downloadUrl.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i) || downloadUrl.includes('/video/')))
       );
 
-      // Record use count on backend
+      // Record use count without blocking share
       if (activeTemplate?._id) {
         API.post(`/templates/${activeTemplate._id}/use`, { action: 'share' }).catch(() => {});
       }
 
-      try {
-        const res = await API.post(`/creations/${activeTemplate._id}/download`, {
-          userNameText: effectiveUserName,
-          userQuoteText: effectiveUserQuote,
-          userPhotoUri: remoteUserPhoto,
-          selectedFooter: effectiveFooter,
-          withPersonalization,
-          photoTransform: {
-            scale: photoScale,
-            rotation: photoRotation,
-            offsetX: photoOffsetX,
-            offsetY: photoOffsetY,
-          },
-          nameTransform: {
-            offsetX: nameOffsetX,
-            offsetY: nameOffsetY,
-            fontSizeScale: nameFontSizeScale,
-          },
-          customizationState,
-        }, { timeout: 120000 });
-
-        if (res.data && res.data.data) {
-          const link = res.data.data.downloadUrl || res.data.data.shareUrl;
-          if (link) downloadUrl = link;
-          if (typeof res.data.data.isVideo === 'boolean') {
-            isVideo = res.data.data.isVideo;
-          }
-        }
-      } catch (shareErrApi) {
-        console.warn('Personalized share endpoint notice:', shareErrApi?.message);
+      // 2. Reuse in-flight modal prefetch render for personalized shares
+      if (withPersonalization) {
         try {
-          const fallbackRes = await API.post(`/creations/${activeTemplate._id}/share`, {
+          const rendered = await requestPersonalizedRender({
+            templateId: activeTemplate._id,
             userNameText: effectiveUserName,
             userQuoteText: effectiveUserQuote,
             userPhotoUri: remoteUserPhoto,
             selectedFooter: effectiveFooter,
-            photoTransform: {
-              scale: photoScale,
-              rotation: photoRotation,
-              offsetX: photoOffsetX,
-              offsetY: photoOffsetY,
-            },
-            nameTransform: {
-              offsetX: nameOffsetX,
-              offsetY: nameOffsetY,
-              fontSizeScale: nameFontSizeScale,
-            },
-            customizationState,
-          }, { timeout: 30000 });
-          if (fallbackRes.data && fallbackRes.data.data) {
-            const link = fallbackRes.data.data.shareUrl || fallbackRes.data.data.downloadUrl;
-            if (link) downloadUrl = link;
-            if (typeof fallbackRes.data.data.isVideo === 'boolean') {
-              isVideo = fallbackRes.data.data.isVideo;
-            }
+            selectedFrame: frameKey,
+            footers: activeTemplate?.footers || [],
+            canvasConfig: activeTemplate?.canvasConfig || null,
+            photoTransform,
+            nameTransform,
+            fallbackUrl: downloadUrl,
+            fallbackIsVideo: isVideo,
+          });
+          if (rendered?.downloadUrl) {
+            downloadUrl = rendered.downloadUrl;
+            isVideo = Boolean(rendered.isVideo);
           }
-        } catch (e2) {}
+        } catch (shareErrApi) {
+          console.warn('Personalized share endpoint notice:', shareErrApi?.message);
+        }
       }
 
       const ext = isVideo ? 'mp4' : 'jpg';
@@ -534,42 +461,24 @@ export default function PreviewScreen() {
         }
       } else {
         if (downloadUrl && (downloadUrl.startsWith('http://') || downloadUrl.startsWith('https://'))) {
-          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
-          const downloadSourceUrl = resolveMediaUrl(downloadUrl);
-          const downloaded = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
-          targetUri = downloaded.uri;
+          targetUri = await downloadMediaToDevice(downloadUrl, ext, withPersonalization ? 'p' : 'clean');
         }
 
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare && targetUri) {
-          await Sharing.shareAsync(targetUri, {
-            mimeType,
-            dialogTitle: 'Share Creation',
-          });
-        } else {
+        const shared = await shareLocalFile(targetUri, {
+          mimeType,
+          dialogTitle: 'Share Creation',
+        });
+        if (!shared) {
           await Share.share({
             message: `Check out my custom status created with ${BRAND.name}! ${downloadUrl}`,
           });
         }
       }
 
-      // Save to Downloads store and backend as user shares
-      let backendId = null;
-      try {
-        const res = await API.post('/creations/save-download', {
-          templateId: activeTemplate._id,
-          imageUrl: downloadUrl || targetUri,
-          editedText: effectiveUserName || effectiveUserQuote || '',
-          editedPhoto: remoteUserPhoto || '',
-          customizationState,
-        });
-        if (res.data && res.data.data && res.data.data._id) {
-          backendId = String(res.data.data._id);
-        }
-      } catch (saveErr) {}
-
+      // Save to Downloads store immediately; sync backend record in background without blocking UI
+      const localId = `creation_${Date.now()}`;
       addDownloadedCreation({
-        id: backendId || `creation_${Date.now()}`,
+        id: localId,
         templateId: activeTemplate._id,
         name: activeTemplate.name,
         nameTranslations: activeTemplate.nameTranslations,
@@ -588,7 +497,9 @@ export default function PreviewScreen() {
         userPhotoUri: remoteUserPhoto,
         userNameText: effectiveUserName,
         userQuoteText: effectiveUserQuote,
-        selectedFrame: withPersonalization ? selectedFrame : null,
+        withPersonalization,
+        transformKey,
+        selectedFrame: withPersonalization ? frameKey : 'none',
         selectedEffect: withPersonalization ? selectedEffect : null,
         photoScale,
         photoOffsetX,
@@ -602,6 +513,14 @@ export default function PreviewScreen() {
         isPaid: ['premium', 'paid', 'vip'].includes(activeTemplate.accessType),
         price: activeTemplate.price || 49,
       });
+
+      API.post('/creations/save-download', {
+        templateId: activeTemplate._id,
+        imageUrl: downloadUrl || targetUri,
+        editedText: effectiveUserName || effectiveUserQuote || '',
+        editedPhoto: remoteUserPhoto || '',
+        customizationState,
+      }).catch(() => {});
     } catch (e) {
       console.log('Direct share error:', e);
     } finally {

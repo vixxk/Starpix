@@ -17,6 +17,7 @@ import AppVideo, { ResizeMode } from './AppVideo';
 import ReelPersonalizationOverlay from './ReelPersonalizationOverlay';
 import Skeleton from './Skeleton';
 import { resolveMediaUrl } from '../utils/media';
+import { prefetchDownloadShareOptions } from '../utils/templateDownload';
 import { FONTS, COLORS } from '../constants/colors';
 import { fontScale, wp, hp } from '../utils/responsive';
 import { hapticTap } from '../utils/haptics';
@@ -99,9 +100,7 @@ function ContentPreviewCard({
   const isVideoFooter = Boolean(
     footerAsset && (
       (selectedFooter && selectedFooter.type === 'video') ||
-      footerAsset.endsWith('.mp4') ||
-      footerAsset.endsWith('.webm') ||
-      footerAsset.includes('.mp4?') ||
+      /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(footerAsset) ||
       footerAsset.includes('/video/')
     )
   );
@@ -130,8 +129,8 @@ function ContentPreviewCard({
     if (fTop < 0) fTop = 0;
   }
 
-  const fitMode = (selectedFooter && selectedFooter.objectFit === 'cover') ? 'cover' : 'stretch';
-  const videoResizeMode = (selectedFooter && selectedFooter.objectFit === 'cover') ? ResizeMode.COVER : ResizeMode.STRETCH;
+  const fitMode = 'stretch';
+  const videoResizeMode = ResizeMode.STRETCH;
 
   const itemId = (item && (item.id || item._id)) || '';
   const hasBgMedia = Boolean(resolvedImageUri || (isVideo && resolvedVideoUri));
@@ -155,7 +154,7 @@ function ContentPreviewCard({
           <AppVideo
             source={{ uri: resolvedVideoUri }}
             style={{ width, height, position: 'absolute', top: 0, left: 0 }}
-            resizeMode={ResizeMode.COVER}
+            resizeMode={ResizeMode.STRETCH}
             shouldPlay={true}
             isLooping={true}
             isMuted={true}
@@ -167,7 +166,7 @@ function ContentPreviewCard({
           <Image
             source={{ uri: resolvedImageUri }}
             style={{ width, height, position: 'absolute', top: 0, left: 0 }}
-            resizeMode="cover"
+            resizeMode="stretch"
             onLoad={() => setIsMainReady(true)}
             onLoadEnd={() => setIsMainReady(true)}
             onError={() => setIsMainReady(true)}
@@ -199,6 +198,7 @@ function ContentPreviewCard({
               shouldPlay={true}
               isLooping={true}
               isMuted={true}
+              showLoadingSpinner={false}
               onReadyForDisplay={() => setFooterLoaded(true)}
               onLoad={() => setFooterLoaded(true)}
               onError={() => setFooterLoaded(true)}
@@ -219,7 +219,7 @@ function ContentPreviewCard({
       {/* 3. Personalized Overlay with User Name & Photo - EXACTLY matching home page */}
       {withPersonalization && (
         <ReelPersonalizationOverlay
-          frameId={(selectedFooter && selectedFooter.id) || 'curr'}
+          frameId={!isNoneFooter && selectedFooter ? (selectedFooter.id || selectedFooter._id || 'curr') : 'none'}
           customFooter={!isNoneFooter ? selectedFooter : null}
           canvasConfig={item.canvasConfig}
           userName={userName}
@@ -227,6 +227,7 @@ function ContentPreviewCard({
           cardWidth={width}
           cardHeight={height}
           isPlaying={false}
+          stretchProfilePhoto={true}
         />
       )}
 
@@ -262,6 +263,11 @@ function ContentPreviewCard({
               )}
             </View>
           </Skeleton>
+          <View style={styles.cardSpinnerOverlay} pointerEvents="none">
+            <View style={styles.cardSpinnerBadge}>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            </View>
+          </View>
         </View>
       )}
     </View>
@@ -286,27 +292,19 @@ export default function DownloadShareModal({
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const authUser = useAuthStore((s) => s.user);
+  const prefetchedKeyRef = React.useRef('');
 
-  if (!visible || !activeTemplate) return null;
-
-  const isShare = actionType === 'share';
-  const actionButtonText = isShare
-    ? (t('share') || 'Share')
-    : (t('download') || 'Download');
-  const actionIcon = isShare ? 'share-social' : 'download';
-
-  const THUMB_WIDTH = Math.min(Math.floor(wp(0.36)), 130);
-  const THUMB_HEIGHT = Math.round(THUMB_WIDTH * (16 / 9));
-
-  const tmpl = activeTemplate.rawTemplate
+  const tmpl = activeTemplate?.rawTemplate
     ? { ...activeTemplate.rawTemplate, ...activeTemplate }
     : activeTemplate;
 
-  const templateFooters = (tmpl.footers && Array.isArray(tmpl.footers) && tmpl.footers.length > 0)
-    ? tmpl.footers
-    : ((activeTemplate.footers && Array.isArray(activeTemplate.footers) && activeTemplate.footers.length > 0)
-        ? activeTemplate.footers
-        : (tmpl.rawTemplate && Array.isArray(tmpl.rawTemplate.footers) ? tmpl.rawTemplate.footers : []));
+  const templateFooters = tmpl
+    ? ((tmpl.footers && Array.isArray(tmpl.footers) && tmpl.footers.length > 0)
+        ? tmpl.footers
+        : ((activeTemplate?.footers && Array.isArray(activeTemplate.footers) && activeTemplate.footers.length > 0)
+            ? activeTemplate.footers
+            : (tmpl.rawTemplate && Array.isArray(tmpl.rawTemplate.footers) ? tmpl.rawTemplate.footers : [])))
+    : [];
 
   let effectiveFooter = selectedFooter !== undefined ? selectedFooter : (selectedEffect || null);
   if (effectiveFooter === 'none' || effectiveFooter === false || (effectiveFooter && effectiveFooter.isNone)) {
@@ -333,6 +331,38 @@ export default function DownloadShareModal({
 
   const effectiveUserName = userNameText || (authUser ? (authUser.name || authUser.displayName) : '') || '';
   const effectiveUserPhoto = userPhotoUri || (authUser ? authUser.profilePhoto : null);
+
+  // Speculatively pre-render & pre-download the moment the modal opens (zero extra wait when user taps Share/Download!)
+  React.useEffect(() => {
+    if (!visible || !tmpl) {
+      prefetchedKeyRef.current = '';
+      return;
+    }
+    const tid = tmpl._id || tmpl.id || '';
+    const fid = effectiveFooter ? String(effectiveFooter.id || effectiveFooter._id || effectiveFooter.name || '') : 'none';
+    const key = `${tid}::${fid}::${effectiveUserName}::${effectiveUserPhoto || ''}`;
+    if (prefetchedKeyRef.current === key) return;
+    prefetchedKeyRef.current = key;
+    prefetchDownloadShareOptions({
+      template: tmpl,
+      userNameText: effectiveUserName,
+      userPhotoUri: effectiveUserPhoto,
+      selectedFooter: effectiveFooter,
+      photoTransform,
+      nameTransform,
+    });
+  }, [visible, tmpl, effectiveFooter, effectiveUserName, effectiveUserPhoto, photoTransform, nameTransform]);
+
+  if (!visible || !activeTemplate) return null;
+
+  const isShare = actionType === 'share';
+  const actionButtonText = isShare
+    ? (t('share') || 'Share')
+    : (t('download') || 'Download');
+  const actionIcon = isShare ? 'share-social' : 'download';
+
+  const THUMB_WIDTH = Math.min(Math.floor(wp(0.36)), 130);
+  const THUMB_HEIGHT = Math.round(THUMB_WIDTH * (16 / 9));
 
   return (
     <Modal
@@ -510,7 +540,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: fontScale(12.5),
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.semibold,
     color: '#1E293B',
     textAlign: 'center',
     marginVertical: 10,
@@ -556,6 +586,26 @@ const styles = StyleSheet.create({
   cardSkeletonOverlay: {
     zIndex: 50,
     borderRadius: 14,
+    overflow: 'hidden',
+  },
+  cardSpinnerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2,
+    elevation: 2,
+  },
+  cardSpinnerBadge: {
+    width: Math.round(hp(0.046)),
+    height: Math.round(hp(0.046)),
+    borderRadius: Math.round(hp(0.023)),
+    backgroundColor: 'rgba(17, 24, 39, 0.56)',
+    justifyContent: 'center',
+    alignItems: 'center',
     overflow: 'hidden',
   },
   cardSkeletonContent: {

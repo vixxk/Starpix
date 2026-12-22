@@ -29,7 +29,7 @@ export default function CreateHubScreen() {
       <View style={[styles.safeArea, { paddingTop: Math.max(insets.top, 12) }]}>
         <View style={styles.container}>
           <View style={styles.sparkleBadge}>
-            <Ionicons name="sparkles" size={30} color={COLORS.white} />
+            <Ionicons name="flash" size={30} color={COLORS.white} />
           </View>
 
           <Text style={styles.title}>{t('create_status_title')}</Text>

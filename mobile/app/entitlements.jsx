@@ -115,7 +115,7 @@ export default function EntitlementsScreen() {
               style={styles.browseBtn}
               contentStyle={styles.browseContent}
             >
-              <Ionicons name="sparkles" size={18} color={COLORS.white} />
+              <Ionicons name="images-outline" size={18} color={COLORS.white} />
               <Text style={styles.browseBtnText}>{t('explore_status_templates')}</Text>
             </PressableScale>
           </View>
@@ -176,7 +176,7 @@ export default function EntitlementsScreen() {
                       >
                         {isCreditPack ? (
                           <View style={[styles.thumbPlaceholder, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-                            <Ionicons name="sparkles" size={24} color="#D97706" />
+                            <Ionicons name="diamond" size={24} color="#D97706" />
                           </View>
                         ) : isVip ? (
                           <View style={[styles.thumbPlaceholder, { backgroundColor: '#F3E8FF', borderColor: '#A855F7' }]}>

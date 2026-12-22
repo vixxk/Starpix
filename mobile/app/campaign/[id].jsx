@@ -217,7 +217,7 @@ export default function CampaignScreen() {
 
         {templatesList.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <Ionicons name="sparkles-outline" size={36} color={coverBg ? COLORS.white : COLORS.inkMuted} />
+            <Ionicons name="images-outline" size={36} color={coverBg ? COLORS.white : COLORS.inkMuted} />
             <Text style={[styles.emptyTitle, coverBg && { color: COLORS.white }]}>No campaign templates available</Text>
             <Text style={[styles.emptySub, coverBg && { color: COLORS.white }]}>Check back soon for new designs!</Text>
           </View>

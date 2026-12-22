@@ -235,7 +235,7 @@ export default function TemplateCard({
                   ) : (
                     <View style={styles.fallbackIconContainer}>
                       <Ionicons
-                        name="sparkles"
+                        name="layers-outline"
                         size={fontScale(16)}
                         color={isSelected ? COLORS.orange : '#64748B'}
                       />

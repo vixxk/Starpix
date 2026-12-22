@@ -1,51 +1,38 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
-  Image,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
+  FlatList,
   TouchableOpacity,
   RefreshControl,
-  Modal,
-  Animated,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import AppVideo, { ResizeMode } from '../src/components/AppVideo';
 import Toast from '../src/components/Toast';
-import Skeleton from '../src/components/Skeleton';
 import ConfirmModal from '../src/components/ConfirmModal';
 import InsufficientCreditsModal from '../src/components/InsufficientCreditsModal';
-import { BRAND } from '../src/constants/brand';
 import PressableScale from '../src/components/PressableScale';
 import BackButton from '../src/components/BackButton';
-import { FONTS } from '../src/constants/colors';
-
-import { fontScale, wp, hp, SCREEN_PAD } from '../src/utils/responsive';
+import { BRAND } from '../src/constants/brand';
+import { COLORS } from '../src/constants/colors';
+import { fontScale, hp } from '../src/utils/responsive';
 import { hapticTap, hapticSuccess, hapticError } from '../src/utils/haptics';
 import API from '../src/utils/api';
 import { resolveMediaUrl } from '../src/utils/media';
 import { uploadUserMedia } from '../src/utils/upload';
+import { downloadMediaToDevice, shareLocalFile } from '../src/utils/templateDownload';
+import { getLocalizedName } from '../src/utils/localized';
 import { useAuthStore } from '../src/store/useAuthStore';
 import { useCreationStore } from '../src/store/useCreationStore';
-import { checkHasActiveSubscription } from '../src/utils/subscription';
 
 import {
-  LANGUAGES,
-  CATEGORIES,
-  FALLBACK_TEMPLATES,
   HeroTemplateCard,
   styles,
 } from '../src/modules/aiVideo';
@@ -56,62 +43,230 @@ export default function AITrendsScreen() {
   const router = useRouter();
 
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
   const addDownloadedCreation = useCreationStore((state) => state.addDownloadedCreation);
+  const activeAiGenerations = useCreationStore((state) => state.activeAiGenerations);
 
-  const scrollRef = useRef(null);
+  const flatListRef = useRef(null);
   const viewedTemplateIds = useRef(new Set());
+  const pollTimersRef = useRef(new Map());
+  const mountedRef = useRef(true);
 
   const [templates, setTemplates] = useState([]);
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [mediaFilter, setMediaFilter] = useState('all'); // 'all' | 'video' | 'image'
+  const [visibleTemplateId, setVisibleTemplateId] = useState(null);
 
-  // Track template views
-  useEffect(() => {
-    if (selectedTemplate?._id && !viewedTemplateIds.current.has(selectedTemplate._id)) {
-      viewedTemplateIds.current.add(selectedTemplate._id);
-      API.post(`/ai-video/templates/${selectedTemplate._id}/view`).catch(() => {});
-    }
-  }, [selectedTemplate?._id]);
+  // Per-template independent state so every card works identically to the main card
+  const [facesByTemplate, setFacesByTemplate] = useState({});
+  const [activeJobsByTemplate, setActiveJobsByTemplate] = useState({});
+  const [resultsByTemplate, setResultsByTemplate] = useState({});
 
-  // Multi-Face Selection: Array of image URIs for face slots [face1, face2]
-  const [userFaces, setUserFaces] = useState([]);
-
-  // Generation state
-  const [generating, setGenerating] = useState(false);
-  const [generatedResult, setGeneratedResult] = useState(null);
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [confirmModalTemplate, setConfirmModalTemplate] = useState(null);
+  const [startedModalVisible, setStartedModalVisible] = useState(false);
+  const [noticeModal, setNoticeModal] = useState({ visible: false, title: '', message: '' });
   const [insufficientCreditsVisible, setInsufficientCreditsVisible] = useState(false);
   const [insufficientCreditsData, setInsufficientCreditsData] = useState({ needed: 25, available: 0 });
   const [toastMessage, setToastMessage] = useState(null);
   const [toastKey, setToastKey] = useState(0);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [sharingId, setSharingId] = useState(null);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
 
-  // Result actions state
-  const [downloading, setDownloading] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setIsScreenFocused(true);
+      return () => setIsScreenFocused(false);
+    }, [])
+  );
 
-  useEffect(() => {
-    fetchTemplates();
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    setToastKey((k) => k + 1);
   }, []);
 
-  const fetchTemplates = async () => {
-    try {
-      setLoadingTemplates(true);
-      const res = await API.get('/ai-video/templates');
-      if (res.data && res.data.success && res.data.data && res.data.data.length > 0) {
-        setTemplates(res.data.data);
-        setSelectedTemplate(res.data.data[0]);
-      } else {
-        setTemplates(FALLBACK_TEMPLATES);
-        setSelectedTemplate(FALLBACK_TEMPLATES[0]);
+  const stopJobPolling = useCallback((jobId) => {
+    if (!jobId) return;
+    const timer = pollTimersRef.current.get(jobId);
+    if (timer) {
+      clearTimeout(timer);
+      pollTimersRef.current.delete(jobId);
+    }
+  }, []);
+
+  const stopAllPolling = useCallback(() => {
+    pollTimersRef.current.forEach((timer) => clearTimeout(timer));
+    pollTimersRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopAllPolling();
+    };
+  }, [stopAllPolling]);
+
+  const pollJobStatus = useCallback(
+    (jobId, templateSnapshot) => {
+      const tmplId = templateSnapshot?._id || templateSnapshot?.id || null;
+      stopJobPolling(jobId);
+
+      const tick = async () => {
+        if (!mountedRef.current) return;
+        try {
+          const res = await API.get(`/ai-video/jobs/${jobId}`, { timeout: 20000 });
+          const data = res.data?.data;
+          if (!data || !mountedRef.current) return;
+
+          if (data.remainingCredits !== undefined) {
+            useAuthStore.getState().setUserCredits(data.remainingCredits);
+          }
+
+          const targetId = tmplId || data.templateId;
+          if (targetId) {
+            setActiveJobsByTemplate((prev) => ({
+              ...prev,
+              [targetId]: {
+                jobId,
+                stage: data.stage || t('generating_ai_magic'),
+                progress: Number(data.progress) || 15,
+              },
+            }));
+          }
+
+          useCreationStore.getState().updateActiveAiGeneration(jobId, {
+            stage: data.stage,
+            progress: data.progress,
+          });
+
+          if (data.status === 'completed' && data.resultUrl) {
+            stopJobPolling(jobId);
+            if (targetId) {
+              setActiveJobsByTemplate((prev) => {
+                const next = { ...prev };
+                delete next[targetId];
+                return next;
+              });
+              setResultsByTemplate((prev) => ({
+                ...prev,
+                [targetId]: {
+                  resultUrl: data.resultUrl,
+                  mediaType: data.mediaType || templateSnapshot?.mediaType || 'image',
+                  templateId: data.templateId || targetId,
+                },
+              }));
+            }
+            addDownloadedCreation({
+              id: data.creationId || `ai_${jobId}`,
+              creationId: data.creationId || undefined,
+              name: data.templateTitle || templateSnapshot?.title || 'AI Trend Creation',
+              localUri: data.resultUrl,
+              image: data.resultUrl,
+              mediaUrl: data.resultUrl,
+              mediaType: data.mediaType || templateSnapshot?.mediaType || 'image',
+              isAi: true,
+              aiTemplateId: data.templateId || targetId || null,
+              createdAt: data.completedAt || new Date().toISOString(),
+              downloadedAt: data.completedAt || new Date().toISOString(),
+              activeTemplate: templateSnapshot || null,
+            });
+            useCreationStore.getState().clearActiveAiGeneration(jobId);
+            // Quietly pre-cache completed AI output so tapping Share/Download is instant
+            const outExt = (data.mediaType || templateSnapshot?.mediaType) === 'video' ? 'mp4' : 'jpg';
+            downloadMediaToDevice(data.resultUrl, outExt, 'ai').catch(() => {});
+            hapticSuccess();
+            showToast(t('video_ready_title') || 'Your AI creation is ready!');
+            return;
+          }
+
+          if (data.status === 'failed' || data.status === 'cancelled') {
+            stopJobPolling(jobId);
+            if (targetId) {
+              setActiveJobsByTemplate((prev) => {
+                const next = { ...prev };
+                delete next[targetId];
+                return next;
+              });
+            }
+            useCreationStore.getState().clearActiveAiGeneration(jobId);
+            if (data.status === 'failed') {
+              hapticError();
+              setNoticeModal({
+                visible: true,
+                title: t('ai_generation_failed_title', { defaultValue: 'Generation Failed' }),
+                message:
+                  data.errorMessage ||
+                  t('ai_generation_failed_msg', { defaultValue: 'Could not generate right now. Your credits have been refunded.' }),
+              });
+            }
+            return;
+          }
+        } catch (pollErr) {
+          console.warn('[AI Trends] Poll notice:', pollErr?.message);
+        }
+
+        if (mountedRef.current) {
+          const timer = setTimeout(tick, 3000);
+          pollTimersRef.current.set(jobId, timer);
+        }
+      };
+
+      const startTimer = setTimeout(tick, 2200);
+      pollTimersRef.current.set(jobId, startTimer);
+    },
+    [addDownloadedCreation, showToast, stopJobPolling, t]
+  );
+
+  // Resume all in-flight AI generation jobs on mount
+  useEffect(() => {
+    (activeAiGenerations || []).forEach((g) => {
+      if (!g?.jobId) return;
+      const tid = g.templateId || g.activeTemplate?._id || g.template?._id;
+      if (tid) {
+        setActiveJobsByTemplate((prev) => ({
+          ...prev,
+          [tid]: {
+            jobId: g.jobId,
+            stage: g.stage || t('generating_ai_magic'),
+            progress: g.progress || 20,
+          },
+        }));
       }
-    } catch {
-      setTemplates(FALLBACK_TEMPLATES);
-      setSelectedTemplate(FALLBACK_TEMPLATES[0]);
+      pollJobStatus(g.jobId, g.activeTemplate || g.template || (tid ? { _id: tid, title: g.title, mediaType: g.mediaType } : null));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const fetchTemplates = useCallback(async () => {
+    setLoadingTemplates(true);
+    setFetchError(null);
+    try {
+      const res = await API.get('/ai-video/templates');
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setTemplates(res.data.data);
+        setVisibleTemplateId((prev) => {
+          if (prev && res.data.data.some((x) => x._id === prev)) return prev;
+          return res.data.data[0]?._id || null;
+        });
+      } else {
+        setFetchError(t('failed_load_templates', { defaultValue: 'Unable to load AI templates.' }));
+      }
+    } catch (err) {
+      setFetchError(
+        err?.response?.data?.message ||
+          t('failed_load_templates', { defaultValue: 'Unable to reach server. Please check your connection and retry.' })
+      );
     } finally {
       setLoadingTemplates(false);
     }
-  };
+  }, [t]);
+
+  useEffect(() => {
+    fetchTemplates();
+  }, [fetchTemplates]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -120,31 +275,59 @@ export default function AITrendsScreen() {
     setRefreshing(false);
   };
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setToastKey((k) => k + 1);
-  };
+  const filteredTemplates = useMemo(() => {
+    if (mediaFilter === 'all') return templates;
+    return templates.filter((item) => (item.mediaType || 'video') === mediaFilter);
+  }, [templates, mediaFilter]);
 
-  // Switch active template and smoothly scroll back to top
-  const handleSelectTemplate = (tmpl) => {
-    if (generating) return;
-    hapticTap();
-    setSelectedTemplate(tmpl);
-    setUserFaces([]);
-    setGeneratedResult(null);
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({ y: 0, animated: true });
+  useEffect(() => {
+    if (filteredTemplates.length > 0 && !filteredTemplates.some((item) => item._id === visibleTemplateId)) {
+      setVisibleTemplateId(filteredTemplates[0]._id);
     }
-  };
+  }, [filteredTemplates, visibleTemplateId]);
 
+  useEffect(() => {
+    if (!visibleTemplateId || viewedTemplateIds.current.has(visibleTemplateId)) return;
+    const item = templates.find((x) => x._id === visibleTemplateId);
+    if (!item || item.isFallbackOnly) return;
+    viewedTemplateIds.current.add(visibleTemplateId);
+    API.post(`/ai-video/templates/${visibleTemplateId}/view`).catch(() => {});
+  }, [visibleTemplateId, templates]);
 
-  // Image Picker for face slots
-  const handlePickFaceImage = async (slotIndex = 0) => {
+  const onViewableItemsChanged = useRef(({ viewableItems }) => {
+    if (viewableItems && viewableItems.length > 0) {
+      const topItem = viewableItems[0]?.item;
+      if (topItem?._id) {
+        setVisibleTemplateId(topItem._id);
+      }
+    }
+  }).current;
+
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 55 }).current;
+
+  const getTemplateCost = (tmpl) =>
+    tmpl && tmpl.creditsRequired !== undefined && tmpl.creditsRequired !== null
+      ? Math.max(0, Number(tmpl.creditsRequired))
+      : tmpl?.mediaType === 'video'
+      ? 35
+      : 25;
+
+  const getLocalizedTitle = (tmpl) =>
+    getLocalizedName(
+      { name: tmpl?.title, nameTranslations: tmpl?.titleTranslations || tmpl?.nameTranslations },
+      i18n.language
+    ) || tmpl?.title || '';
+
+  const handlePickFaceImage = async (tmplId, slotIndex = 0) => {
     try {
       hapticTap();
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert(t('photo_access_required'), t('gallery_permission_required'));
+        setNoticeModal({
+          visible: true,
+          title: t('photo_access_required'),
+          message: t('gallery_permission_required'),
+        });
         return;
       }
 
@@ -152,544 +335,546 @@ export default function AITrendsScreen() {
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.9,
+        quality: 0.85,
       });
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
+      if (!result.canceled && result.assets?.[0]?.uri) {
         const pickedUri = result.assets[0].uri;
-        const updated = [...userFaces];
-        updated[slotIndex] = pickedUri;
-        setUserFaces(updated);
-        setGeneratedResult(null);
+        setFacesByTemplate((prev) => {
+          const next = [...(prev[tmplId] || [])];
+          next[slotIndex] = pickedUri;
+          return { ...prev, [tmplId]: next };
+        });
+        setResultsByTemplate((prev) => {
+          if (!prev[tmplId]) return prev;
+          const next = { ...prev };
+          delete next[tmplId];
+          return next;
+        });
         hapticSuccess();
-        showToast(t('photo_selected') || 'Photo selected!');
+        showToast(t('ai_photo_added_ready', { defaultValue: 'Photo added!' }));
       }
     } catch (err) {
       console.log('Error picking face image:', err?.message);
     }
   };
 
-  const handleUploadCardPress = () => {
+  const handleUseProfilePhoto = async (tmplId) => {
+    const raw = typeof user?.profilePhoto === 'string' ? user.profilePhoto.trim() : '';
+    if (!raw) return;
     hapticTap();
-    const reqCount = selectedTemplate?.requiredPhotos || 1;
-    let targetSlot = 0;
-    for (let i = 0; i < reqCount; i++) {
-      if (!userFaces[i]) {
-        targetSlot = i;
-        break;
+
+    if (raw.startsWith('file://') || raw.startsWith('content://')) {
+      try {
+        const info = await FileSystem.getInfoAsync(raw);
+        if (!info.exists || (info.size !== undefined && info.size <= 0)) {
+          showToast(t('ai_upload_failed_msg', { defaultValue: 'Profile photo not found on device. Please pick a photo.' }));
+          return;
+        }
+      } catch (_) {
+        showToast(t('ai_upload_failed_msg', { defaultValue: 'Profile photo not found on device. Please pick a photo.' }));
+        return;
       }
     }
-    handlePickFaceImage(targetSlot);
+
+    const displayUri = resolveMediaUrl(raw);
+    setFacesByTemplate((prev) => {
+      const next = [...(prev[tmplId] || [])];
+      next[0] = displayUri;
+      return { ...prev, [tmplId]: next };
+    });
+    setResultsByTemplate((prev) => {
+      if (!prev[tmplId]) return prev;
+      const next = { ...prev };
+      delete next[tmplId];
+      return next;
+    });
+    showToast(t('ai_photo_added_ready', { defaultValue: 'Profile photo selected!' }));
   };
 
-  const handleRemoveFace = (slotIndex) => {
+  const handleRemoveFace = (tmplId, slotIndex) => {
     hapticTap();
-    const updated = [...userFaces];
-    updated[slotIndex] = null;
-    setUserFaces(updated);
-    setGeneratedResult(null);
+    setFacesByTemplate((prev) => {
+      const next = [...(prev[tmplId] || [])];
+      next[slotIndex] = null;
+      return { ...prev, [tmplId]: next };
+    });
+    setResultsByTemplate((prev) => {
+      if (!prev[tmplId]) return prev;
+      const next = { ...prev };
+      delete next[tmplId];
+      return next;
+    });
   };
 
-  // Get active face URI for a given slot (user face > template sample face > user profile photo)
-  const getSlotImageUri = (tmpl, slotIndex) => {
-    if (userFaces[slotIndex]) return userFaces[slotIndex];
-    if (tmpl?.sampleSourceImageUrls && tmpl.sampleSourceImageUrls[slotIndex]) {
-      return tmpl.sampleSourceImageUrls[slotIndex];
-    }
-    if (slotIndex === 0 && tmpl?.sampleSourceImageUrl) {
-      return tmpl.sampleSourceImageUrl;
-    }
-    if (slotIndex === 0 && user?.profilePhoto) {
-      return resolveMediaUrl(user?.profilePhoto);
-    }
-    return null;
-  };
+  const handleConfirmGeneration = async (templateSnapshot) => {
+    setConfirmModalTemplate(null);
+    if (!templateSnapshot) return;
 
-  // Trigger Generation with credit validation
-  const handleTriggerCreate = () => {
-    if (!selectedTemplate) return;
-    hapticTap();
-    const userCredits = user?.credits !== undefined ? user.credits : 240;
-    const needed = selectedTemplate?.creditsRequired || 25;
-    if (user && userCredits < needed) {
-      setInsufficientCreditsData({ needed, available: userCredits });
-      setInsufficientCreditsVisible(true);
-      return;
-    }
-    setConfirmModalVisible(true);
-  };
-
-  const handleConfirmGeneration = async () => {
-    setConfirmModalVisible(false);
-    if (!selectedTemplate) return;
-
-    const cost = selectedTemplate.creditsRequired || 25;
-    const prevCredits = user?.credits !== undefined ? user.credits : 240;
+    const tmplId = templateSnapshot._id;
+    const reqCount = templateSnapshot.requiredPhotos || 1;
+    const faces = facesByTemplate[tmplId] || [];
+    const cost = getTemplateCost(templateSnapshot);
 
     try {
-      setGenerating(true);
-      showToast(t('ai_generation_started') || 'AI Generation Started');
+      setActiveJobsByTemplate((prev) => ({
+        ...prev,
+        [tmplId]: {
+          jobId: null,
+          stage: t('ai_uploading_photos', { defaultValue: 'Uploading your photo...' }),
+          progress: 8,
+        },
+      }));
 
-      // Register active AI generation card in global store for Downloads page
-      const genId = `ai_gen_${selectedTemplate._id}_${Date.now()}`;
-      useCreationStore.getState().setActiveAiGeneration({
-        id: genId,
-        templateId: selectedTemplate._id,
-        title: selectedTemplate.title || 'AI Trend Creation',
-        nameTranslations: selectedTemplate.nameTranslations,
-        thumbnailUrl: selectedTemplate.thumbnailUrl || selectedTemplate.sampleResultVideoUrl || selectedTemplate.sampleSourceImageUrl || selectedTemplate.videoUrl,
-        mediaType: selectedTemplate.mediaType || 'video',
-        isAi: true,
-        isGenerating: true,
-        startedAt: new Date().toISOString(),
-        activeTemplate: selectedTemplate,
-        template: selectedTemplate,
-      });
-
-      // Real-time instantaneous credit update
-      if (prevCredits >= cost) {
-        useAuthStore.getState().setUserCredits(prevCredits - cost);
-      }
-
-      const requiredCount = selectedTemplate.requiredPhotos || 1;
       const finalFaceUrls = [];
-
-      for (let i = 0; i < requiredCount; i++) {
-        const localFace = getSlotImageUri(selectedTemplate, i);
-        if (localFace && (localFace.startsWith('file://') || localFace.startsWith('content://'))) {
+      for (let i = 0; i < reqCount; i++) {
+        const localFace = faces[i];
+        if (!localFace) {
+          throw new Error(t('ai_add_all_photos_msg', { count: reqCount, defaultValue: 'Please upload all required face photos.' }));
+        }
+        let candidateFace = localFace;
+        if (candidateFace.includes('/api/uploads/proxy-image')) {
           try {
-            const uploaded = await uploadUserMedia(localFace, 'ai-faces');
-            finalFaceUrls.push(uploaded || localFace);
-          } catch {
-            finalFaceUrls.push(localFace);
+            const match = candidateFace.match(/[?&]url=([^&]+)/);
+            if (match && match[1]) {
+              candidateFace = decodeURIComponent(match[1]);
+            }
+          } catch (_) {}
+        }
+        if (candidateFace.startsWith('http://') || candidateFace.startsWith('https://')) {
+          finalFaceUrls.push(candidateFace);
+        } else {
+          const uploadedUrl = await uploadUserMedia(candidateFace, 'ai-faces');
+          if (!uploadedUrl || !/^https?:\/\//i.test(uploadedUrl)) {
+            throw new Error(t('ai_upload_failed_msg', { defaultValue: 'Could not upload your photo. Please try again.' }));
           }
-        } else if (localFace) {
-          finalFaceUrls.push(localFace);
+          finalFaceUrls.push(uploadedUrl);
         }
       }
+
+      setActiveJobsByTemplate((prev) => ({
+        ...prev,
+        [tmplId]: {
+          jobId: null,
+          stage: t('ai_starting_job', { defaultValue: 'Starting AI generation...' }),
+          progress: 15,
+        },
+      }));
 
       const res = await API.post(
         '/ai-video/generate',
         {
-          templateId: selectedTemplate._id,
-          targetVideoUrl: selectedTemplate.videoUrl,
-          targetImageUrl: selectedTemplate.thumbnailUrl || selectedTemplate.videoUrl,
-          userImageUrl: finalFaceUrls[0] || (user?.profilePhoto ? resolveMediaUrl(user.profilePhoto) : ''),
+          templateId: tmplId,
+          targetVideoUrl: templateSnapshot.videoUrl,
+          targetImageUrl: templateSnapshot.thumbnailUrl || templateSnapshot.videoUrl,
+          userImageUrl: finalFaceUrls[0],
           userImageUrls: finalFaceUrls,
-          mediaType: selectedTemplate.mediaType || 'video',
-          prompt: selectedTemplate.prompt,
+          mediaType: templateSnapshot.mediaType || 'video',
         },
-        { timeout: 900000 }
+        { timeout: 45000 }
       );
 
-      if (res.data && res.data.success && res.data.data) {
-        const url = res.data.data.resultUrl || res.data.data.videoUrl || res.data.data.imageUrl;
-        const type = res.data.data.mediaType || selectedTemplate.mediaType || 'video';
-
-        setGeneratedResult({
-          resultUrl: url,
-          mediaType: type,
-          templateId: selectedTemplate._id,
-        });
-
-        // Update credits with exact server-confirmed balance
-        const cost = selectedTemplate.creditsRequired || 25;
-        const serverRemaining = res.data.data?.remainingCredits;
-        const setUserCredits = useAuthStore.getState().setUserCredits;
-        if (serverRemaining !== undefined) {
-          if (setUserCredits) setUserCredits(serverRemaining);
-        } else if (user?.credits !== undefined) {
-          const nextVal = Math.max(0, (user.credits || 0) - cost);
-          if (setUserCredits) setUserCredits(nextVal);
-          const updateUserProfile = useAuthStore.getState().updateUserProfile;
-          if (updateUserProfile) updateUserProfile({ credits: nextVal });
-        }
-
-        addDownloadedCreation({
-          id: `ai_${Date.now()}`,
-          name: selectedTemplate.title || 'AI Trend Creation',
-          localUri: url,
-          image: url,
-          mediaUrl: url,
-          mediaType: type,
-          isAi: true,
-          aiTemplateId: selectedTemplate._id,
-          createdAt: new Date().toISOString(),
-          downloadedAt: new Date().toISOString(),
-          activeTemplate: selectedTemplate,
-        });
-
-        useCreationStore.getState().clearActiveAiGeneration(selectedTemplate._id);
-
-        hapticSuccess();
-        showToast(t('video_ready_title') || 'Generation Complete!');
-      } else {
-        throw new Error(res.data?.message || 'Face swap failed');
+      const jobData = res.data?.data;
+      if (!res.data?.success || !jobData?.jobId) {
+        throw new Error(res.data?.message || 'Could not start AI generation.');
       }
+
+      if (jobData.remainingCredits !== undefined) {
+        useAuthStore.getState().setUserCredits(jobData.remainingCredits);
+      }
+
+      setActiveJobsByTemplate((prev) => ({
+        ...prev,
+        [tmplId]: {
+          jobId: jobData.jobId,
+          stage: jobData.stage || t('generating_ai_magic'),
+          progress: jobData.progress || 15,
+        },
+      }));
+
+      useCreationStore.getState().setActiveAiGeneration({
+        id: `ai_job_${jobData.jobId}`,
+        jobId: jobData.jobId,
+        templateId: tmplId,
+        title: templateSnapshot.title || 'AI Trend Creation',
+        nameTranslations: templateSnapshot.titleTranslations,
+        thumbnailUrl: templateSnapshot.thumbnailUrl || templateSnapshot.videoUrl,
+        mediaType: templateSnapshot.mediaType || 'video',
+        stage: jobData.stage,
+        progress: jobData.progress,
+        isAi: true,
+        isGenerating: true,
+        startedAt: new Date().toISOString(),
+        activeTemplate: templateSnapshot,
+        template: templateSnapshot,
+      });
+
+      setStartedModalVisible(true);
+      pollJobStatus(jobData.jobId, templateSnapshot);
     } catch (err) {
-      useCreationStore.getState().clearActiveAiGeneration(selectedTemplate?._id);
+      setActiveJobsByTemplate((prev) => {
+        const next = { ...prev };
+        delete next[tmplId];
+        return next;
+      });
       hapticError();
-      if (prevCredits !== undefined) {
-        useAuthStore.getState().setUserCredits(prevCredits);
-      }
       if (err.response?.data?.code === 'INSUFFICIENT_CREDITS') {
-        const needed = err.response.data.creditsRequired || selectedTemplate?.creditsRequired || 25;
-        const avail = err.response.data.availableCredits ?? (user?.credits || 0);
-        setInsufficientCreditsData({ needed, available: avail });
+        setInsufficientCreditsData({
+          needed: err.response.data.creditsRequired ?? cost,
+          available: err.response.data.availableCredits ?? (user?.credits || 0),
+        });
         setInsufficientCreditsVisible(true);
         return;
       }
-      const msg = err.response?.data?.message || err.message || 'AI generation failed';
-      Alert.alert('AI Notice', msg);
-    } finally {
-      useCreationStore.getState().clearActiveAiGeneration(selectedTemplate?._id);
-      setGenerating(false);
+      setNoticeModal({
+        visible: true,
+        title: t('ai_generation_failed_title', { defaultValue: 'Generation Notice' }),
+        message: err.response?.data?.message || err.message || 'AI generation failed. Please try again.',
+      });
     }
   };
 
-  // Download generated result to gallery
-  const handleDownloadResult = async () => {
-    if (!generatedResult?.resultUrl) return;
-    try {
-      setDownloading(true);
-      hapticTap();
-      const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
-      const isVideo = generatedResult.mediaType === 'video';
-      const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}ai_${Date.now()}.${ext}`;
+  const handleTriggerCreate = (tmpl) => {
+    if (!tmpl) return;
+    hapticTap();
 
-      const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
+    if (!token || !user) {
+      router.push('/login');
+      return;
+    }
+
+    if (tmpl.isFallbackOnly) {
+      setNoticeModal({
+        visible: true,
+        title: t('ai_trends'),
+        message: t('failed_load_templates', { defaultValue: 'Please refresh to load live AI templates.' }),
+      });
+      return;
+    }
+
+    const reqCount = tmpl.requiredPhotos || 1;
+    const faces = facesByTemplate[tmpl._id] || [];
+    const uploadedCount = Array.from({ length: reqCount }).filter((_, i) => Boolean(faces[i])).length;
+    if (uploadedCount < reqCount) {
+      showToast(
+        t('ai_add_all_photos_msg', {
+          count: reqCount,
+          defaultValue: `Please add ${reqCount} face photo(s) first.`,
+        })
+      );
+      return;
+    }
+
+    const needed = getTemplateCost(tmpl);
+    const userCredits = user?.credits !== undefined ? Number(user.credits) : 0;
+    if (needed > 0 && userCredits < needed) {
+      setInsufficientCreditsData({ needed, available: userCredits });
+      setInsufficientCreditsVisible(true);
+      return;
+    }
+
+    if (needed === 0) {
+      handleConfirmGeneration(tmpl);
+      return;
+    }
+
+    setConfirmModalTemplate(tmpl);
+  };
+
+  const handleCancelGeneration = async (tmplId) => {
+    const activeJob = activeJobsByTemplate[tmplId];
+    if (!activeJob?.jobId) return;
+    hapticTap();
+    const jobIdToCancel = activeJob.jobId;
+    stopJobPolling(jobIdToCancel);
+    try {
+      const res = await API.post(`/ai-video/jobs/${jobIdToCancel}/cancel`);
+      const remaining = res.data?.data?.remainingCredits;
+      if (remaining !== undefined) {
+        useAuthStore.getState().setUserCredits(remaining);
+      }
+      showToast(t('ai_job_cancelled', { defaultValue: 'Cancelled & credits refunded.' }));
+    } catch (_) {}
+    useCreationStore.getState().clearActiveAiGeneration(jobIdToCancel);
+    setActiveJobsByTemplate((prev) => {
+      const next = { ...prev };
+      delete next[tmplId];
+      return next;
+    });
+  };
+
+  const handleRecreate = (tmplId) => {
+    hapticTap();
+    setResultsByTemplate((prev) => {
+      if (!prev[tmplId]) return prev;
+      const next = { ...prev };
+      delete next[tmplId];
+      return next;
+    });
+  };
+
+  const handleDownloadResult = async (tmplId) => {
+    const result = resultsByTemplate[tmplId];
+    if (!result?.resultUrl) return;
+    try {
+      setDownloadingId(tmplId);
+      hapticTap();
+      const ext = result.mediaType === 'video' ? 'mp4' : 'jpg';
+      const localUri = await downloadMediaToDevice(result.resultUrl, ext, 'ai');
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status === 'granted') {
-        await MediaLibrary.createAssetAsync(downloaded.uri);
+        await MediaLibrary.createAssetAsync(localUri);
         hapticSuccess();
         showToast(t('download_saved_msg') || 'Saved to gallery!');
       } else {
-        showToast('Permission needed to save to gallery');
+        showToast(t('gallery_permission_required') || 'Permission needed to save to gallery');
       }
     } catch (e) {
-      console.warn('Download result error:', e);
-      Alert.alert('Notice', 'Failed to save to gallery');
+      setNoticeModal({
+        visible: true,
+        title: t('download'),
+        message: t('download_failed_msg', { defaultValue: 'Failed to save media to gallery. Please retry.' }),
+      });
     } finally {
-      setDownloading(false);
+      setDownloadingId(null);
     }
   };
 
-  // Share generated result
-  const handleShareResult = async () => {
-    if (!generatedResult?.resultUrl) return;
+  const handleShareResult = async (tmplId) => {
+    const result = resultsByTemplate[tmplId];
+    if (!result?.resultUrl) return;
     try {
-      setSharing(true);
+      setSharingId(tmplId);
       hapticTap();
-      const mediaUrl = resolveMediaUrl(generatedResult.resultUrl);
-      const isVideo = generatedResult.mediaType === 'video';
+      const isVideo = result.mediaType === 'video';
       const ext = isVideo ? 'mp4' : 'jpg';
-      const fileUri = `${FileSystem.cacheDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
-
-      const downloaded = await FileSystem.downloadAsync(mediaUrl, fileUri);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(downloaded.uri);
-      }
+      const mimeType = isVideo ? 'video/mp4' : 'image/jpeg';
+      const localUri = await downloadMediaToDevice(result.resultUrl, ext, 'ai');
+      await shareLocalFile(localUri, { mimeType, dialogTitle: `${BRAND.name} AI Creation` });
     } catch (e) {
-      console.warn('Share result error:', e);
+      showToast(t('download_failed_msg', { defaultValue: 'Could not share right now.' }));
     } finally {
-      setSharing(false);
+      setSharingId(null);
     }
   };
 
-  // Render category icons
-  const renderCategoryIcon = (iconType, isSelected) => {
-    const color = isSelected ? '#FFFFFF' : '#EE1D24';
-    switch (iconType) {
-      case 'star':
-        return <Ionicons name="star" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'music':
-        return <Ionicons name="musical-notes" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'radio':
-        return <MaterialCommunityIcons name="radio" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'temple':
-        return <MaterialCommunityIcons name="home-variant-outline" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'om':
-        return <MaterialCommunityIcons name="om" size={fontScale(13)} color={color} style={styles.catIcon} />;
-      case 'camera':
-        return <Ionicons name="camera-outline" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'trending':
-        return <Feather name="trending-up" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'heart':
-        return <Ionicons name="heart-outline" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      case 'cake':
-        return <MaterialCommunityIcons name="cake-variant-outline" size={fontScale(12)} color={color} style={styles.catIcon} />;
-      default:
-        return null;
-    }
+  const renderFilterHeader = () => (
+    <View style={{ gap: hp(0.014) }}>
+      <View style={styles.filterRow}>
+        {[
+          { id: 'all', label: t('all', { defaultValue: 'All' }), icon: 'apps-outline' },
+          { id: 'video', label: t('media_video', { defaultValue: 'Video' }), icon: 'videocam-outline' },
+          { id: 'image', label: t('media_image', { defaultValue: 'Photo' }), icon: 'image-outline' },
+        ].map((chip) => {
+          const active = mediaFilter === chip.id;
+          return (
+            <TouchableOpacity
+              key={chip.id}
+              onPress={() => {
+                hapticTap();
+                setMediaFilter(chip.id);
+              }}
+              style={[styles.filterChip, active && styles.filterChipActive]}
+              activeOpacity={0.82}
+            >
+              <Ionicons
+                name={chip.icon}
+                size={fontScale(14)}
+                color={active ? '#FFFFFF' : COLORS.maroon}
+              />
+              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {chip.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {fetchError ? (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{fetchError}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={fetchTemplates} activeOpacity={0.85}>
+            <Text style={styles.retryBtnText}>{t('retry', { defaultValue: 'Retry' })}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const renderTemplateCard = ({ item: tmpl }) => {
+    const tmplId = tmpl._id;
+    const isTmplVideo = (tmpl.mediaType || 'video') === 'video';
+    const activeJob = activeJobsByTemplate[tmplId] || null;
+    const isGenerating = Boolean(activeJob);
+
+    return (
+      <HeroTemplateCard
+        loading={false}
+        selectedTemplate={tmpl}
+        language={i18n.language}
+        isScreenFocused={isScreenFocused && visibleTemplateId === tmplId}
+        requiredPhotosCount={tmpl.requiredPhotos || 1}
+        userFaces={facesByTemplate[tmplId] || []}
+        userProfilePhoto={user?.profilePhoto ? resolveMediaUrl(user.profilePhoto) : null}
+        onPickFaceImage={(slotIdx) => handlePickFaceImage(tmplId, slotIdx)}
+        onRemoveFace={(slotIdx) => handleRemoveFace(tmplId, slotIdx)}
+        onUseProfilePhoto={() => handleUseProfilePhoto(tmplId)}
+        onCancelGeneration={activeJob?.jobId ? () => handleCancelGeneration(tmplId) : null}
+        isCurrentVideo={isTmplVideo}
+        generatedResult={resultsByTemplate[tmplId] || null}
+        generating={isGenerating}
+        jobStage={activeJob?.stage || ''}
+        jobProgress={activeJob?.progress || 0}
+        downloading={downloadingId === tmplId}
+        sharing={sharingId === tmplId}
+        handleDownloadResult={() => handleDownloadResult(tmplId)}
+        handleShareResult={() => handleShareResult(tmplId)}
+        handleTriggerCreate={() => handleTriggerCreate(tmpl)}
+        onRecreate={() => handleRecreate(tmplId)}
+        t={t}
+      />
+    );
   };
 
-  const isCurrentVideo = (selectedTemplate?.mediaType || 'video') === 'video';
-  const requiredPhotosCount = selectedTemplate?.requiredPhotos || 1;
-
-  // Display other templates excluding currently selected template
-  const otherTemplates = templates.filter((t) => t._id !== selectedTemplate?._id);
-
-  const getSubscriptionLabel = () => {
-    const isVip = checkHasActiveSubscription(user);
-    if (!isVip) {
-      return t('pro_badge') || 'PRO';
-    }
-    const plan = user.subscriptionPlan;
-    if (plan === '7days') return '7D VIP';
-    if (plan === '30days') return '30D VIP';
-    if (plan === '1year' || plan === 'annual') return '1Y VIP';
-    return t('vip') || 'VIP';
-  };
-
-  const formatDisplayTitle = (val) => {
-    if (!val || typeof val !== 'string') return '';
-    if (val.includes('_')) {
-      const cleaned = val.replace(/_/g, ' ').trim();
-      return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-    }
-    return val;
-  };
+  const confirmIsVideo = (confirmModalTemplate?.mediaType || 'video') === 'video';
 
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      {/* Top Header Bar */}
+      {/* Clean Unified Header */}
       <View style={[styles.headerBar, { paddingTop: Math.max(insets.top, hp(0.015)) }]}>
         <View style={styles.headerLeft}>
           <BackButton />
-
           <View style={styles.titleWrap}>
             <View style={styles.titleRow}>
-              <Ionicons
-                name="trending-up"
-                size={fontScale(20)}
-                color="#EE1D24"
-                style={styles.titleStar}
-              />
-              <Text style={styles.titleText}>{t('ai_trends')}</Text>
+              <Ionicons name="flash" size={fontScale(17)} color={COLORS.primary} />
+              <Text style={styles.titleText} numberOfLines={1}>
+                {t('ai_trends')}
+              </Text>
             </View>
-            <Text style={styles.subtitleText}>{t('ai_trends_subtitle')}</Text>
+            <Text style={styles.subtitleText} numberOfLines={1}>
+              {t('ai_trends_subtitle')}
+            </Text>
           </View>
         </View>
 
         <View style={styles.headerRight}>
-          {/* PRO Pill Button */}
-          <PressableScale
-            onPress={() => {
-              hapticTap();
-              router.push('/vip');
-            }}
-            scaleTo={0.93}
-            style={styles.proBtn}
-            contentStyle={styles.proContent}
-          >
-            <MaterialCommunityIcons name="crown" size={fontScale(14)} color="#1E1B2E" />
-            <Text style={styles.proText}>{getSubscriptionLabel()}</Text>
-          </PressableScale>
-
-          {/* Available Credits Pill Badge */}
           <PressableScale
             onPress={() => {
               hapticTap();
               router.push('/buy-credits');
             }}
-            scaleTo={0.93}
-            style={styles.headerCreditsPill}
-            contentStyle={styles.headerCreditsContent}
+            scaleTo={0.94}
+            style={styles.creditsPill}
+            contentStyle={styles.creditsPillContent}
           >
-            <View style={styles.headerCreditsIconBox}>
-              <MaterialCommunityIcons name="star-four-points" size={fontScale(11)} color="#FFFFFF" />
-            </View>
-            <Text style={styles.headerCreditsValue}>
-              {user?.credits !== undefined ? user.credits : 240}
-            </Text>
+            <Ionicons name="diamond" size={fontScale(13)} color="#D97706" />
+            <Text style={styles.creditsValue}>{user?.credits !== undefined ? user.credits : 0}</Text>
+            <Ionicons name="add-circle" size={fontScale(14)} color={COLORS.primary} />
           </PressableScale>
+
+          <TouchableOpacity
+            onPress={() => {
+              hapticTap();
+              router.push({ pathname: '/(tabs)/downloads', params: { from: 'ai-video' } });
+            }}
+            style={styles.historyIconBtn}
+            activeOpacity={0.8}
+            accessibilityLabel={t('history')}
+          >
+            <Ionicons name="time-outline" size={fontScale(19)} color={COLORS.ink} />
+          </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
+      <FlatList
+        ref={flatListRef}
+        data={loadingTemplates ? [] : filteredTemplates}
+        extraData={`${i18n.language}_${visibleTemplateId}_${isScreenFocused}_${downloadingId}_${sharingId}`}
+        keyExtractor={(item, idx) => item._id || `ai_tmpl_${idx}`}
+        renderItem={renderTemplateCard}
+        ListHeaderComponent={renderFilterHeader}
+        ListEmptyComponent={
+          loadingTemplates ? (
+            <View style={{ gap: hp(0.016) }}>
+              <HeroTemplateCard loading t={t} />
+              <HeroTemplateCard loading t={t} />
+            </View>
+          ) : (
+            <View style={{ paddingVertical: hp(0.06), alignItems: 'center', gap: 8 }}>
+              <Ionicons name="images-outline" size={fontScale(38)} color="#CBD5E1" />
+              <Text style={{ fontSize: fontScale(13), color: COLORS.inkMuted }}>
+                {t('no_templates_found')}
+              </Text>
+            </View>
+          )
+        }
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, hp(0.03)) },
+          { paddingBottom: Math.max(insets.bottom, hp(0.035)) },
         ]}
+        showsVerticalScrollIndicator={false}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={viewabilityConfig}
+        initialNumToRender={1}
+        maxToRenderPerBatch={2}
+        windowSize={3}
+        removeClippedSubviews={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#EE1D24"
-            colors={['#EE1D24']}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
           />
         }
-      >
-        {/* Quick Action Bar: Buy More Credits & History */}
-        <View style={styles.quickActionBar}>
-          <TouchableOpacity
-            onPress={() => router.push('/buy-credits')}
-            style={styles.buyCreditsPill}
-            activeOpacity={0.8}
-          >
-            <View style={styles.coinBadge}>
-              <Text style={styles.coinText}>D</Text>
-            </View>
-            <Text style={styles.buyCreditsText}>{t('buy_more_credits')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => router.push({ pathname: '/(tabs)/downloads', params: { from: 'ai-video' } })}
-            style={styles.historyPill}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="time-outline" size={fontScale(15)} color="#FFFFFF" />
-            <Text style={styles.historyText}>{t('history')}</Text>
-          </TouchableOpacity>
-        </View>
-
-
-        {/* Hero Featured Template Viewer or Skeleton */}
-        <HeroTemplateCard
-          loading={loadingTemplates}
-          selectedTemplate={selectedTemplate}
-          requiredPhotosCount={requiredPhotosCount}
-          userFaces={userFaces}
-          getSlotImageUri={getSlotImageUri}
-          handlePickFaceImage={handlePickFaceImage}
-          handleRemoveFace={handleRemoveFace}
-          handleUploadCardPress={handleUploadCardPress}
-          isCurrentVideo={isCurrentVideo}
-          generatedResult={generatedResult}
-          generating={generating}
-          downloading={downloading}
-          sharing={sharing}
-          handleDownloadResult={handleDownloadResult}
-          handleShareResult={handleShareResult}
-          handleTriggerCreate={handleTriggerCreate}
-          t={t}
-        />
-
-        {/* Next Items / Feed List */}
-        <View style={styles.feedSection}>
-          {loadingTemplates ? (
-            [1, 2, 3].map((itemKey) => (
-              <View key={`skel-feed-${itemKey}`} style={styles.feedCard}>
-                <Skeleton width={wp(0.24)} height={wp(0.24)} borderRadius={wp(0.025)} />
-                <View style={[styles.feedDetails, { justifyContent: 'center', gap: 8 }]}>
-                  <Skeleton width="75%" height={16} borderRadius={4} />
-                  <Skeleton width="45%" height={12} borderRadius={3} />
-                  <Skeleton width={wp(0.28)} height={hp(0.035)} borderRadius={wp(0.02)} style={{ marginTop: 4 }} />
-                </View>
-              </View>
-            ))
-          ) : (
-            otherTemplates.map((tmpl) => {
-              const isTmplVideo = tmpl.mediaType === 'video';
-              const hasImageThumb = Boolean(
-                tmpl.thumbnailUrl &&
-                !tmpl.thumbnailUrl.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i)
-              );
-              const imgUri = resolveMediaUrl(
-                hasImageThumb ? tmpl.thumbnailUrl : (tmpl.mediaType === 'image' ? tmpl.videoUrl : '')
-              );
-
-            return (
-              <TouchableOpacity
-                key={tmpl._id}
-                style={styles.feedCard}
-                onPress={() => handleSelectTemplate(tmpl)}
-                activeOpacity={0.88}
-              >
-                {/* Left Thumbnail */}
-                <View style={styles.feedThumbWrap}>
-                  {isTmplVideo && !hasImageThumb ? (
-                    <AppVideo
-                      source={{ uri: resolveMediaUrl(tmpl.videoUrl) }}
-                      style={styles.feedThumbImg}
-                      resizeMode={ResizeMode.COVER}
-                      shouldPlay={false}
-                      isLooping={false}
-                      isMuted={true}
-                    />
-                  ) : (
-                    <Image
-                      source={{ uri: imgUri }}
-                      style={styles.feedThumbImg}
-                      resizeMode="cover"
-                    />
-                  )}
-                  {isTmplVideo && (
-                    <View style={styles.feedPlayIcon}>
-                      <Ionicons name="play" size={fontScale(14)} color="#FFFFFF" />
-                    </View>
-                  )}
-                </View>
-
-                {/* Right Details */}
-                <View style={styles.feedDetails}>
-                  <View style={styles.feedTitleRow}>
-                    <Text style={styles.feedTitleText} numberOfLines={1}>
-                      {formatDisplayTitle(tmpl.title)}
-                    </Text>
-                    <View style={styles.feedMediaBadge}>
-                      <Ionicons
-                        name={isTmplVideo ? 'videocam' : 'image'}
-                        size={fontScale(10)}
-                        color="#EE1D24"
-                        style={{ marginRight: 2 }}
-                      />
-                      <Text style={styles.feedMediaBadgeText}>
-                        {isTmplVideo ? 'Video' : 'Image'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.feedCreditText}>
-                    {t('required_credit', { credit: tmpl.creditsRequired || 25 })}
-                  </Text>
-
-                  {/* Dynamic mini CTA button: Create Image or Create Video */}
-                  <TouchableOpacity
-                    style={styles.feedMiniButton}
-                    onPress={() => handleSelectTemplate(tmpl)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons
-                      name={isTmplVideo ? 'videocam' : 'image'}
-                      size={fontScale(12)}
-                      color="#EE1D24"
-                      style={{ marginRight: wp(0.01) }}
-                    />
-                    <Text style={styles.feedMiniButtonText}>
-                      {isTmplVideo ? t('create_video') : t('create_image')}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </TouchableOpacity>
-            );
-          })
-        )}
-        </View>
-      </ScrollView>
-
-      {/* Confirm Generation Modal */}
-      <ConfirmModal
-        visible={confirmModalVisible}
-        title={selectedTemplate ? formatDisplayTitle(selectedTemplate.title) : t('ai_trends')}
-        message={t('confirm_use_credits', {
-          count: selectedTemplate?.creditsRequired || 25,
-          type: isCurrentVideo ? t('media_video') : t('media_image'),
-        }) || `Use ${selectedTemplate?.creditsRequired || 25} credits to generate this?`}
-        confirmText={isCurrentVideo ? t('create_video') : t('create_image')}
-        cancelText={t('cancel')}
-        icon={isCurrentVideo ? 'videocam-outline' : 'image-outline'}
-        iconColor="#EE1D24"
-        onCancel={() => setConfirmModalVisible(false)}
-        onConfirm={handleConfirmGeneration}
       />
 
-      {/* Themed Insufficient AI Credits Modal */}
+      <ConfirmModal
+        visible={Boolean(confirmModalTemplate)}
+        title={confirmModalTemplate ? getLocalizedTitle(confirmModalTemplate) : t('ai_trends')}
+        message={t('confirm_use_credits', {
+          count: getTemplateCost(confirmModalTemplate),
+          type: confirmIsVideo ? t('media_video') : t('media_image'),
+        })}
+        confirmText={confirmIsVideo ? t('create_video') : t('create_image')}
+        cancelText={t('cancel')}
+        icon={confirmIsVideo ? 'videocam-outline' : 'image-outline'}
+        iconColor={COLORS.primary}
+        onCancel={() => setConfirmModalTemplate(null)}
+        onConfirm={() => handleConfirmGeneration(confirmModalTemplate)}
+      />
+
+      <ConfirmModal
+        visible={startedModalVisible}
+        title={t('ai_started_popup_title', { defaultValue: 'AI Creation Started' })}
+        message={t('ai_started_popup_msg', {
+          defaultValue:
+            'AI creation takes about 1 minute. Keep exploring the app and check later in Downloads for your generated content.',
+        })}
+        confirmText={t('ai_go_to_downloads', { defaultValue: 'Downloads' })}
+        cancelText={t('ai_keep_exploring', { defaultValue: 'Keep Exploring' })}
+        icon="flash"
+        iconColor={COLORS.primary}
+        onCancel={() => setStartedModalVisible(false)}
+        onConfirm={() => {
+          setStartedModalVisible(false);
+          router.push({ pathname: '/(tabs)/downloads', params: { from: 'ai-video' } });
+        }}
+      />
+
+      <ConfirmModal
+        visible={noticeModal.visible}
+        title={noticeModal.title}
+        message={noticeModal.message}
+        confirmText={t('ok', { defaultValue: 'OK' })}
+        icon="information-circle-outline"
+        iconColor={COLORS.primary}
+        onConfirm={() => setNoticeModal({ visible: false, title: '', message: '' })}
+        onCancel={() => setNoticeModal({ visible: false, title: '', message: '' })}
+      />
+
       <InsufficientCreditsModal
         visible={insufficientCreditsVisible}
         neededCredits={insufficientCreditsData.needed}
@@ -701,8 +886,7 @@ export default function AITrendsScreen() {
         }}
       />
 
-      <Toast message={toastMessage} toastKey={toastKey} />
+      <Toast message={toastMessage} toastKey={toastKey} onDone={() => setToastMessage(null)} />
     </View>
   );
 }
-

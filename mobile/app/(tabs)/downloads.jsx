@@ -20,6 +20,7 @@ import { COLORS } from '../../src/constants/colors';
 import { SCREEN_PAD, hp, wp } from '../../src/utils/responsive';
 import API from '../../src/utils/api';
 import { resolveMediaUrl } from '../../src/utils/media';
+import { downloadMediaToDevice, shareLocalFile } from '../../src/utils/templateDownload';
 import { useCreationStore } from '../../src/store/useCreationStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { BRAND } from '../../src/constants/brand';
@@ -142,6 +143,46 @@ export default function DownloadsScreen() {
       }
     }, [fetchDownloads, isAuthLoading, hasLoadedOnce])
   );
+
+  // Poll persisted in-flight AI generation jobs while Downloads is open so users see completed results automatically
+  useEffect(() => {
+    const jobIds = (activeAiGenerations || []).map((g) => g.jobId).filter(Boolean);
+    if (jobIds.length === 0 || !user) return;
+    let cancelled = false;
+
+    const pollActiveJobs = async () => {
+      let changed = false;
+      for (const jobId of jobIds) {
+        try {
+          const res = await API.get(`/ai-video/jobs/${jobId}`, { timeout: 15000 });
+          const data = res.data?.data;
+          if (!data || cancelled) continue;
+          if (data.remainingCredits !== undefined) {
+            useAuthStore.getState().setUserCredits(data.remainingCredits);
+          }
+          if (data.status === 'completed' || data.status === 'failed' || data.status === 'cancelled') {
+            useCreationStore.getState().clearActiveAiGeneration(jobId);
+            changed = true;
+          } else {
+            useCreationStore.getState().updateActiveAiGeneration(jobId, {
+              stage: data.stage,
+              progress: data.progress,
+            });
+          }
+        } catch (_) {}
+      }
+      if (changed && !cancelled) {
+        fetchDownloads(false);
+      }
+    };
+
+    pollActiveJobs();
+    const timer = setInterval(pollActiveJobs, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [activeAiGenerations.length, user, fetchDownloads]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -352,26 +393,21 @@ export default function DownloadsScreen() {
 
       if (!localExists && (fileOrUrl.startsWith('http://') || fileOrUrl.startsWith('https://'))) {
         try {
-          const proxyUrl = resolveMediaUrl(fileOrUrl);
-          const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}share_${Date.now()}.${ext}`;
-          let downloaded = await FileSystem.downloadAsync(proxyUrl, fileUri);
-          if (downloaded.status !== 200 && proxyUrl !== fileOrUrl) {
-            downloaded = await FileSystem.downloadAsync(fileOrUrl, fileUri);
-          }
-          if (downloaded.status === 200) {
-            shareUri = downloaded.uri;
+          shareUri = await downloadMediaToDevice(fileOrUrl, ext, 'share');
+          const idToUpdate = itemObj?._id || itemObj?.id || itemId;
+          if (idToUpdate && shareUri && shareUri.startsWith('file://')) {
+            useCreationStore.getState().updateCreationLocalUri(idToUpdate, shareUri);
           }
         } catch (shareErr) {
           console.warn('[Downloads] Share download notice:', shareErr.message);
         }
       }
 
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(shareUri, {
-          mimeType,
-          dialogTitle: `Share ${BRAND.name} Creation`,
-        });
-      } else {
+      const shared = await shareLocalFile(shareUri, {
+        mimeType,
+        dialogTitle: `Share ${BRAND.name} Creation`,
+      });
+      if (!shared) {
         setShareAlert(true);
       }
     } catch (e) {
@@ -413,6 +449,7 @@ export default function DownloadsScreen() {
                 userNameText: item.userNameText || item.editedText,
                 userPhotoUri: item.userPhotoUri || item.editedPhoto,
                 selectedFooter: item.selectedFooter,
+                withPersonalization: item.withPersonalization !== false && Boolean(item.selectedFooter || item.userPhotoUri || item.userNameText || item.editedPhoto || item.editedText),
                 customizationState: item.customizationState,
               });
               if (res.data?.data?.downloadUrl) {

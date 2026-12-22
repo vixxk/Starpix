@@ -226,11 +226,15 @@ export default function VipScreen() {
     if (Platform.OS !== 'android' || !plans || plans.length === 0) return;
     let isMounted = true;
     const skus = plans.map(getVipProductId).filter(Boolean);
-    fetchPlayProducts(skus, 'all').then((products) => {
-      if (isMounted && products && Object.keys(products).length > 0) {
-        setPlayProductsMap(products);
-      }
-    });
+    fetchPlayProducts(skus, 'all')
+      .then((products) => {
+        if (isMounted && products && Object.keys(products).length > 0) {
+          setPlayProductsMap(products);
+        }
+      })
+      .catch((err) => {
+        console.warn('[VIP] fetchPlayProducts notice:', err?.message || err);
+      });
     return () => {
       isMounted = false;
     };
@@ -284,7 +288,7 @@ export default function VipScreen() {
         sku,
         isConsumable: true,
         preferredType: 'all',
-        userId: user?._id,
+        userId: user?._id || user?.id || '',
         context: { planId: selectedPlan.id },
         verifyWithBackend: async (googlePlay) => {
           const res = await API.post('/payments/subscribe', {
@@ -301,6 +305,7 @@ export default function VipScreen() {
       if (backendResult?.data?.user) {
         const freshUser = { ...user, ...backendResult.data.user };
         setUser(freshUser);
+        useAuthStore.getState().fetchUser().catch(() => {});
       } else {
         await useAuthStore.getState().fetchUser();
       }
@@ -366,8 +371,8 @@ export default function VipScreen() {
         return <Ionicons name="person-outline" size={fontScale(13)} color="#EE1D24" />;
       case 'download':
         return <Ionicons name="download-outline" size={fontScale(13)} color="#EE1D24" />;
-      case 'sparkles':
-        return <Ionicons name="sparkles-outline" size={fontScale(13)} color="#EE1D24" />;
+      case 'flash':
+        return <Ionicons name="flash-outline" size={fontScale(13)} color="#EE1D24" />;
       default:
         return <Ionicons name="checkmark" size={fontScale(13)} color="#EE1D24" />;
     }
@@ -408,7 +413,7 @@ export default function VipScreen() {
           <View style={styles.brandTitleRow}>
             <Text style={styles.brandTitle}>{BRAND.name}</Text>
             <MaterialCommunityIcons
-              name="star-four-points"
+              name="star"
               size={fontScale(14)}
               color="#EE1D24"
               style={styles.brandStar}

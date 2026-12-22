@@ -1,664 +1,684 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
+  Pressable,
   Image,
+  Modal,
   ActivityIndicator,
-  Animated,
-  Easing,
   StyleSheet,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import Svg, { Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppVideo, { ResizeMode } from '../../../components/AppVideo';
 import Skeleton from '../../../components/Skeleton';
 import { fontScale, wp, hp } from '../../../utils/responsive';
+import { COLORS, FONTS } from '../../../constants/colors';
 import { resolveMediaUrl } from '../../../utils/media';
+import { downloadMediaToDevice, getCachedFileForUrl } from '../../../utils/templateDownload';
+import { getLocalizedName } from '../../../utils/localized';
 import { styles } from '../styles';
+
+const formatDuration = (secs) => {
+  const s = Math.max(0, Math.round(Number(secs) || 0));
+  if (s <= 0) return null;
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+};
 
 export default function HeroTemplateCard({
   loading,
   selectedTemplate,
-  requiredPhotosCount,
-  userFaces,
-  getSlotImageUri,
-  handlePickFaceImage,
-  handleRemoveFace,
-  handleUploadCardPress,
+  language = 'en',
+  isScreenFocused = true,
+  requiredPhotosCount = 1,
+  userFaces = [],
+  userProfilePhoto = null,
+  onPickFaceImage,
+  onRemoveFace,
+  onUseProfilePhoto,
+  onCancelGeneration,
   isCurrentVideo,
   generatedResult,
   generating,
+  jobStage,
+  jobProgress,
   downloading,
   sharing,
   handleDownloadResult,
   handleShareResult,
   handleTriggerCreate,
+  onRecreate,
   t,
 }) {
-  const [resultMediaLoading, setResultMediaLoading] = React.useState(true);
-  const [loadingStage, setLoadingStage] = React.useState(0);
-  const [isMuted, setIsMuted] = React.useState(false);
-  const [isPlaying, setIsPlaying] = React.useState(true);
-  const pulseAnim = React.useRef(new Animated.Value(1)).current;
-  const progressAnim = React.useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
+  const [isMuted, setIsMuted] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
+  const [fullscreenVisible, setFullscreenVisible] = useState(false);
+  const [fullscreenImageLoading, setFullscreenImageLoading] = useState(true);
+  const [cachedVideoUri, setCachedVideoUri] = useState(null);
 
-  React.useEffect(() => {
+  const rawVideoCandidate =
+    generatedResult?.resultUrl &&
+    (generatedResult?.mediaType === 'video' ||
+      /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(generatedResult.resultUrl))
+      ? generatedResult.resultUrl
+      : (selectedTemplate?.mediaType || 'video') === 'video' &&
+        selectedTemplate?.videoUrl &&
+        /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(selectedTemplate.videoUrl)
+      ? selectedTemplate.videoUrl
+      : null;
+
+  useEffect(() => {
     setIsPlaying(true);
-  }, [selectedTemplate?._id, selectedTemplate?.videoUrl]);
+    setVideoFailed(false);
+    setImageLoading(true);
+    setFullscreenVisible(false);
+    setFullscreenImageLoading(true);
+  }, [selectedTemplate?._id, selectedTemplate?.videoUrl, generatedResult?.resultUrl]);
 
-  React.useEffect(() => {
-    if (!generating) {
-      setLoadingStage(0);
-      return;
-    }
-    const interval = setInterval(() => {
-      setLoadingStage((prev) => (prev + 1) % 4);
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [generating]);
+  // Check local disk cache first & warm cache silently so loops and fullscreen play with zero buffering
+  useEffect(() => {
+    let active = true;
+    setCachedVideoUri(null);
+    if (!rawVideoCandidate || !isScreenFocused) return undefined;
 
-  React.useEffect(() => {
-    if (generatedResult?.resultUrl) {
-      setResultMediaLoading(true);
-      const timer = setTimeout(() => {
-        setResultMediaLoading(false);
-      }, 6000);
-      return () => clearTimeout(timer);
-    }
-  }, [generatedResult?.resultUrl]);
+    getCachedFileForUrl(rawVideoCandidate, 'mp4', 'ai_prev').then((localHit) => {
+      if (!active) return;
+      if (localHit) {
+        setCachedVideoUri(localHit);
+      } else {
+        downloadMediaToDevice(rawVideoCandidate, 'mp4', 'ai_prev').catch(() => {});
+      }
+    });
 
-  const hasAllUserFaces = Array.from({ length: requiredPhotosCount }).every((_, i) => Boolean(userFaces[i]));
-  const hasAnyUserFace = Boolean(userFaces[0] || userFaces[1]);
-  const isPhotoUploadedWaiting = hasAnyUserFace && !generatedResult?.resultUrl;
-  const showLoadingOverlay = generating || (resultMediaLoading && Boolean(generatedResult?.resultUrl)) || isPhotoUploadedWaiting;
-
-  // Pulse & Progress Bar Animations for generating / media buffering / photo uploaded states
-  React.useEffect(() => {
-    const isBufferingOrGenerating = showLoadingOverlay;
-    if (isBufferingOrGenerating) {
-      const pulseLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1.15,
-            duration: 1100,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 1100,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ])
-      );
-
-      const progressLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(progressAnim, {
-            toValue: 1,
-            duration: 2200,
-            easing: Easing.bezier(0.4, 0, 0.2, 1),
-            useNativeDriver: false,
-          }),
-          Animated.timing(progressAnim, {
-            toValue: 0,
-            duration: 0,
-            useNativeDriver: false,
-          }),
-        ])
-      );
-
-      pulseLoop.start();
-      progressLoop.start();
-
-      return () => {
-        pulseLoop.stop();
-        progressLoop.stop();
-      };
-    }
-  }, [generating, resultMediaLoading, generatedResult?.resultUrl, showLoadingOverlay]);
-
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 0.6, 1],
-    outputRange: ['15%', '72%', '100%'],
-  });
-
-  const stageMessages = [
-    t('generating_ai_magic') || 'Generating AI Magic...',
-    t('generating_content_title') || 'Processing Face Features...',
-    t('generating_content_sub') || 'Generating in background (~15-30s)...',
-    t('please_wait_moment') || 'Please wait a moment (~15-30s)...',
-  ];
+    return () => {
+      active = false;
+    };
+  }, [rawVideoCandidate, isScreenFocused]);
 
   if (loading) {
     return (
       <View style={styles.heroCard}>
-        <View style={styles.beforeRow}>
-          <View style={styles.beforeContainer}>
-            <Skeleton
-              width={wp(0.14)}
-              height={hp(0.018)}
-              borderRadius={wp(0.015)}
-              style={{ position: 'absolute', top: hp(0.006), left: wp(0.018) }}
-            />
-            <View style={[styles.beforePhotosRow, { marginTop: hp(0.018) }]}>
-              <Skeleton width={wp(0.18)} height={wp(0.18)} borderRadius={wp(0.02)} />
-              <Skeleton width={wp(0.18)} height={wp(0.18)} borderRadius={wp(0.02)} />
-            </View>
-          </View>
-
-          <View style={[styles.uploadCard, { borderColor: '#E5E7EB', backgroundColor: '#F9FAFB' }]}>
-            <Skeleton width={wp(0.1)} height={wp(0.1)} borderRadius={wp(0.05)} style={{ marginBottom: 8 }} />
-            <Skeleton width="80%" height={14} borderRadius={4} style={{ marginBottom: 6 }} />
-            <Skeleton width="60%" height={10} borderRadius={3} />
-          </View>
-        </View>
-
-        <View style={styles.afterCard}>
-          <View style={styles.afterTopRow}>
-            <Skeleton width={wp(0.14)} height={hp(0.022)} borderRadius={wp(0.015)} />
-            <Skeleton width={wp(0.16)} height={hp(0.022)} borderRadius={wp(0.015)} />
-          </View>
-
-          <View style={styles.mediaContainer}>
-            <Skeleton width="100%" height={hp(0.42)} borderRadius={wp(0.03)} />
-          </View>
-
-          <View style={styles.cardInfoRow}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Skeleton width="65%" height={16} borderRadius={4} />
-              <Skeleton width="35%" height={12} borderRadius={3} />
-            </View>
-            <Skeleton width={wp(0.24)} height={hp(0.022)} borderRadius={wp(0.015)} />
-          </View>
-
-          <Skeleton width="100%" height={hp(0.052)} borderRadius={wp(0.065)} style={{ marginTop: hp(0.015) }} />
-        </View>
+        <Skeleton width="65%" height={fontScale(18)} borderRadius={6} />
+        <Skeleton width="100%" height={hp(0.38)} borderRadius={wp(0.036)} />
+        <Skeleton width="100%" height={hp(0.11)} borderRadius={wp(0.032)} />
+        <Skeleton width="100%" height={hp(0.056)} borderRadius={hp(0.028)} />
       </View>
     );
   }
 
   if (!selectedTemplate) return null;
 
-  const cleanText = (val, fallback) => {
-    if (!val || typeof val !== 'string') return fallback || '';
-    if (val.includes('_')) return fallback || val.replace(/_/g, ' ');
-    return val;
-  };
+  const localizedTitle =
+    getLocalizedName(
+      {
+        name: selectedTemplate.title,
+        nameTranslations: selectedTemplate.titleTranslations || selectedTemplate.nameTranslations,
+      },
+      language
+    ) || selectedTemplate.title;
 
-  const isMulti = requiredPhotosCount > 1;
-  const uploadedCount = userFaces.filter(Boolean).length;
+  const creditsCost =
+    selectedTemplate.creditsRequired !== undefined && selectedTemplate.creditsRequired !== null
+      ? Number(selectedTemplate.creditsRequired)
+      : isCurrentVideo
+      ? 35
+      : 25;
 
-  let uploadTitle = '';
-  let uploadSubtitle = '';
-
-  if (hasAllUserFaces) {
-    uploadTitle = isMulti
-      ? cleanText(t('all_photos_ready'), 'Photos Ready')
-      : cleanText(t('photo_ready'), 'Photo Ready');
-    uploadSubtitle = cleanText(t('tap_to_change_photo'), 'Tap to change photo');
-  } else if (hasAnyUserFace && isMulti) {
-    uploadTitle = cleanText(t('add_second_photo'), 'Add 2nd Photo');
-    uploadSubtitle = `${uploadedCount}/${requiredPhotosCount} ${cleanText(t('all_photos_ready'), 'photos added')}`;
-  } else {
-    uploadTitle = isMulti
-      ? cleanText(t('upload_2_photos'), 'Upload 2 Photos')
-      : cleanText(t('upload_1_photo'), 'Upload 1 Photo');
-    uploadSubtitle = isMulti
-      ? cleanText(t('add_1_or_2_photos'), 'Add 2 face photos')
-      : cleanText(t('add_1_photo'), 'Add 1 face photo');
-  }
-
+  const uploadedCount = Array.from({ length: requiredPhotosCount }).filter((_, i) => Boolean(userFaces[i])).length;
+  const hasAllUserFaces = uploadedCount === requiredPhotosCount;
   const isResultVideo = generatedResult?.mediaType
     ? generatedResult.mediaType === 'video'
     : Boolean(
         generatedResult?.resultUrl &&
-        generatedResult.resultUrl.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i) &&
-        !generatedResult.resultUrl.match(/\.(jpg|jpeg|png|webp)(\?.*)?$/i)
+        /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(generatedResult.resultUrl)
       );
-  const isVideoAsset =
-    (selectedTemplate?.mediaType || 'video') === 'video' ||
-    Boolean(
-      selectedTemplate?.videoUrl &&
-      selectedTemplate.videoUrl.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i)
-    );
-  const showVideoPlayer = generatedResult?.resultUrl ? isResultVideo : isVideoAsset;
+  const isTemplateVideo =
+    (selectedTemplate.mediaType || 'video') === 'video' &&
+    Boolean(selectedTemplate.videoUrl && /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(selectedTemplate.videoUrl));
+  const showVideoPlayer = !videoFailed && (generatedResult?.resultUrl ? isResultVideo : isTemplateVideo);
+
+  const streamPreviewUri = resolveMediaUrl(
+    generatedResult?.resultUrl ||
+      (showVideoPlayer ? selectedTemplate.videoUrl : selectedTemplate.thumbnailUrl || selectedTemplate.videoUrl)
+  );
+  const previewUri = showVideoPlayer && cachedVideoUri ? cachedVideoUri : streamPreviewUri;
+  const posterUri = resolveMediaUrl(selectedTemplate.thumbnailUrl || '');
+  const durationLabel = formatDuration(selectedTemplate.durationSeconds);
+
+  const openFullscreenPreview = async () => {
+    if (generating || (!previewUri && !posterUri)) return;
+    if (showVideoPlayer && rawVideoCandidate && !cachedVideoUri) {
+      const localHit = await getCachedFileForUrl(rawVideoCandidate, 'mp4', 'ai_prev');
+      if (localHit) setCachedVideoUri(localHit);
+    }
+    setFullscreenImageLoading(true);
+    setFullscreenVisible(true);
+  };
 
   return (
     <View style={styles.heroCard}>
-      {/* Top Before & Upload Cards Row */}
-      <View style={styles.beforeRow}>
-        {/* Before Slot Card */}
-        <View style={styles.beforeContainer}>
-          <View style={styles.beforeBadge}>
-            <Text style={styles.beforeBadgeText}>{t('before')}</Text>
+      {/* Template Title & Cost Header */}
+      <View style={styles.heroHeaderRow}>
+        <View style={styles.heroTitleCol}>
+          <Text style={styles.heroTitle} numberOfLines={2}>
+            {localizedTitle}
+          </Text>
+        </View>
+
+        <View style={[styles.creditCostPill, creditsCost <= 0 && styles.creditCostPillFree]}>
+          {creditsCost <= 0 ? (
+            <>
+              <Ionicons name="checkmark-circle" size={fontScale(13)} color="#059669" />
+              <Text style={styles.creditCostFreeText}>
+                {t('free', { defaultValue: 'Free' })}
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.creditCostIconWrap}>
+                <Ionicons name="diamond" size={fontScale(11)} color="#B45309" />
+              </View>
+              <Text style={styles.creditCostValue}>{creditsCost}</Text>
+              <Text style={styles.creditCostUnit} numberOfLines={1}>
+                {t('credits_label', { defaultValue: 'Credits' })}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
+
+      {/* Main Portrait Preview (tap media or Preview button for fullscreen) */}
+      <Pressable
+        style={styles.previewWrap}
+        onPress={openFullscreenPreview}
+        disabled={generating}
+      >
+        {showVideoPlayer && isScreenFocused && !fullscreenVisible ? (
+          <AppVideo
+            key={`ai_preview_${previewUri}`}
+            source={{ uri: previewUri }}
+            style={styles.previewMedia}
+            resizeMode={ResizeMode.CONTAIN}
+            shouldPlay={isPlaying && !generating}
+            isLooping={true}
+            isMuted={isMuted}
+            onError={() => {
+              if (cachedVideoUri) {
+                setCachedVideoUri(null);
+              } else {
+                setVideoFailed(true);
+              }
+            }}
+          />
+        ) : showVideoPlayer ? (
+          posterUri ? (
+            <Image source={{ uri: posterUri }} style={styles.previewMedia} resizeMode="contain" resizeMethod="resize" />
+          ) : (
+            <View style={[styles.previewMedia, { backgroundColor: '#1C1917' }]} />
+          )
+        ) : (
+          <>
+            <Image
+              source={{ uri: previewUri || posterUri }}
+              style={styles.previewMedia}
+              resizeMode="contain"
+              resizeMethod="resize"
+              onLoadStart={() => setImageLoading(true)}
+              onLoadEnd={() => setImageLoading(false)}
+              onError={() => setImageLoading(false)}
+            />
+            {imageLoading && (previewUri || posterUri) ? (
+              <View style={spinnerStyles.overlay} pointerEvents="none">
+                <View style={spinnerStyles.badge}>
+                  <ActivityIndicator size="large" color="#FFFFFF" />
+                </View>
+              </View>
+            ) : null}
+          </>
+        )}
+
+        {/* Top Status Badges — Preview badge opens fullscreen */}
+        <View style={styles.previewTopBadges} pointerEvents="box-none">
+          <TouchableOpacity
+            activeOpacity={0.82}
+            disabled={generating}
+            onPress={openFullscreenPreview}
+            style={[
+              styles.previewStatusBadge,
+              (generatedResult?.resultUrl || hasAllUserFaces) && styles.previewStatusBadgeReady,
+            ]}
+            accessibilityRole="button"
+          >
+            {generatedResult?.resultUrl || hasAllUserFaces ? (
+              <Ionicons
+                name={generatedResult?.resultUrl ? 'checkmark-circle' : 'checkmark'}
+                size={fontScale(12)}
+                color="#FFFFFF"
+              />
+            ) : null}
+            <Text style={styles.previewStatusBadgeText}>
+              {generatedResult?.resultUrl
+                ? t('ai_result_ready', { defaultValue: 'Your AI Result' })
+                : hasAllUserFaces
+                ? t('photo_ready', { defaultValue: 'Photo Ready' })
+                : t('ai_template_preview', { defaultValue: 'Preview' })}
+            </Text>
+            {!generating ? (
+              <Ionicons name="expand-outline" size={fontScale(11)} color="#FFFFFF" />
+            ) : null}
+          </TouchableOpacity>
+
+          {showVideoPlayer && durationLabel ? (
+            <View style={styles.durationBadge} pointerEvents="none">
+              <Text style={styles.durationText}>{durationLabel}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Video Playback Controls */}
+        {showVideoPlayer && !generating ? (
+          <View style={styles.videoControlsWrap}>
+            <TouchableOpacity
+              onPress={() => setIsMuted((m) => !m)}
+              style={styles.circleControlBtn}
+              activeOpacity={0.8}
+              accessibilityLabel={isMuted ? t('sound_unmute') : t('sound_mute')}
+            >
+              <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={fontScale(17)} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setIsPlaying((p) => !p)}
+              style={styles.circleControlBtn}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={isPlaying ? 'pause' : 'play'} size={fontScale(17)} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Real Async Generation Progress Overlay — ONLY while actively generating */}
+        {generating ? (
+          <View style={styles.genOverlay}>
+            <View style={styles.genBadge}>
+              <MaterialCommunityIcons name="lightning-bolt" size={fontScale(12)} color="#FDE68A" />
+              <Text style={styles.genBadgeText}>{t('ai_rendering_badge', { defaultValue: 'AI RENDERING' })}</Text>
+            </View>
+
+            <ActivityIndicator size="large" color="#F59E0B" />
+
+            <Text style={styles.genTitle}>{jobStage || t('generating_ai_magic')}</Text>
+            <Text style={styles.genSubtitle}>
+              {t('ai_can_leave_hint', { defaultValue: 'You can leave anytime — your result will appear in Downloads.' })}
+            </Text>
+
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${Math.max(8, Math.min(100, jobProgress || 12))}%` }]} />
+            </View>
+
+            {onCancelGeneration ? (
+              <TouchableOpacity style={styles.cancelJobBtn} onPress={onCancelGeneration} activeOpacity={0.8}>
+                <Text style={styles.cancelJobText}>{t('cancel', { defaultValue: 'Cancel' })}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+      </Pressable>
+
+      {/* Step 1: Clear Face Photo Upload Slots */}
+      {!generatedResult ? (
+        <View style={styles.stepSection}>
+          <View style={styles.stepHeaderRow}>
+            <View style={styles.stepTitleWrap}>
+              <View style={[styles.stepNumberBadge, hasAllUserFaces && styles.stepNumberBadgeDone]}>
+                {hasAllUserFaces ? (
+                  <Ionicons name="checkmark" size={fontScale(13)} color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.stepNumberText}>1</Text>
+                )}
+              </View>
+              <Text style={styles.stepTitleText}>
+                {t('ai_step_1_title', {
+                  count: requiredPhotosCount,
+                  defaultValue: requiredPhotosCount > 1 ? `Add ${requiredPhotosCount} face photos` : 'Add your face photo',
+                })}
+              </Text>
+            </View>
+
+            {userProfilePhoto && !userFaces[0] && onUseProfilePhoto ? (
+              <TouchableOpacity
+                style={styles.useProfileBtn}
+                onPress={onUseProfilePhoto}
+                disabled={generating}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="person-circle-outline" size={fontScale(13)} color={COLORS.maroon} />
+                <Text style={styles.useProfileBtnText}>
+                  {t('ai_use_profile_photo', { defaultValue: 'Use mine' })}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
-          {/* Multiple / Single Face Photos */}
-          <View style={styles.beforePhotosRow}>
+          <View style={styles.slotsWrap}>
             {Array.from({ length: requiredPhotosCount }).map((_, idx) => {
-              const uri = getSlotImageUri(selectedTemplate, idx);
-              const isUserUploaded = Boolean(userFaces[idx]);
-              const slotLabel = isMulti
-                ? (idx === 0 ? cleanText(t('face_slot_1'), 'Face 1') : cleanText(t('face_slot_2'), 'Face 2'))
-                : cleanText(t('before'), 'Your Face');
+              const faceUri = userFaces[idx];
+              const slotLabel =
+                requiredPhotosCount > 1
+                  ? t('ai_face_n', { n: idx + 1, defaultValue: `Face ${idx + 1}` })
+                  : t('ai_your_photo', { defaultValue: 'Your Photo' });
 
               return (
                 <TouchableOpacity
-                  key={idx}
-                  style={[
-                    styles.beforePhotoWrap,
-                    isMulti && { width: wp(0.20), height: wp(0.20) },
-                  ]}
-                  onPress={() => handlePickFaceImage(idx)}
+                  key={`face_slot_${idx}`}
+                  style={[styles.faceSlotCard, faceUri && styles.faceSlotCardFilled]}
+                  onPress={() => onPickFaceImage(idx)}
                   disabled={generating}
-                  activeOpacity={0.85}
+                  activeOpacity={0.82}
                 >
-                  {uri ? (
-                    <Image
-                      source={{ uri }}
-                      style={styles.beforePhotoImg}
-                      resizeMode="cover"
-                    />
+                  {faceUri ? (
+                    <>
+                      <Image source={{ uri: faceUri }} style={styles.faceSlotImage} resizeMode="contain" resizeMethod="resize" />
+                      <TouchableOpacity
+                        style={styles.faceSlotRemoveBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          onRemoveFace(idx);
+                        }}
+                        disabled={generating}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="close" size={fontScale(13)} color="#FFFFFF" />
+                      </TouchableOpacity>
+                      <View style={styles.faceSlotCheckBadge}>
+                        <Ionicons name="checkmark" size={fontScale(10)} color="#FFFFFF" />
+                        <Text style={styles.faceSlotCheckText}>{slotLabel}</Text>
+                      </View>
+                    </>
                   ) : (
-                    <View style={styles.emptyBeforePhoto}>
-                      <Ionicons name="person" size={fontScale(22)} color="#9CA3AF" />
-                    </View>
-                  )}
-
-                  {/* Slot Number/Tag only when empty */}
-                  {!isUserUploaded && (
-                    <View style={styles.slotTag}>
-                      <Text style={styles.slotTagText}>{slotLabel}</Text>
-                    </View>
-                  )}
-
-                  {isUserUploaded ? (
-                    <TouchableOpacity
-                      style={styles.removeFaceBtn}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        handleRemoveFace(idx);
-                      }}
-                      disabled={generating}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="close" size={fontScale(11)} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.addFaceBadge}>
-                      <Ionicons name="camera" size={fontScale(9)} color="#FFFFFF" />
+                    <View style={styles.faceSlotEmptyInner}>
+                      <Ionicons name="camera-outline" size={fontScale(22)} color={COLORS.primary} />
+                      <Text style={styles.faceSlotLabel} numberOfLines={1}>
+                        {slotLabel}
+                      </Text>
+                      <Text style={styles.faceSlotHint} numberOfLines={1}>
+                        {t('ai_tap_to_upload', { defaultValue: 'Tap to add' })}
+                      </Text>
                     </View>
                   )}
                 </TouchableOpacity>
               );
             })}
           </View>
-
-          {/* Transformation Curved Arrow Connector from Before Box to After */}
-          <View style={styles.arrowConnectorWrap} pointerEvents="none">
-            <Svg width={22} height={26} viewBox="0 0 22 26" fill="none">
-              <Path
-                d="M 2 2 C 7 3, 11 9, 11 17"
-                stroke="#E11D48"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-              <Path
-                d="M 5.5 15 L 11 23 L 16.5 15"
-                stroke="#E11D48"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
         </View>
+      ) : null}
 
-        {/* Upload Your Photo(s) Card */}
-        <TouchableOpacity
-          style={[
-            styles.uploadCard,
-            hasAllUserFaces && styles.uploadCardActive,
-            (!hasAllUserFaces && hasAnyUserFace) && styles.uploadCardHalfActive,
-          ]}
-          onPress={handleUploadCardPress}
-          disabled={generating}
-          activeOpacity={0.8}
-        >
-          <View
-            style={[
-              styles.uploadIconBadge,
-              hasAllUserFaces && styles.uploadIconBadgeActive,
-              (!hasAllUserFaces && hasAnyUserFace) && styles.uploadIconBadgeHalfActive,
-            ]}
-          >
-            <MaterialCommunityIcons
-              name={
-                hasAllUserFaces
-                  ? 'check-decagram'
-                  : hasAnyUserFace
-                  ? 'account-plus'
-                  : isMulti
-                  ? 'account-multiple-plus-outline'
-                  : 'account-plus-outline'
-              }
-              size={fontScale(22)}
-              color={hasAllUserFaces ? '#16A34A' : hasAnyUserFace ? '#F59E0B' : '#EE1D24'}
-            />
-          </View>
-          <Text style={styles.uploadTitle} numberOfLines={1}>
-            {uploadTitle}
-          </Text>
-          <Text style={styles.uploadSubtitle} numberOfLines={1}>
-            {uploadSubtitle}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* After Result / Preview Media Card */}
-      <View style={styles.afterCard}>
-        <View style={styles.afterTopRow}>
-          <View style={styles.afterBadge}>
-            <Text style={styles.afterBadgeText}>{t('after')}</Text>
-          </View>
-
-          <View style={styles.mediaTypeBadge}>
-            <Ionicons
-              name={showVideoPlayer ? 'videocam' : 'image'}
-              size={fontScale(12)}
-              color="#EE1D24"
-              style={{ marginRight: wp(0.01) }}
-            />
-            <Text style={styles.mediaTypeBadgeText}>
-              {showVideoPlayer ? (t('media_video') || 'Video') : (t('media_image') || 'Image')}
-            </Text>
-          </View>
-        </View>
-
-        {/* Main Media Preview */}
-        <View style={styles.mediaContainer}>
-          {showVideoPlayer ? (
-            <View style={styles.mediaPreviewWrap}>
-              <AppVideo
-                source={{
-                  uri: resolveMediaUrl(
-                    generatedResult?.resultUrl || selectedTemplate.videoUrl
-                  ),
-                }}
-                style={styles.mainMedia}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay={isPlaying}
-                isLooping
-                isMuted={isMuted}
-                onReadyForDisplay={() => setResultMediaLoading(false)}
-                onLoad={() => setResultMediaLoading(false)}
-                onError={() => setResultMediaLoading(false)}
-              />
-
-              {/* Sound Toggle Button (Sound On / Sound Off) */}
-              <TouchableOpacity
-                onPress={() => setIsMuted((m) => !m)}
-                style={styles.soundBadgeContainer}
-                activeOpacity={0.8}
-              >
-                <Ionicons
-                  name={isMuted ? 'volume-mute' : 'volume-high'}
-                  size={fontScale(13)}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.soundBadgeText}>
-                  {isMuted ? t('sound_off') : t('sound_on')}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Tap anywhere on video to toggle play/pause */}
-              <TouchableOpacity
-                style={StyleSheet.absoluteFill}
-                onPress={() => setIsPlaying((p) => !p)}
-                activeOpacity={1}
-              />
-
-              {/* Play/Pause Button in the Mid of the Template */}
-              <View style={styles.playButtonOverlay} pointerEvents="box-none">
-                <TouchableOpacity
-                  style={[
-                    styles.playButtonCircle,
-                    isPlaying && styles.playButtonCirclePlaying,
-                  ]}
-                  onPress={() => setIsPlaying((p) => !p)}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={isPlaying ? 'pause' : 'play'}
-                    size={fontScale(22)}
-                    color="#FFFFFF"
-                    style={!isPlaying ? { marginLeft: wp(0.01) } : {}}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              {selectedTemplate?.durationSeconds ? (
-                <View style={styles.durationBadge} pointerEvents="none">
-                  <Text style={styles.durationText}>
-                    {`00:${String(selectedTemplate.durationSeconds).padStart(2, '0')}`}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : (
-            <Image
-              source={{
-                uri: resolveMediaUrl(
-                  generatedResult?.resultUrl ||
-                  selectedTemplate.thumbnailUrl ||
-                  selectedTemplate.videoUrl
-                ),
-              }}
-              style={styles.mainMedia}
-              resizeMode="cover"
-              onLoadStart={() => setResultMediaLoading(true)}
-              onLoadEnd={() => setResultMediaLoading(false)}
-              onError={() => setResultMediaLoading(false)}
-            />
-          )}
-
-          {/* Premium Animated AI Loading Screen for Generating, Buffering, or Photo Uploaded */}
-          {showLoadingOverlay && (
-            <View style={styles.loadingOverlayContainer}>
-              {/* Ambient Blurred Background (Prevents ugly black box) */}
-              <Image
-                source={{
-                  uri: resolveMediaUrl(
-                    userFaces[0] ||
-                    selectedTemplate.thumbnailUrl ||
-                    (selectedTemplate.mediaType === 'image' ? selectedTemplate.videoUrl : '')
-                  ),
-                }}
-                style={styles.loadingBlurredBackdrop}
-                blurRadius={20}
-                resizeMode="cover"
-              />
-              <View style={styles.loadingDimmerOverlay} />
-
-              {/* Glowing Status Pill */}
-              <View style={styles.loadingTopBadge}>
-                <MaterialCommunityIcons name="star-four-points" size={fontScale(10)} color="#F59E0B" />
-                <Text style={styles.loadingTopBadgeText}>
-                  {generating
-                    ? (t('ai_rendering_badge') || 'AI RENDERING')
-                    : isPhotoUploadedWaiting
-                    ? (t('ai_ready_badge') || 'AI READY')
-                    : (t('ai_rendering_badge') || 'AI RENDERING')}
-                </Text>
-              </View>
-
-              {/* Central Pulsing Emblem */}
-              <Animated.View
-                style={[
-                  styles.loadingPulseOuterRing,
-                  { transform: [{ scale: pulseAnim }] },
-                ]}
-              >
-                <View style={styles.loadingPulseInnerBadge}>
-                  <MaterialCommunityIcons
-                    name={isCurrentVideo ? 'movie-filter-outline' : 'image-filter-vintage'}
-                    size={fontScale(24)}
-                    color="#FFFFFF"
-                  />
-                </View>
-              </Animated.View>
-
-              {/* Spinner */}
-              <ActivityIndicator size="small" color="#F59E0B" style={styles.loadingSpinner} />
-
-              {/* Dynamic Stage Copy */}
-              <Text style={styles.loadingPrimaryTitle} numberOfLines={1}>
-                {generating
-                  ? (stageMessages[loadingStage] || stageMessages[0])
-                  : isPhotoUploadedWaiting
-                  ? (hasAllUserFaces ? (t('photo_uploaded_ready') || 'Photos Ready') : (t('add_second_photo') || 'Add 2nd Photo'))
-                  : (t('finalizing_ai_creation') || 'Finalizing AI Creation...')}
-              </Text>
-              <Text style={styles.loadingSecondarySubtitle} numberOfLines={2}>
-                {generating
-                  ? (t('please_wait_moment') || 'Please wait a moment (~15-30s)...')
-                  : isPhotoUploadedWaiting
-                  ? (hasAllUserFaces ? (t('tap_create_to_start') || 'Tap Create below to generate your AI magic') : (t('add_1_or_2_photos') || 'Add face photo to start'))
-                  : (t('preparing_media_preview') || 'Preparing high quality preview...')}
-              </Text>
-
-              {/* Glowing Animated Progress Bar */}
-              <View style={styles.loadingProgressTrack}>
-                <Animated.View style={[styles.loadingProgressFill, { width: progressWidth }]} />
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Info Row: Title & Credits */}
-        <View style={styles.cardInfoRow}>
-          <Text style={styles.templateTitle} numberOfLines={1}>
-            {cleanText(selectedTemplate.title)}
-          </Text>
-
-          <View style={styles.templateDetailsRight}>
-            <View style={styles.uploadCountRow}>
-              <Ionicons
-                name={requiredPhotosCount > 1 ? 'people' : 'person'}
-                size={fontScale(12)}
-                color="#EE1D24"
-                style={{ marginRight: wp(0.01) }}
-              />
-              <Text style={styles.uploadCountText}>
-                {cleanText(
-                  requiredPhotosCount > 1
-                    ? t('upload_2_photos')
-                    : t('upload_1_photo')
-                )}
-              </Text>
-            </View>
-            <Text style={styles.creditText}>
-              {cleanText(t('required_credit', { credit: selectedTemplate.creditsRequired || 25 }))}
-            </Text>
-          </View>
-        </View>
-
-        {/* Dynamic Action Button or Result Actions if generated */}
-        {generatedResult ? (
-          <View style={styles.resultActionsRow}>
-            <TouchableOpacity
-              style={[
-                styles.resultActionBtn,
-                styles.downloadBtn,
-                ((downloading || sharing || resultMediaLoading) && !downloading) && styles.resultActionBtnDisabled,
-              ]}
-              onPress={handleDownloadResult}
-              disabled={downloading || sharing || resultMediaLoading}
-              activeOpacity={0.85}
-            >
-              {downloading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="download-outline" size={fontScale(14)} color="#FFFFFF" />
-                  <Text style={styles.resultActionBtnText} numberOfLines={1} adjustsFontSizeToFit>
-                    {cleanText(t('download'), 'Download')}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.resultActionBtn,
-                styles.shareBtn,
-                ((downloading || sharing || resultMediaLoading) && !sharing) && styles.resultActionBtnDisabled,
-              ]}
-              onPress={handleShareResult}
-              disabled={downloading || sharing || resultMediaLoading}
-              activeOpacity={0.85}
-            >
-              {sharing ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="share-social-outline" size={fontScale(14)} color="#FFFFFF" />
-                  <Text style={styles.resultActionBtnText} numberOfLines={1} adjustsFontSizeToFit>
-                    {cleanText(t('share'), 'Share')}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.resultActionBtn,
-                styles.createAgainBtn,
-                resultMediaLoading && styles.resultActionBtnDisabled,
-              ]}
-              onPress={handleTriggerCreate}
-              disabled={generating || resultMediaLoading}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="refresh" size={fontScale(14)} color="#EE1D24" />
-              <Text style={styles.createAgainBtnText} numberOfLines={1} adjustsFontSizeToFit>
-                {cleanText(t('create_again'), 'Create Again')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
+      {/* Step 2: Generate Action OR Completed Result Actions */}
+      {generatedResult ? (
+        <View style={styles.resultActionsRow}>
           <TouchableOpacity
-            style={[styles.createButton, generating && styles.createButtonDisabled]}
+            style={[styles.resultActionBtn, styles.downloadBtn]}
+            onPress={handleDownloadResult}
+            disabled={downloading || sharing}
+            activeOpacity={0.85}
+          >
+            {downloading ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="download-outline" size={fontScale(16)} color="#FFFFFF" />
+                <Text style={styles.resultActionBtnText} numberOfLines={1} adjustsFontSizeToFit>
+                  {t('download')}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.resultActionBtn, styles.shareBtn]}
+            onPress={handleShareResult}
+            disabled={downloading || sharing}
+            activeOpacity={0.85}
+          >
+            {sharing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="share-social-outline" size={fontScale(16)} color="#FFFFFF" />
+                <Text style={styles.resultActionBtnText} numberOfLines={1} adjustsFontSizeToFit>
+                  {t('share')}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.resultActionBtn, styles.createAgainBtn]}
+            onPress={onRecreate || handleTriggerCreate}
+            disabled={generating}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="refresh" size={fontScale(15)} color={COLORS.maroon} />
+            <Text style={styles.createAgainBtnText} numberOfLines={1} adjustsFontSizeToFit>
+              {t('create_again', { defaultValue: 'Recreate' })}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.stepSection}>
+          <View style={styles.stepTitleWrap}>
+            <View style={[styles.stepNumberBadge, !hasAllUserFaces && { backgroundColor: '#CBD5E1' }]}>
+              <Text style={styles.stepNumberText}>2</Text>
+            </View>
+            <Text style={styles.stepTitleText}>
+              {t('ai_step_2_title', { defaultValue: 'Generate & download' })}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.createButton,
+              (!hasAllUserFaces || generating || selectedTemplate.isFallbackOnly) && styles.createButtonDisabled,
+            ]}
             onPress={handleTriggerCreate}
             disabled={generating}
             activeOpacity={0.88}
           >
             {generating ? (
               <>
-                <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: wp(0.02) }} />
-                <Text style={styles.createButtonText}>
-                  {t('generating_video') || (isCurrentVideo ? 'Generating AI Video...' : 'Generating AI Photo...')}
+                <ActivityIndicator size="small" color="#64748B" />
+                <Text style={[styles.createButtonText, styles.createButtonTextDisabled]}>
+                  {t('generating_video', { defaultValue: 'Generating...' })}
                 </Text>
               </>
             ) : (
               <>
                 <Ionicons
-                  name={isCurrentVideo ? 'videocam' : 'image'}
-                  size={fontScale(18)}
-                  color="#FFFFFF"
-                  style={{ marginRight: wp(0.015) }}
+                  name="flash"
+                  size={fontScale(17)}
+                  color={hasAllUserFaces && !selectedTemplate.isFallbackOnly ? '#FFFFFF' : '#64748B'}
                 />
-                <Text style={styles.createButtonText}>
+                <Text
+                  style={[
+                    styles.createButtonText,
+                    (!hasAllUserFaces || selectedTemplate.isFallbackOnly) && styles.createButtonTextDisabled,
+                  ]}
+                  numberOfLines={1}
+                >
                   {isCurrentVideo ? t('create_video') : t('create_image')}
+                  {creditsCost > 0 ? ` • ${creditsCost}` : ''}
                 </Text>
               </>
             )}
           </TouchableOpacity>
-        )}
-      </View>
+
+          {!hasAllUserFaces ? (
+            <Text style={styles.helperNote}>
+              {t('ai_clear_face_tip', { defaultValue: 'Tip: Use a clear, well-lit front-facing photo for the best result.' })}
+            </Text>
+          ) : null}
+        </View>
+      )}
+      <Modal
+        visible={fullscreenVisible}
+        transparent={false}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setFullscreenVisible(false)}
+      >
+        <View style={fullscreenStyles.container}>
+          {fullscreenVisible && showVideoPlayer ? (
+            <AppVideo
+              key={`ai_fullscreen_${previewUri}`}
+              source={{ uri: previewUri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={isPlaying}
+              isLooping={true}
+              isMuted={isMuted}
+            />
+          ) : fullscreenVisible ? (
+            <>
+              <Image
+                source={{ uri: previewUri || posterUri }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="contain"
+                onLoadStart={() => setFullscreenImageLoading(true)}
+                onLoadEnd={() => setFullscreenImageLoading(false)}
+                onError={() => setFullscreenImageLoading(false)}
+              />
+              {fullscreenImageLoading ? (
+                <View style={spinnerStyles.overlay} pointerEvents="none">
+                  <View style={spinnerStyles.badge}>
+                    <ActivityIndicator size="large" color="#FFFFFF" />
+                  </View>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
+          {/* Top Bar */}
+          <View style={[fullscreenStyles.topBar, { paddingTop: Math.max(insets.top, hp(0.016)) }]}>
+            <Text style={fullscreenStyles.title} numberOfLines={1}>
+              {localizedTitle}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setFullscreenVisible(false)}
+              style={fullscreenStyles.closeBtn}
+              activeOpacity={0.8}
+              accessibilityLabel={t('close', { defaultValue: 'Close' })}
+            >
+              <Ionicons name="close" size={fontScale(22)} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Bottom Video Controls */}
+          {showVideoPlayer ? (
+            <View
+              style={[
+                fullscreenStyles.bottomControls,
+                { paddingBottom: Math.max(insets.bottom, hp(0.02)) + hp(0.012) },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => setIsMuted((m) => !m)}
+                style={fullscreenStyles.controlBtn}
+                activeOpacity={0.8}
+                accessibilityLabel={isMuted ? t('sound_unmute') : t('sound_mute')}
+              >
+                <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={fontScale(20)} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setIsPlaying((p) => !p)}
+                style={fullscreenStyles.controlBtn}
+                activeOpacity={0.8}
+              >
+                <Ionicons name={isPlaying ? 'pause' : 'play'} size={fontScale(20)} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
+
+const fullscreenStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: wp(0.045),
+    paddingBottom: hp(0.012),
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    gap: wp(0.03),
+  },
+  title: {
+    flex: 1,
+    fontSize: fontScale(15),
+    fontFamily: FONTS.bold,
+    color: '#FFFFFF',
+  },
+  closeBtn: {
+    width: Math.round(hp(0.048)),
+    height: Math.round(hp(0.048)),
+    borderRadius: Math.round(hp(0.024)),
+    backgroundColor: 'rgba(17, 24, 39, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomControls: {
+    position: 'absolute',
+    bottom: 0,
+    right: wp(0.045),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: wp(0.03),
+  },
+  controlBtn: {
+    width: Math.round(hp(0.056)),
+    height: Math.round(hp(0.056)),
+    borderRadius: Math.round(hp(0.028)),
+    backgroundColor: 'rgba(17, 24, 39, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+const spinnerStyles = StyleSheet.create({
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 5,
+    elevation: 5,
+  },
+  badge: {
+    width: Math.round(hp(0.064)),
+    height: Math.round(hp(0.064)),
+    borderRadius: Math.round(hp(0.032)),
+    backgroundColor: 'rgba(17, 24, 39, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+});

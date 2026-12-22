@@ -185,6 +185,8 @@ function attachListeners() {
   listenersAttached = true;
 }
 
+let billingGeneration = 0;
+
 export async function ensurePlayBillingConnected() {
   if (Platform.OS !== 'android') {
     const err = new Error('Google Play Billing is only available on Android devices.');
@@ -198,16 +200,21 @@ export async function ensurePlayBillingConnected() {
   }
 
   if (!connectPromise) {
+    const gen = billingGeneration;
     connectPromise = (async () => {
       try {
         const ok = await ExpoIap.initConnection();
         if (!ok) {
           throw new Error('Could not connect to Google Play Billing.');
         }
+        if (gen !== billingGeneration) {
+          return false;
+        }
         attachListeners();
         connected = true;
         return true;
       } catch (err) {
+        connected = false;
         if (isMissingNativeIapError(err)) {
           const wrapped = new Error('Native Google Play Billing module is unavailable in this runtime.');
           wrapped.code = 'EXPO_GO_UNSUPPORTED';
@@ -226,14 +233,15 @@ export async function ensurePlayBillingConnected() {
 export async function initPlayBilling() {
   if (Platform.OS !== 'android') return false;
   try {
-    await ensurePlayBillingConnected();
-    return true;
-  } catch (_) {
+    return await ensurePlayBillingConnected();
+  } catch (err) {
+    console.warn('[PlayBilling] initPlayBilling warning:', err?.message || err);
     return false;
   }
 }
 
 export async function endPlayBilling() {
+  billingGeneration += 1;
   try {
     purchaseUpdateSub?.remove?.();
   } catch (_) {}
@@ -253,7 +261,7 @@ export async function endPlayBilling() {
 
 /**
  * Query Google Play for localized pricing and offer metadata.
- * Queries both 'in-app' and 'subs' gracefully so one-time products and subscriptions both resolve.
+ * Queries both 'in-app' and 'subs' gracefully and logs/surfaces connection errors instead of masking them as PRODUCT_NOT_FOUND.
  */
 export async function fetchPlayProducts(skus = [], preferredType = 'all') {
   const uniqueSkus = Array.from(new Set((skus || []).filter((s) => typeof s === 'string' && s.trim() !== '')));
@@ -261,13 +269,10 @@ export async function fetchPlayProducts(skus = [], preferredType = 'all') {
     return {};
   }
 
-  try {
-    await ensurePlayBillingConnected();
-  } catch (_) {
-    return {};
-  }
+  await ensurePlayBillingConnected();
 
   const found = {};
+  let lastError = null;
 
   if (preferredType === 'in-app' || preferredType === 'all') {
     try {
@@ -278,7 +283,13 @@ export async function fetchPlayProducts(skus = [], preferredType = 'all') {
           productCache.set(item.id, item);
         }
       }
-    } catch (_) {}
+    } catch (err) {
+      lastError = err;
+      console.warn('[PlayBilling] fetchProducts(in-app) error:', err?.message || err);
+      if (/disconnected|service.?unavailable/i.test(String(err?.message || err?.code || ''))) {
+        connected = false;
+      }
+    }
   }
 
   const missingForSubs =
@@ -297,7 +308,17 @@ export async function fetchPlayProducts(skus = [], preferredType = 'all') {
           productCache.set(item.id, item);
         }
       }
-    } catch (_) {}
+    } catch (err) {
+      lastError = err;
+      console.warn('[PlayBilling] fetchProducts(subs) error:', err?.message || err);
+      if (/disconnected|service.?unavailable/i.test(String(err?.message || err?.code || ''))) {
+        connected = false;
+      }
+    }
+  }
+
+  if (Object.keys(found).length === 0 && lastError) {
+    throw lastError;
   }
 
   return found;
@@ -560,10 +581,29 @@ export async function purchaseGooglePlayProduct({
     activeCheckout = null;
   }
 
+  // Wait for any in-flight recovery so getAvailablePurchases calls do not collide right after login
+  if (recoveryInFlight) {
+    try {
+      await recoveryInFlight;
+    } catch (_) {}
+  }
+
   // Ensure product details exist in cache / Play Store
   let product = getCachedPlayProduct(sku);
   if (!product) {
-    const fetchedMap = await fetchPlayProducts([sku], preferredType);
+    let fetchedMap = {};
+    try {
+      fetchedMap = await fetchPlayProducts([sku], preferredType);
+    } catch (fetchErr) {
+      // Retry once after resetting connection if Play Billing dropped
+      if (/disconnected|service.?unavailable/i.test(String(fetchErr?.message || fetchErr?.code || ''))) {
+        connected = false;
+        await ensurePlayBillingConnected();
+        fetchedMap = await fetchPlayProducts([sku], preferredType);
+      } else {
+        throw fetchErr;
+      }
+    }
     product = fetchedMap[sku] || null;
   }
 
@@ -574,17 +614,26 @@ export async function purchaseGooglePlayProduct({
   }
 
   const productType = product.type === 'subs' ? 'subs' : 'in-app';
+  const obfuscatedAccountId = userId ? String(userId).slice(0, 64) : undefined;
 
-  // Before launching billing sheet for a consumable or unacknowledged SKU, recover any stuck token
+  // Before launching billing sheet, try recovering any stuck token belonging to THIS account.
+  // Never let a token owned by another Starpix account on the same device block a first-time user from checking out!
   try {
     const existingPurchases = await ExpoIap.getAvailablePurchases({ includeSuspendedAndroid: false });
-    const stuckSameSku = (existingPurchases || []).find(
-      (p) =>
-        p?.productId === sku &&
-        p?.purchaseState === 'purchased' &&
-        p?.purchaseToken &&
-        ((productType === 'in-app' && isConsumable) || p?.isAcknowledgedAndroid !== true)
-    );
+    const stuckSameSku = (existingPurchases || []).find((p) => {
+      if (
+        p?.productId !== sku ||
+        p?.purchaseState !== 'purchased' ||
+        !p?.purchaseToken ||
+        !((productType === 'in-app' && isConsumable) || p?.isAcknowledgedAndroid !== true)
+      ) {
+        return false;
+      }
+      if (obfuscatedAccountId && p?.obfuscatedAccountIdAndroid && p.obfuscatedAccountIdAndroid !== obfuscatedAccountId) {
+        return false;
+      }
+      return true;
+    });
     if (stuckSameSku) {
       const googlePlay = buildGooglePlayVerificationPayload(stuckSameSku, productType);
       try {
@@ -599,15 +648,24 @@ export async function purchaseGooglePlayProduct({
         const stuckCode = stuckErr?.response?.data?.code || stuckErr?.code;
         if (stuckCode === 'PURCHASE_ALREADY_CONSUMED') {
           try {
-            await ExpoIap.finishTransaction({ purchase: stuckSameSku, isConsumable: true });
+            await ExpoIap.finishTransaction({
+              purchase: stuckSameSku,
+              isConsumable: productType === 'subs' ? false : isConsumable,
+            });
           } catch (_) {}
+        } else if (stuckCode === 'PURCHASE_TOKEN_ALREADY_CLAIMED') {
+          console.warn('[PlayBilling] Skipping stuck token claimed by another account; continuing to Play checkout.');
         } else {
           throw stuckErr;
         }
       }
     }
   } catch (precheckErr) {
-    if (precheckErr?.response || precheckErr?.code === 'GOOGLE_PLAY_NOT_CONFIGURED') {
+    const code = precheckErr?.response?.data?.code || precheckErr?.code;
+    if (code === 'GOOGLE_PLAY_NOT_CONFIGURED') {
+      throw precheckErr;
+    }
+    if (precheckErr?.response && code !== 'PURCHASE_TOKEN_ALREADY_CLAIMED') {
       throw precheckErr;
     }
   }
@@ -636,18 +694,24 @@ export async function purchaseGooglePlayProduct({
     };
 
     try {
-      const obfuscatedAccountId = userId ? String(userId).slice(0, 64) : undefined;
-
       if (productType === 'subs') {
-        const offerToken = product.subscriptionOffers?.[0]?.offerTokenAndroid || '';
+        const offers = Array.isArray(product.subscriptionOffers) ? product.subscriptionOffers : [];
+        const baseOffer =
+          offers.find((o) => !o?.offerId && o?.offerTokenAndroid) ||
+          offers.find((o) => Boolean(o?.offerTokenAndroid)) ||
+          null;
+        const offerToken = baseOffer?.offerTokenAndroid || '';
+        if (!offerToken) {
+          const offerErr = new Error('Subscription offer is not available on Google Play right now.');
+          offerErr.code = 'OFFER_TOKEN_MISSING';
+          throw offerErr;
+        }
         await ExpoIap.requestPurchase({
           request: {
             google: {
               skus: [sku],
               ...(obfuscatedAccountId ? { obfuscatedAccountId } : {}),
-              ...(offerToken
-                ? { subscriptionOffers: [{ sku, offerToken }] }
-                : {}),
+              subscriptionOffers: [{ sku, offerToken }],
             },
           },
           type: 'subs',
@@ -664,6 +728,9 @@ export async function purchaseGooglePlayProduct({
         });
       }
     } catch (reqErr) {
+      if (/disconnected|service.?unavailable/i.test(String(reqErr?.message || reqErr?.code || ''))) {
+        connected = false;
+      }
       if (activeCheckout) {
         clearTimeout(activeCheckout.timeoutId);
         activeCheckout = null;

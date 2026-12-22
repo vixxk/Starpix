@@ -55,7 +55,7 @@ function SettingItem({ icon, label, sublabel, badge, onPress, isLast = false, is
       </View>
       {badge ? (
         <View style={styles.creditItemBadge}>
-          <Ionicons name="sparkles" size={11} color="#D97706" style={{ marginRight: 4 }} />
+          <Ionicons name="diamond" size={11} color="#D97706" style={{ marginRight: 4 }} />
           <Text style={styles.creditItemBadgeText}>{badge}</Text>
         </View>
       ) : null}
@@ -231,7 +231,7 @@ export default function SettingsScreen() {
             onPress={() => router.push('/vip')}
           />
           <SettingItem
-            icon="sparkles-outline"
+            icon="diamond-outline"
             label={t('settings_buy_ai_credits') || 'Buy AI Credits'}
             onPress={() => router.push('/buy-credits')}
           />

@@ -36,6 +36,7 @@ import { useAuthStore } from '../src/store/useAuthStore';
 import { useCreationStore } from '../src/store/useCreationStore';
 import { resolveMediaUrl } from '../src/utils/media';
 import { uploadUserMedia } from '../src/utils/upload';
+import { checkHasActiveSubscription } from '../src/utils/subscription';
 import { hapticTap, hapticImpact } from '../src/utils/haptics';
 
 export default function EditProfileScreen() {
@@ -527,7 +528,7 @@ export default function EditProfileScreen() {
                       <View style={styles.removeBgBtnContent}>
                         <View style={[styles.removeBgIconBadge, isBgRemoved && styles.removeBgIconBadgeActive]}>
                           <Ionicons
-                            name={isBgRemoved ? 'checkmark' : 'sparkles'}
+                            name={isBgRemoved ? 'checkmark' : 'cut-outline'}
                             size={13}
                             color={isBgRemoved ? '#FFFFFF' : '#E11D48'}
                           />

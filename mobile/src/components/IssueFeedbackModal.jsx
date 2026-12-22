@@ -213,7 +213,7 @@ export default function IssueFeedbackModal({
                 >
                   <View style={styles.typeTabIconWrap}>
                     <Ionicons
-                      name="sparkles"
+                      name="chatbubble-ellipses-outline"
                       size={15}
                       color={submissionType === 'feedback' ? '#EE1D24' : '#64748B'}
                     />

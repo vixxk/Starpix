@@ -49,7 +49,8 @@ const getBaseUrl = () => {
 };
 
 const API_BASE_URL = getBaseUrl();
-if (__DEV__) {
+const IS_DEV = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+if (IS_DEV) {
   console.log(`[${BRAND.apiLogTag}] Connecting to backend at: ${API_BASE_URL}`);
 }
 

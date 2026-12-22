@@ -305,6 +305,7 @@ export default function DownloadPreviewModal({
                       shouldPlay={visible}
                       isLooping
                       isMuted
+                      showLoadingSpinner={false}
                     />
                   ) : (
                     <Image
@@ -406,7 +407,7 @@ export default function DownloadPreviewModal({
                 ]}
               >
                 <Ionicons name="download-outline" size={18} color={COLORS.white} />
-                <Text style={styles.fullscreenActionText}>{t('re_download')}</Text>
+                <Text style={styles.fullscreenActionText}>{t('download')}</Text>
               </View>
               {isDownloadBusy && (
                 <View style={styles.actionLoaderOverlay}>

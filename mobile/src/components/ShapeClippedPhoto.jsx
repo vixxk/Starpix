@@ -27,13 +27,22 @@ export default function ShapeClippedPhoto({
 }) {
   const [photoUri, setPhotoUri] = useState(uri);
   const [hasError, setHasError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     setPhotoUri(uri);
     setHasError(false);
+    setRetryCount(0);
   }, [uri]);
 
   const handleError = () => {
+    // Retry once on transient decode/network blip before showing placeholder
+    if (retryCount < 1 && uri) {
+      setTimeout(() => {
+        setRetryCount((c) => c + 1);
+      }, 400);
+      return;
+    }
     setHasError(true);
     setPhotoUri(null);
   };
@@ -139,7 +148,7 @@ export default function ShapeClippedPhoto({
         <G clipPath={`url(#${clipId})`}>
           {!hasError && photoUri ? (
             <SvgImage
-              key={photoUri}
+              key={`${photoUri}_r${retryCount}`}
               href={{ uri: photoUri }}
               width={w}
               height={h}

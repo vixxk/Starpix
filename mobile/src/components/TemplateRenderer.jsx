@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AppVideo, { ResizeMode } from './AppVideo';
 import { COLORS, FONTS } from '../constants/colors';
 import { resolveMediaUrl } from '../utils/media';
@@ -636,6 +637,7 @@ export default function TemplateRenderer({
                   shouldPlay={shouldPlay}
                   isLooping={shouldPlay}
                   isMuted
+                  showLoadingSpinner={false}
                 />
               </View>
             );

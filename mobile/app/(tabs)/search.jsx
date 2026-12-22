@@ -37,7 +37,15 @@ import { hapticTap, hapticImpact } from '../../src/utils/haptics';
 import * as Haptics from 'expo-haptics';
 import API from '../../src/utils/api';
 import { resolveMediaUrl } from '../../src/utils/media';
-import { uploadUserMedia } from '../../src/utils/upload';
+import { uploadUserMedia, resolveRemoteUserPhoto, getCachedUploadedPhoto } from '../../src/utils/upload';
+import {
+  findCachedLocalCreation,
+  downloadMediaToDevice,
+  saveLocalMediaToGallery,
+  requestPersonalizedRender,
+  shareLocalFile,
+  isVideoMediaUrl,
+} from '../../src/utils/templateDownload';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useCreationStore } from '../../src/store/useCreationStore';
 import { checkCanAccessTemplate } from '../../src/utils/subscription';
@@ -115,6 +123,34 @@ const SearchViewerMediaCard = React.memo(function SearchViewerMediaCard({
             borderRadius={wp(0.045)}
             style={{ backgroundColor: '#E2E8F0' }}
           />
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              justifyContent: 'center',
+              alignItems: 'center',
+              zIndex: 3,
+              elevation: 3,
+            }}
+            pointerEvents="none"
+          >
+            <View
+              style={{
+                width: Math.round(hp(0.064)),
+                height: Math.round(hp(0.064)),
+                borderRadius: Math.round(hp(0.032)),
+                backgroundColor: 'rgba(17, 24, 39, 0.5)',
+                justifyContent: 'center',
+                alignItems: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              <ActivityIndicator size="large" color="#FFFFFF" />
+            </View>
+          </View>
         </View>
       ) : null}
 
@@ -167,7 +203,9 @@ export default function SearchScreen() {
 
   const displayName = user?.name || user?.fullName || storeUserNameText || 'User';
   const hasValidUserPhoto = Boolean(user?.profilePhoto && user.profilePhoto.trim() !== '');
-  const displayPhoto = user ? (hasValidUserPhoto ? user.profilePhoto.trim() : null) : (storeUserPhotoUri || null);
+  const displayPhoto = (storeUserPhotoUri && storeUserPhotoUri.trim() !== '')
+    ? storeUserPhotoUri.trim()
+    : (hasValidUserPhoto ? user.profilePhoto.trim() : null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -402,78 +440,69 @@ export default function SearchScreen() {
     try {
       const targetFooter = withPersonalization ? activeFooter : null;
       const footerPayload = targetFooter || 'none';
+      const targetFrame = withPersonalization ? (selectedFooterId || 'none') : 'none';
       const targetDisplayName = withPersonalization ? (displayName || 'User') : '';
-      let remoteUserPhoto = withPersonalization ? displayPhoto : null;
+      const hasPersonalization = withPersonalization && (Boolean(targetDisplayName) || Boolean(displayPhoto) || targetFrame !== 'none');
+      const remoteUserPhoto = hasPersonalization
+        ? await resolveRemoteUserPhoto(displayPhoto, null, 'user-creations')
+        : null;
 
-      // Fast-Path: Check if already downloaded on device
-      const existingDownloaded = (useCreationStore.getState().downloadedCreations || []).find((c) =>
-        (c.templateId === selectedTemplate.id || c.id === selectedTemplate.id) &&
-        Boolean(c.localUri) &&
-        (!withPersonalization || (
-          (c.userNameText || '') === (targetDisplayName || '') &&
-          (c.selectedFrame || 'none') === (selectedFooterId || 'none')
-        ))
-      );
+      const cachedLocalUri = await findCachedLocalCreation({
+        templateId: selectedTemplate.id,
+        withPersonalization: hasPersonalization,
+        userNameText: targetDisplayName,
+        selectedFrame: targetFrame,
+        userPhotoUri: remoteUserPhoto || displayPhoto || '',
+      });
 
-      if (existingDownloaded?.localUri) {
+      if (cachedLocalUri) {
+        await saveLocalMediaToGallery(cachedLocalUri);
+        if (selectedTemplate.id) {
+          API.post(`/templates/${selectedTemplate.id}/use`, { action: 'download' }).catch(() => {});
+        }
+        showToast(t('download_saved_msg') || 'Template saved successfully!');
+        return;
+      }
+
+      let downloadUrl =
+        selectedTemplate.rawTemplate?.mainMedia ||
+        selectedTemplate.mediaUrl ||
+        selectedTemplate.contentUrl ||
+        selectedTemplate.posterUrl;
+      let isVideo = selectedTemplate.mediaType === 'video' || isVideoMediaUrl(downloadUrl);
+      let photoMissing = false;
+
+      if (hasPersonalization && selectedTemplate.id) {
         try {
-          const fileInfo = await FileSystem.getInfoAsync(existingDownloaded.localUri);
-          if (fileInfo.exists && fileInfo.size > 0) {
-            try {
-              const { status } = await MediaLibrary.requestPermissionsAsync(true);
-              if (status === 'granted') {
-                await MediaLibrary.createAssetAsync(existingDownloaded.localUri);
-              }
-            } catch (e) {}
-
-            if (selectedTemplate.id) {
-              API.post(`/templates/${selectedTemplate.id}/use`, { action: 'download' }).catch(() => {});
-            }
-            showToast(t('download_saved_msg') || 'Template saved successfully!');
-            return;
-          }
-        } catch (checkErr) {}
-      }
-
-      let downloadUrl = selectedTemplate.mediaUrl || selectedTemplate.contentUrl || selectedTemplate.posterUrl;
-      let isVideo = selectedTemplate.mediaType === 'video';
-
-      // Save via Creations API
-      try {
-        const res = await API.post(`/creations/${selectedTemplate.id}/download`, {
-          userNameText: withPersonalization ? displayName : '',
-          userPhotoUri: remoteUserPhoto,
-          selectedFooter: footerPayload,
-          withPersonalization,
-          customizationState: {
-            userNameText: withPersonalization ? displayName : '',
+          const res = await API.post(`/creations/${selectedTemplate.id}/download`, {
+            userNameText: targetDisplayName,
             userPhotoUri: remoteUserPhoto,
-            selectedFrame: withPersonalization ? selectedFooterId : 'none',
+            removeUserPhoto: !remoteUserPhoto,
             selectedFooter: footerPayload,
-          },
-        }, { timeout: 120000 });
-        if (res.data?.data?.downloadUrl) {
-          downloadUrl = res.data.data.downloadUrl;
-          if (typeof res.data.data.isVideo === 'boolean') isVideo = res.data.data.isVideo;
+            withPersonalization: true,
+            customizationState: {
+              withPersonalization: true,
+              userNameText: targetDisplayName,
+              userPhotoUri: remoteUserPhoto,
+              selectedFrame: targetFrame,
+              footers: selectedTemplate.footers || [],
+              canvasConfig: selectedTemplate.canvasConfig || null,
+              selectedFooter: footerPayload,
+            },
+          }, { timeout: 120000 });
+          if (res.data?.data?.downloadUrl) {
+            downloadUrl = res.data.data.downloadUrl;
+            if (typeof res.data.data.isVideo === 'boolean') isVideo = res.data.data.isVideo;
+            if (res.data.data.photoMissing) photoMissing = true;
+          }
+        } catch (errApi) {
+          console.warn('Search personalized download notice:', errApi?.message);
         }
-      } catch (errApi) {}
-
-      // Download file locally & save to gallery
-      const ext = isVideo ? 'mp4' : 'jpg';
-      let targetUri = downloadUrl;
-      if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
-        const downloadSourceUrl = resolveMediaUrl(downloadUrl);
-        const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
-        targetUri = dl.uri;
       }
 
-      try {
-        const { status } = await MediaLibrary.requestPermissionsAsync(true);
-        if (status === 'granted') {
-          await MediaLibrary.createAssetAsync(targetUri);
-        }
-      } catch (e) {}
+      const ext = isVideo ? 'mp4' : 'jpg';
+      const targetUri = await downloadMediaToDevice(downloadUrl, ext, hasPersonalization ? 'sp' : 'sclean');
+      await saveLocalMediaToGallery(targetUri);
 
       useCreationStore.getState().addDownloadedCreation({
         id: `search_${Date.now()}`,
@@ -484,17 +513,30 @@ export default function SearchScreen() {
         image: downloadUrl,
         mediaUrl: downloadUrl,
         mediaType: isVideo ? 'video' : 'image',
-        userNameText: withPersonalization ? displayName : '',
+        withPersonalization: hasPersonalization,
+        selectedFrame: targetFrame,
+        userNameText: targetDisplayName,
         userPhotoUri: remoteUserPhoto,
         selectedFooter: targetFooter,
+        footers: selectedTemplate.footers || [],
+        canvasConfig: selectedTemplate.canvasConfig || null,
+        activeTemplate: selectedTemplate.rawTemplate || selectedTemplate,
         createdAt: new Date().toISOString(),
         downloadedAt: new Date().toISOString(),
       });
 
-      showToast(t('download_saved_msg') || 'Template saved successfully!');
+      if (selectedTemplate.id) {
+        API.post(`/templates/${selectedTemplate.id}/use`, { action: 'download' }).catch(() => {});
+      }
+
+      showToast(
+        photoMissing
+          ? t('photo_missing_warning', { defaultValue: 'Saved — photo could not be loaded, please re-upload in Profile.' })
+          : (t('download_saved_msg') || 'Template saved successfully!')
+      );
     } catch (err) {
       console.warn('Search download error:', err);
-      showToast(t('download_saved_msg') || 'Template saved to library!');
+      showToast(t('download_failed_msg', { defaultValue: 'Could not download right now. Please retry.' }));
     }
   };
 
@@ -503,69 +545,72 @@ export default function SearchScreen() {
     try {
       const targetFooter = withPersonalization ? activeFooter : null;
       const footerPayload = targetFooter || 'none';
+      const targetFrame = withPersonalization ? (selectedFooterId || 'none') : 'none';
       const targetDisplayName = withPersonalization ? (displayName || 'User') : '';
-      let remoteUserPhoto = withPersonalization ? displayPhoto : null;
+      const hasPersonalization = withPersonalization && (Boolean(targetDisplayName) || Boolean(displayPhoto) || targetFrame !== 'none');
 
-      let downloadUrl = selectedTemplate.mediaUrl || selectedTemplate.contentUrl || selectedTemplate.posterUrl;
-      let isVideo = selectedTemplate.mediaType === 'video';
+      let downloadUrl =
+        selectedTemplate.rawTemplate?.mainMedia ||
+        selectedTemplate.mediaUrl ||
+        selectedTemplate.contentUrl ||
+        selectedTemplate.posterUrl;
+      let isVideo = selectedTemplate.mediaType === 'video' || isVideoMediaUrl(downloadUrl);
 
-      // Fast-Path: Check if already downloaded on device
-      const existingDownloaded = (useCreationStore.getState().downloadedCreations || []).find((c) =>
-        (c.templateId === selectedTemplate.id || c.id === selectedTemplate.id) &&
-        Boolean(c.localUri) &&
-        (!withPersonalization || (
-          (c.userNameText || '') === (targetDisplayName || '') &&
-          (c.selectedFrame || 'none') === (selectedFooterId || 'none')
-        ))
-      );
+      // 1. Check local cache FIRST before any upload network round-trip
+      const knownRemotePhoto = hasPersonalization ? getCachedUploadedPhoto(displayPhoto, 'user-creations') : null;
+      const cachedLocalUri = await findCachedLocalCreation({
+        templateId: selectedTemplate.id,
+        withPersonalization: hasPersonalization,
+        userNameText: targetDisplayName,
+        selectedFrame: targetFrame,
+        userPhotoUri: knownRemotePhoto || displayPhoto || '',
+        alternatePhotoUri: displayPhoto || '',
+      });
 
-      if (existingDownloaded?.localUri) {
-        try {
-          const fileInfo = await FileSystem.getInfoAsync(existingDownloaded.localUri);
-          if (fileInfo.exists && fileInfo.size > 0) {
-            const ext = isVideo ? 'mp4' : 'jpg';
-            if (await Sharing.isAvailableAsync()) {
-              await Sharing.shareAsync(existingDownloaded.localUri, {
-                mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
-                dialogTitle: t('share_status') || 'Share Status',
-              });
-            }
-            if (selectedTemplate.id) {
-              API.post(`/templates/${selectedTemplate.id}/use`, { action: 'share' }).catch(() => {});
-            }
-            return;
-          }
-        } catch (checkErr) {}
+      if (cachedLocalUri) {
+        if (selectedTemplate.id) {
+          API.post(`/templates/${selectedTemplate.id}/use`, { action: 'share' }).catch(() => {});
+        }
+        await shareLocalFile(cachedLocalUri, {
+          mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
+          dialogTitle: t('share_status') || 'Share Status',
+        });
+        return;
       }
 
-      try {
-        const res = await API.post(`/creations/${selectedTemplate.id}/download`, {
-          userNameText: targetDisplayName,
-          userPhotoUri: remoteUserPhoto,
-          selectedFooter: footerPayload,
-          withPersonalization,
-          customizationState: {
+      // 2. Reuse in-flight modal prefetch render + download
+      const remoteUserPhoto = hasPersonalization
+        ? (knownRemotePhoto || await resolveRemoteUserPhoto(displayPhoto, null, 'user-creations'))
+        : null;
+
+      if (hasPersonalization && selectedTemplate.id) {
+        try {
+          const rendered = await requestPersonalizedRender({
+            templateId: selectedTemplate.id,
             userNameText: targetDisplayName,
             userPhotoUri: remoteUserPhoto,
-            selectedFrame: withPersonalization ? selectedFooterId : 'none',
             selectedFooter: footerPayload,
-          },
-        }, { timeout: 120000 });
-        if (res.data?.data?.downloadUrl) {
-          downloadUrl = res.data.data.downloadUrl;
-          if (typeof res.data.data.isVideo === 'boolean') isVideo = res.data.data.isVideo;
+            selectedFrame: targetFrame,
+            footers: selectedTemplate.footers || [],
+            canvasConfig: selectedTemplate.canvasConfig || null,
+            fallbackUrl: downloadUrl,
+            fallbackIsVideo: isVideo,
+          });
+          if (rendered?.downloadUrl) {
+            downloadUrl = rendered.downloadUrl;
+            isVideo = Boolean(rendered.isVideo);
+          }
+        } catch (errApi) {
+          console.warn('Search personalized share notice:', errApi?.message);
         }
-      } catch (errApi) {}
-
-      const ext = isVideo ? 'mp4' : 'jpg';
-      let targetUri = downloadUrl;
-      if (downloadUrl && downloadUrl.startsWith('http')) {
-        const fileUri = `${FileSystem.documentDirectory}${BRAND.filePrefix}${Date.now()}.${ext}`;
-        const downloadSourceUrl = resolveMediaUrl(downloadUrl);
-        const dl = await FileSystem.downloadAsync(downloadSourceUrl, fileUri);
-        targetUri = dl.uri;
       }
 
+      const ext = isVideo ? 'mp4' : 'jpg';
+      const targetUri = await downloadMediaToDevice(downloadUrl, ext, hasPersonalization ? 'p' : 'clean');
+
+      if (selectedTemplate.id) {
+        API.post(`/templates/${selectedTemplate.id}/use`, { action: 'share' }).catch(() => {});
+      }
       useCreationStore.getState().addDownloadedCreation({
         id: `search_${Date.now()}`,
         templateId: selectedTemplate.id,
@@ -575,25 +620,25 @@ export default function SearchScreen() {
         image: downloadUrl,
         mediaUrl: downloadUrl,
         mediaType: isVideo ? 'video' : 'image',
+        withPersonalization: hasPersonalization,
+        selectedFrame: targetFrame,
         userNameText: targetDisplayName,
         userPhotoUri: remoteUserPhoto,
         selectedFooter: targetFooter,
+        footers: selectedTemplate.footers || [],
+        canvasConfig: selectedTemplate.canvasConfig || null,
+        activeTemplate: selectedTemplate.rawTemplate || selectedTemplate,
         createdAt: new Date().toISOString(),
         downloadedAt: new Date().toISOString(),
       });
 
-      if (selectedTemplate.id) {
-        API.post(`/templates/${selectedTemplate.id}/use`, { action: 'share' }).catch(() => {});
-      }
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(targetUri, {
-          mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
-          dialogTitle: t('share_status') || 'Share Status',
-        });
-      }
+      await shareLocalFile(targetUri, {
+        mimeType: isVideo ? 'video/mp4' : 'image/jpeg',
+        dialogTitle: t('share_status') || 'Share Status',
+      });
     } catch (err) {
       console.warn('Search share error:', err);
+      showToast(t('download_failed_msg', { defaultValue: 'Could not share right now.' }));
     }
   };
 
@@ -951,6 +996,7 @@ export default function SearchScreen() {
                               shouldPlay={isViewerPlaying}
                               isLooping
                               isMuted
+                              showLoadingSpinner={false}
                             />
                           ) : (
                             <Image

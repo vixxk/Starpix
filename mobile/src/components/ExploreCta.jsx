@@ -22,7 +22,7 @@ export default function ExploreCta({ onPress, style }) {
       contentStyle={styles.content}
     >
       <View style={styles.iconWrap}>
-        <Ionicons name="sparkles" size={22} color={COLORS.white} />
+        <Ionicons name="compass-outline" size={22} color={COLORS.white} />
       </View>
       <View style={styles.textWrap}>
         <Text style={styles.title} numberOfLines={1}>

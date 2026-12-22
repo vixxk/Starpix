@@ -129,7 +129,7 @@ export default function DownloadCard({
                   <>
                     <Ionicons name="download-outline" size={14} color={COLORS.white} />
                     <Text style={styles.actionTextPrimary} numberOfLines={1}>
-                      {t('re_download')}
+                      {t('download')}
                     </Text>
                   </>
                 )}

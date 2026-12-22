@@ -28,6 +28,7 @@ import { useAuthStore } from '../../src/store/useAuthStore';
 import { useTranslation } from 'react-i18next';
 import { hapticTap } from '../../src/utils/haptics';
 import API, { getPublicWebUrl } from '../../src/utils/api';
+import { uploadUserMedia } from '../../src/utils/upload';
 
 export default function SignupScreen() {
   const { t } = useTranslation();
@@ -66,29 +67,32 @@ export default function SignupScreen() {
 
   useEffect(() => {
     if (clearError) clearError();
+    if (Platform.OS === 'android') {
+      ImagePicker.getPendingResultAsync?.()
+        .then((results) => {
+          const res = Array.isArray(results) ? results[0] : results;
+          if (res && !res.canceled && res.assets?.[0]?.uri) {
+            const uri = res.assets[0].uri;
+            setProfilePhotoUri(uri);
+            uploadPhoto(uri);
+          }
+        })
+        .catch(() => {});
+    }
   }, [clearError]);
 
   const uploadPhoto = async (uri) => {
     setIsUploadingPhoto(true);
     try {
-      const formData = new FormData();
-      const filename = uri.split('/').pop() || 'profile.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : 'image/jpeg';
-      formData.append('file', {
-        uri,
-        name: filename,
-        type,
-      });
-      formData.append('folder', 'user-profiles');
-      const res = await API.post('/uploads', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      if (res.data?.data?.url) {
-        setUploadedPhotoUrl(res.data.data.url);
+      const uploadedUrl = await uploadUserMedia(uri, 'user-profiles');
+      if (uploadedUrl && /^https?:\/\//i.test(uploadedUrl)) {
+        setUploadedPhotoUrl(uploadedUrl);
+      } else {
+        setAlertMessage(t('failed_pick_image') || 'Failed to upload photo. Please try again.');
       }
     } catch (err) {
-      console.warn('Background avatar upload in signup:', err);
+      console.warn('Background avatar upload in signup:', err?.message || err);
+      setAlertMessage(t('failed_pick_image') || 'Photo upload failed. Please try again.');
     } finally {
       setIsUploadingPhoto(false);
     }
@@ -97,6 +101,7 @@ export default function SignupScreen() {
   const handleTakePhoto = async () => {
     setShowPhotoModal(false);
     hapticTap();
+    await new Promise((resolve) => setTimeout(resolve, Platform.OS === 'ios' ? 400 : 280));
     try {
       const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
       if (!permissionResult.granted) {
@@ -105,6 +110,8 @@ export default function SignupScreen() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        cameraType: ImagePicker.CameraType?.front ?? 'front',
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.85,
@@ -124,6 +131,7 @@ export default function SignupScreen() {
   const handleChooseFromGallery = async () => {
     setShowPhotoModal(false);
     hapticTap();
+    await new Promise((resolve) => setTimeout(resolve, Platform.OS === 'ios' ? 400 : 280));
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
@@ -198,7 +206,7 @@ export default function SignupScreen() {
           countryCode: selectedCountry.dialCode,
           name: name.trim(),
           email: email.trim(),
-          profilePhoto: uploadedPhotoUrl || profilePhotoUri || '',
+          profilePhoto: uploadedPhotoUrl || '',
           isNewUser: 'true',
         },
       });

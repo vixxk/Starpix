@@ -27,7 +27,7 @@ export const DEFAULT_PLANS = [
   {
     id: '30days',
     name: '30 Days Access',
-    price: 119,
+    price: 99,
     durationDays: 30,
     periodKey: 'sub_plan_30_days',
     ctaKey: 'sub_cta_30_days',
@@ -68,6 +68,6 @@ export const DEFAULT_CHECKLIST = [
   { id: 'trending_viral', text: 'Trending & Viral Designs', textKey: 'sub_feat_trending_viral', iconType: 'trending' },
   { id: 'personalization', text: 'Name & Photo Personalization', textKey: 'sub_feat_name_photo', iconType: 'person' },
   { id: 'download_share', text: 'HD Download & Fast Share', textKey: 'sub_feat_download_share', iconType: 'download' },
-  { id: 'new_content', text: 'Daily New Content Added', textKey: 'sub_feat_new_content', iconType: 'sparkles' },
+  { id: 'new_content', text: 'Daily New Content Added', textKey: 'sub_feat_new_content', iconType: 'flash' },
 ];
 

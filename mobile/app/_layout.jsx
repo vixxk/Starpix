@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
-import { Stack, usePathname, useRouter } from 'expo-router';
+import { View, ActivityIndicator, Text } from 'react-native';
+import { Stack, usePathname, useRouter, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
@@ -16,32 +16,41 @@ import { useAuthStore } from '../src/store/useAuthStore';
 import { hydrateDownloadedCreations } from '../src/store/useCreationStore';
 import { checkHasActiveSubscription } from '../src/utils/subscription';
 import { initPlayBilling, endPlayBilling, recoverUnfinishedPurchases } from '../src/services/playBilling';
-import { BRUTAL } from '../src/constants/colors';
+import AppErrorBoundary from '../src/components/AppErrorBoundary';
+import { BRUTAL, COLORS } from '../src/constants/colors';
 import * as SplashScreen from 'expo-splash-screen';
 import { setAudioModeAsync } from 'expo-audio';
 import '../src/i18n';
 
-// Configure audio playback across the app (enable sound even in iOS/Android silent mode)
 try {
   setAudioModeAsync({
     playsInSilentMode: true,
   }).catch(() => {});
 } catch (e) {}
 
-// Immediately dismiss native splash screen so app opens with zero delay
 try {
   SplashScreen.hideAsync().catch(() => {});
 } catch (e) {}
 
+function LoadingScreen() {
+  return (
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+      <ActivityIndicator size="large" color={COLORS.primary} />
+      <Text style={{ color: COLORS.inkMuted, fontSize: 13 }}>Loading...</Text>
+    </View>
+  );
+}
+
 /**
  * Central auth guard for every route.
- *
- * - If user is not signed in, redirect to the sign in page.
- * - If user is signed in but has no active subscription, redirect to the subscription (VIP) paywall page.
- * - If user has an active subscription, allow access to main app routes.
+ * - Unsigned users go to login.
+ * - Newly signed-up users on /edit-profile?isFirstTime=true (or users without a profile photo yet) can capture their selfie before hitting /vip.
+ * - Authenticated users without active subscription are directed to /vip.
  */
 function AuthGate({ children }) {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const pathname = typeof rawPathname === 'string' ? rawPathname : '';
+  const searchParams = useGlobalSearchParams();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const isLoading = useAuthStore((state) => state.isLoading);
@@ -61,6 +70,10 @@ function AuthGate({ children }) {
     pathname.startsWith('/vip') ||
     pathname.includes('vip');
 
+  const isOnboardingProfileRoute =
+    (pathname === '/edit-profile' || pathname.startsWith('/edit-profile')) &&
+    (searchParams?.isFirstTime === 'true' || !user?.profilePhoto);
+
   const hasActiveSub = checkHasActiveSubscription(user);
 
   useEffect(() => {
@@ -73,26 +86,21 @@ function AuthGate({ children }) {
       return;
     }
 
-    // Authenticated user with no active subscription must remain on VIP paywall
     if (!hasActiveSub) {
-      if (!isSubscriptionRoute) {
+      if (!isSubscriptionRoute && !isOnboardingProfileRoute) {
         router.replace('/vip');
       }
-    } else {
-      // Authenticated user with active subscription:
-      if (isAuthRoute) {
-        router.replace('/(tabs)');
-      }
+    } else if (isAuthRoute) {
+      router.replace('/(tabs)');
     }
-  }, [isLoading, isAuthRoute, isSubscriptionRoute, hasActiveSub, user, pathname, router]);
+  }, [isLoading, isAuthRoute, isSubscriptionRoute, isOnboardingProfileRoute, hasActiveSub, user, pathname, router]);
 
   if (isLoading || (!user && !isAuthRoute)) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <LoadingScreen />;
   }
 
-  // Prevent flash of any main app page when logged in without active subscription
-  if (user && !hasActiveSub && !isSubscriptionRoute) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+  if (user && !hasActiveSub && !isSubscriptionRoute && !isOnboardingProfileRoute) {
+    return <LoadingScreen />;
   }
 
   return children;
@@ -104,7 +112,7 @@ export default function RootLayout() {
   const token = useAuthStore((state) => state.token);
   const hasActiveSub = checkHasActiveSubscription(user);
 
-  useFonts({
+  const [, fontError] = useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,
@@ -113,6 +121,12 @@ export default function RootLayout() {
     Poppins_900Black,
     Anton_400Regular,
   });
+
+  useEffect(() => {
+    if (fontError) {
+      console.warn('[Fonts] Font load warning:', fontError?.message);
+    }
+  }, [fontError]);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -131,32 +145,35 @@ export default function RootLayout() {
   }, [token]);
 
   return (
-    <AuthGate>
-      <React.Fragment>
-        <StatusBar style="dark" backgroundColor={BRUTAL.bone} />
-        <Stack
-          initialRouteName={user && hasActiveSub ? '(tabs)' : (user ? 'vip' : '(auth)')}
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: BRUTAL.bone },
-            animation: 'slide_from_right',
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="ai-video" options={{ headerShown: false }} />
-          <Stack.Screen name="template/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="preview/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="campaign/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="settings" options={{ headerShown: false }} />
-          <Stack.Screen name="feedback" options={{ headerShown: false }} />
-          <Stack.Screen name="contact" options={{ headerShown: false }} />
-          <Stack.Screen name="my-reports" options={{ headerShown: false }} />
-          <Stack.Screen name="buy-credits" options={{ headerShown: false }} />
-          <Stack.Screen name="transaction-history" options={{ headerShown: false }} />
-          <Stack.Screen name="vip" options={{ headerShown: false }} />
-        </Stack>
-      </React.Fragment>
-    </AuthGate>
+    <AppErrorBoundary>
+      <AuthGate>
+        <React.Fragment>
+          <StatusBar style="dark" backgroundColor={BRUTAL.bone} />
+          <Stack
+            initialRouteName={user && hasActiveSub ? '(tabs)' : (user ? 'vip' : '(auth)')}
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: BRUTAL.bone },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="ai-video" options={{ headerShown: false }} />
+            <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
+            <Stack.Screen name="template/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="preview/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="campaign/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="settings" options={{ headerShown: false }} />
+            <Stack.Screen name="feedback" options={{ headerShown: false }} />
+            <Stack.Screen name="contact" options={{ headerShown: false }} />
+            <Stack.Screen name="my-reports" options={{ headerShown: false }} />
+            <Stack.Screen name="buy-credits" options={{ headerShown: false }} />
+            <Stack.Screen name="transaction-history" options={{ headerShown: false }} />
+            <Stack.Screen name="vip" options={{ headerShown: false }} />
+          </Stack>
+        </React.Fragment>
+      </AuthGate>
+    </AppErrorBoundary>
   );
 }

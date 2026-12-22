@@ -145,12 +145,28 @@ export async function removeBackground(sourceUri) {
 
       let parsedData = null;
 
-      // If we have a local file path, upload via multipart
+      // If we have a local file path, upload via multipart with explicit mimeType & Authorization
       if (localInputPath) {
+        const cleanLower = String(localInputPath).split('?')[0].toLowerCase();
+        const mimeType = cleanLower.endsWith('.png')
+          ? 'image/png'
+          : cleanLower.endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+        const headers = {};
+        try {
+          const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+          const { getStorageItemWithFallback } = require('../constants/brand');
+          const token = await getStorageItemWithFallback(AsyncStorage, 'user_token');
+          if (token) headers.Authorization = `Bearer ${token}`;
+        } catch (_) {}
+
         const uploadResult = await FileSystem.uploadAsync(endpoint, localInputPath, {
           fieldName: 'file',
           httpMethod: 'POST',
           uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+          mimeType,
+          headers,
         });
 
         if (uploadResult.status === 200 && uploadResult.body) {

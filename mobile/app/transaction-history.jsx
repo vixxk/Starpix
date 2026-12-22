@@ -133,7 +133,7 @@ const TransactionItem = React.memo(function TransactionItem({
         ]}
       >
         <Ionicons
-          name={isCredit ? 'arrow-down-circle' : 'sparkles'}
+          name={isCredit ? 'arrow-down-circle' : 'diamond'}
           size={20}
           color={isCredit ? '#16A34A' : '#E11D48'}
         />
@@ -187,7 +187,7 @@ export default function TransactionHistoryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [transactions, setTransactions] = useState([]);
   const [summary, setSummary] = useState({
-    currentBalance: user?.credits !== undefined ? user.credits : 240,
+    currentBalance: user?.credits ?? 0,
     totalBought: 0,
     totalSpent: 0,
   });
@@ -197,7 +197,7 @@ export default function TransactionHistoryScreen() {
       const res = await API.get('/payments/credit-transactions');
       if (res.data?.success && res.data?.data) {
         setTransactions(res.data.data.transactions || []);
-        const currentCredits = useAuthStore.getState().user?.credits ?? 240;
+        const currentCredits = useAuthStore.getState().user?.credits ?? 0;
         setSummary({
           currentBalance: res.data.data.currentBalance ?? currentCredits,
           totalBought: res.data.data.totalBought || 0,
@@ -272,7 +272,7 @@ export default function TransactionHistoryScreen() {
               </Text>
               <View style={styles.balanceRow}>
                 <View style={styles.coinIconWrap}>
-                  <Ionicons name="sparkles" size={17} color="#D97706" />
+                  <Ionicons name="diamond" size={17} color="#D97706" />
                 </View>
                 <Text style={styles.balanceNumber}>
                   {user?.credits !== undefined ? user.credits : summary.currentBalance}

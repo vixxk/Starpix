@@ -5,6 +5,11 @@ import { STORAGE_KEYS, getStorageItemWithFallback, removeStorageItemBoth } from 
 const DOWNLOADS_KEY = STORAGE_KEYS.DOWNLOADED_CREATIONS;
 const DEFAULT_PHOTO_KEY = STORAGE_KEYS.DEFAULT_USER_PHOTO;
 const DEFAULT_NAME_KEY = STORAGE_KEYS.DEFAULT_USER_NAME;
+const ACTIVE_AI_JOBS_KEY = `${STORAGE_KEYS.DOWNLOADED_CREATIONS}_active_ai_jobs`;
+
+const persistActiveAiJobs = (jobs) => {
+  AsyncStorage.setItem(ACTIVE_AI_JOBS_KEY, JSON.stringify(jobs || [])).catch(() => {});
+};
 
 // Fire-and-forget persistence for the downloaded creations list.
 const persistDownloads = (creations) => {
@@ -48,12 +53,26 @@ export const hydrateDownloadedCreations = async () => {
           } catch (_) {}
         }
 
+        let restoredJobs = [];
+        try {
+          const jobsRaw = await AsyncStorage.getItem(ACTIVE_AI_JOBS_KEY);
+          if (jobsRaw) {
+            const parsedJobs = JSON.parse(jobsRaw);
+            if (Array.isArray(parsedJobs)) {
+              // Drop jobs older than 10 minutes
+              const cutoff = Date.now() - 10 * 60 * 1000;
+              restoredJobs = parsedJobs.filter((j) => !j.startedAt || new Date(j.startedAt).getTime() > cutoff);
+            }
+          }
+        } catch (_) {}
+
         useCreationStore.setState({
           defaultUserPhotoUri: activePhoto,
           userPhotoUri: activePhoto,
           defaultUserNameText: name,
           userNameText: name,
           downloadedCreations: userDownloads,
+          activeAiGenerations: restoredJobs,
         });
       } catch (err) {}
     } else {
@@ -102,27 +121,48 @@ export const useCreationStore = create((set, get) => ({
 
   setActiveAiGeneration: (generation) =>
     set((state) => {
-      if (!generation) return { activeAiGenerations: [] };
+      if (!generation) {
+        persistActiveAiJobs([]);
+        return { activeAiGenerations: [] };
+      }
       const filtered = (state.activeAiGenerations || []).filter(
-        (g) => g.id !== generation.id && g.templateId !== generation.templateId
+        (g) => g.id !== generation.id && (!generation.jobId || g.jobId !== generation.jobId)
       );
-      return { activeAiGenerations: [generation, ...filtered] };
+      const next = [generation, ...filtered];
+      persistActiveAiJobs(next);
+      return { activeAiGenerations: next };
+    }),
+
+  updateActiveAiGeneration: (jobIdOrId, patch) =>
+    set((state) => {
+      const next = (state.activeAiGenerations || []).map((g) =>
+        g.jobId === jobIdOrId || g.id === jobIdOrId ? { ...g, ...patch } : g
+      );
+      persistActiveAiJobs(next);
+      return { activeAiGenerations: next };
     }),
 
   clearActiveAiGeneration: (templateIdOrId = null) =>
     set((state) => {
-      if (!templateIdOrId) return { activeAiGenerations: [] };
-      return {
-        activeAiGenerations: (state.activeAiGenerations || []).filter(
-          (g) => g.id !== templateIdOrId && g.templateId !== templateIdOrId
-        ),
-      };
+      if (!templateIdOrId) {
+        persistActiveAiJobs([]);
+        return { activeAiGenerations: [] };
+      }
+      const next = (state.activeAiGenerations || []).filter(
+        (g) =>
+          g.id !== templateIdOrId &&
+          g.jobId !== templateIdOrId &&
+          g.templateId !== templateIdOrId
+      );
+      persistActiveAiJobs(next);
+      return { activeAiGenerations: next };
     }),
 
   resetUserSession: () => {
     AsyncStorage.removeItem(DEFAULT_PHOTO_KEY).catch(() => {});
     AsyncStorage.removeItem(DEFAULT_NAME_KEY).catch(() => {});
     AsyncStorage.removeItem(DOWNLOADS_KEY).catch(() => {});
+    AsyncStorage.removeItem(ACTIVE_AI_JOBS_KEY).catch(() => {});
     set({
       defaultUserPhotoUri: null,
       userPhotoUri: null,
@@ -235,9 +275,11 @@ export const useCreationStore = create((set, get) => ({
         userId: creation.userId || currentUserId,
       };
 
-      const exists = state.downloadedCreations.some(
-        (item) => item.id === creationWithUser.id || item.creationId === creationWithUser.creationId
-      );
+      const exists = state.downloadedCreations.some((item) => {
+        if (creationWithUser.id && item.id === creationWithUser.id) return true;
+        if (creationWithUser.creationId && item.creationId === creationWithUser.creationId) return true;
+        return false;
+      });
       if (exists) return state;
       const updated = [creationWithUser, ...state.downloadedCreations];
       persistDownloads(updated);
@@ -249,6 +291,21 @@ export const useCreationStore = create((set, get) => ({
       const updated = state.downloadedCreations.filter((item) => item.id !== id && item.creationId !== id);
       persistDownloads(updated);
       return { downloadedCreations: updated };
+    }),
+
+  updateCreationLocalUri: (id, localUri) =>
+    set((state) => {
+      if (!id || !localUri) return state;
+      let changed = false;
+      const updated = state.downloadedCreations.map((item) => {
+        if (String(item.id) === String(id) || String(item._id) === String(id) || String(item.creationId) === String(id)) {
+          changed = true;
+          return { ...item, localUri };
+        }
+        return item;
+      });
+      if (changed) persistDownloads(updated);
+      return changed ? { downloadedCreations: updated } : state;
     }),
 
   clearDownloadedCreations: () => {
