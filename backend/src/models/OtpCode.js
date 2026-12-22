@@ -12,6 +12,11 @@ const otpCodeSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    purpose: {
+      type: String,
+      enum: ['auth', 'delete_account'],
+      default: 'auth',
+    },
     attempts: {
       type: Number,
       default: 0,

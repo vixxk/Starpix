@@ -8,6 +8,7 @@ import {
   FlatList,
   Image,
   Dimensions,
+  useWindowDimensions,
   Modal,
   ActivityIndicator,
   Platform,
@@ -25,6 +26,7 @@ import * as Sharing from 'expo-sharing';
 import AppBackground from '../../src/components/AppBackground';
 import PressableScale from '../../src/components/PressableScale';
 import ReelPersonalizationOverlay from '../../src/components/ReelPersonalizationOverlay';
+import FooterOverlay from '../../src/components/FooterOverlay';
 import DownloadShareModal from '../../src/components/DownloadShareModal';
 import AppVideo, { ResizeMode } from '../../src/components/AppVideo';
 import Skeleton from '../../src/components/Skeleton';
@@ -196,6 +198,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
 
   const user = useAuthStore((s) => s.user);
   const storeUserPhotoUri = useCreationStore((s) => s.userPhotoUri || s.defaultUserPhotoUri);
@@ -295,16 +298,17 @@ export default function SearchScreen() {
               (typeof item.mediaUrl === 'string' && Boolean(item.mediaUrl.match(/\.(mp4|webm|mov)(\?.*)?$/i)));
 
             const templateFooters = (Array.isArray(item.footers) ? item.footers : [])
-              .filter((f) => f && (f.asset || f.videoAsset || f.thumbnail || f.name))
+              .filter((f) => f && (f.asset || f.videoAsset || f.imageUrl || f.thumbnail || f.previewImage || f.name))
               .map((f, fIdx) => {
                 const fId = f._id ? String(f._id) : (f.id ? String(f.id) : `footer_${item._id || idx}_${fIdx}`);
-                const fAsset = f.videoAsset || f.asset || '';
-                const fThumb = f.thumbnail || fAsset;
+                const fAsset = f.videoAsset || f.asset || f.imageUrl || '';
+                const fThumb = f.thumbnail || f.previewImage || f.previewUrl || fAsset;
                 return {
                   id: fId,
                   name: f.name || `Footer ${fIdx + 1}`,
                   asset: fAsset,
                   videoAsset: f.videoAsset || '',
+                  imageUrl: f.imageUrl || '',
                   thumb: fThumb,
                   thumbnail: fThumb,
                   heightPercent: typeof f.heightPercent === 'number' ? f.heightPercent : 40,
@@ -411,15 +415,34 @@ export default function SearchScreen() {
     const footers = (selectedTemplate.footers && selectedTemplate.footers.length > 0)
       ? selectedTemplate.footers
       : (selectedTemplate.rawTemplate?.footers || []);
+    const rawFooters = Array.isArray(selectedTemplate.rawTemplate?.footers) ? selectedTemplate.rawTemplate.footers : [];
     if (!footers.length) return null;
-    if (!selectedFooterId) return footers[0];
-    const norm = String(selectedFooterId).toLowerCase().replace(/[-_\s]/g, '');
-    return footers.find((f, idx) => {
-      const fid = String(f.id || f._id || '').toLowerCase().replace(/[-_\s]/g, '');
-      const fname = String(f.name || '').toLowerCase().replace(/[-_\s]/g, '');
-      const fIdxStr = `footer${idx + 1}`;
-      return fid === norm || fname === norm || fIdxStr === norm;
-    }) || footers[0] || null;
+    const norm = selectedFooterId ? String(selectedFooterId).toLowerCase().replace(/[-_\s]/g, '') : '';
+    const match = norm
+      ? (footers.find((f, idx) => {
+          const fid = String(f.id || f._id || '').toLowerCase().replace(/[-_\s]/g, '');
+          const fname = String(f.name || '').toLowerCase().replace(/[-_\s]/g, '');
+          const fIdxStr = `footer${idx + 1}`;
+          return fid === norm || fname === norm || fIdxStr === norm;
+        }) || footers[0])
+      : footers[0];
+    if (!match) return null;
+    const matchId = match._id || match.id;
+    const dbMatch = rawFooters.find(
+      (f) => (matchId && String(f._id || f.id) === String(matchId)) || (f.name && f.name === match.name)
+    );
+    if (!dbMatch) return match;
+    return {
+      ...dbMatch,
+      ...match,
+      asset: match.asset || dbMatch.asset || dbMatch.videoAsset || '',
+      videoAsset: match.videoAsset || dbMatch.videoAsset || dbMatch.asset || '',
+      imageUrl: match.imageUrl || dbMatch.imageUrl || '',
+      userPhotoPosition: match.userPhotoPosition || dbMatch.userPhotoPosition || null,
+      userNamePosition: match.userNamePosition || dbMatch.userNamePosition || null,
+      userPhotoShape: match.userPhotoShape || match.shape || dbMatch.userPhotoShape || dbMatch.shape || null,
+      shape: match.shape || match.userPhotoShape || dbMatch.shape || dbMatch.userPhotoShape || null,
+    };
   }, [selectedTemplate, selectedFooterId]);
 
   // Download & Share Handlers
@@ -662,9 +685,9 @@ export default function SearchScreen() {
     router.push('/edit-profile');
   };
 
-  // Dimensions for Viewer Card (strictly maintaining 9:16 aspect ratio so no footer clipping occurs)
-  const viewerMaxAvailableHeight = Math.max(260, SCREEN_HEIGHT - insets.top - insets.bottom - 175);
-  const maxViewerWidth = Math.min(Math.floor(SCREEN_WIDTH * 0.94), SCREEN_WIDTH - 20);
+  // Dimensions for Viewer Card (live window dimensions so photo/footer coordinates match Home exactly)
+  const viewerMaxAvailableHeight = Math.max(260, winHeight - insets.top - insets.bottom - 175);
+  const maxViewerWidth = Math.min(Math.floor(winWidth * 0.94), winWidth - 20);
   let viewerCardHeight = Math.min(viewerMaxAvailableHeight, Math.round(maxViewerWidth * (16 / 9)));
   let viewerCardWidth = Math.round(viewerCardHeight * (9 / 16));
   if (viewerCardWidth > maxViewerWidth) {
@@ -971,46 +994,30 @@ export default function SearchScreen() {
                       const videoResizeMode = ResizeMode.STRETCH;
 
                       return (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            styles.viewerFooterLayer,
-                            {
-                              width: fWidth,
-                              height: fHeight,
-                              left: fLeft,
-                              top: fTop,
-                              overflow: 'hidden',
-                              justifyContent: 'center',
-                              alignItems: 'center',
-                              zIndex: activeFooter.zIndex || 10,
-                              elevation: 12,
-                            },
-                          ]}
-                        >
-                          {isVideoFooter ? (
-                            <AppVideo
-                              source={{ uri: footerUri }}
-                              style={{ width: fWidth, height: fHeight }}
-                              resizeMode={videoResizeMode}
-                              shouldPlay={isViewerPlaying}
-                              isLooping
-                              isMuted
-                              showLoadingSpinner={false}
-                            />
-                          ) : (
-                            <Image
-                              source={{ uri: footerUri }}
-                              style={{ width: fWidth, height: fHeight }}
-                              resizeMode={fitMode}
-                            />
-                          )}
-                        </View>
+                        <FooterOverlay
+                          key={`search_footer_${selectedTemplate.id}_${selectedFooterId}`}
+                          uri={footerUri}
+                          isVideo={isVideoFooter}
+                          width={fWidth}
+                          height={fHeight}
+                          left={fLeft}
+                          top={fTop}
+                          zIndex={activeFooter.zIndex || 10}
+                          elevation={12}
+                          resizeMode={fitMode}
+                          videoResizeMode={videoResizeMode}
+                          shouldPlay={isViewerPlaying}
+                          isLooping
+                          isMuted
+                          showSkeleton={true}
+                          style={styles.viewerFooterLayer}
+                        />
                       );
                     })()}
 
                     {/* User Info & Overlay */}
                     <ReelPersonalizationOverlay
+                      key={`search_overlay_${selectedTemplate.id}_${selectedFooterId}_${Math.round(viewerCardWidth)}x${Math.round(viewerCardHeight)}`}
                       frameId={selectedFooterId}
                       customFooter={activeFooter}
                       canvasConfig={selectedTemplate.canvasConfig}
@@ -1019,6 +1026,7 @@ export default function SearchScreen() {
                       cardWidth={viewerCardWidth}
                       cardHeight={viewerCardHeight}
                       isPlaying={isViewerPlaying}
+                      stretchProfilePhoto={true}
                     />
                   </View>
                 </View>

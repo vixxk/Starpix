@@ -18,6 +18,14 @@ try {
   console.warn('Failed to load inline logo:', e);
 }
 
+const escapeHtml = (value = '') =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const getWebHeader = (activePage = '') => {
   const navItems = [
     { id: 'home', label: 'Home', href: '/' },
@@ -229,7 +237,8 @@ const getCommonCss = () => {
     .brand-logo-img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
+      padding: 3px;
     }
 
     .brand-text-wrap {
@@ -700,6 +709,7 @@ const renderWebPage = (res, { title, activePage, contentHtml, extraCss = '' }) =
   <title>${title} | ${BRAND.name}</title>
   <link rel="icon" type="image/png" href="${STATUSPIX_LOGO_URI}">
   <link rel="shortcut icon" href="${STATUSPIX_LOGO_URI}" type="image/png">
+  <link rel="apple-touch-icon" href="${STATUSPIX_LOGO_URI}">
   <meta name="description" content="${BRAND.name} official policies, terms, refund guide, account deletion portal, and customer help center.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -727,6 +737,8 @@ module.exports = {
   getWebHeader,
   getWebFooter,
   getCommonCss,
+  escapeHtml,
+  BRAND_LOGO_URI: STATUSPIX_LOGO_URI,
   STATUSPIX_LOGO_URI,
 };
 

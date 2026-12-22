@@ -33,6 +33,8 @@ import {
   XCircle,
   WarningCircle,
   ArrowSquareOut,
+  Key,
+  ShieldCheck,
 } from '@phosphor-icons/react';
 
 const FALLBACK_PLANS = [
@@ -109,6 +111,12 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
   // Restore state
   const [restoring, setRestoring] = useState(false);
 
+  // Permanent OTP Override state
+  const [otpOverrideEnabled, setOtpOverrideEnabled] = useState(false);
+  const [permanentOtp, setPermanentOtp] = useState('');
+  const [savingOtpOverride, setSavingOtpOverride] = useState(false);
+  const [copiedOtp, setCopiedOtp] = useState(false);
+
   const loadDetails = async () => {
     if (!userId) return;
     setLoading(true);
@@ -140,6 +148,8 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
           setSelectedPlanId(mergedPlans[0]?.id || '30days');
         }
         setCustomExpiry(u?.subscriptionExpiresAt ? toDateInputValue(u.subscriptionExpiresAt) : '');
+        setOtpOverrideEnabled(Boolean(u?.otpOverrideEnabled));
+        setPermanentOtp('');
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load user details');
@@ -297,6 +307,36 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
       ? [{ id: 'deletions', label: 'Deletions', count: deletionLogs.length, icon: Trash }]
       : []),
   ];
+
+  const handleSaveOtpOverride = async () => {
+    if (!userId) return;
+    const cleanOtp = permanentOtp.trim();
+    if (otpOverrideEnabled && cleanOtp && !/^\d{6}$/.test(cleanOtp)) {
+      toast.error('Permanent OTP must be exactly 6 digits.');
+      return;
+    }
+    if (otpOverrideEnabled && !cleanOtp && !user?.otpOverrideEnabled) {
+      toast.error('Please enter a 6-digit permanent OTP code.');
+      return;
+    }
+    setSavingOtpOverride(true);
+    try {
+      const res = await API.put(`/admin/users/${userId}/otp-override`, {
+        enabled: otpOverrideEnabled,
+        permanentOtp: cleanOtp,
+      });
+      if (res.data?.success) {
+        toast.success(res.data.message || 'OTP override updated');
+        setPermanentOtp('');
+        await loadDetails();
+        onUserUpdated?.(res.data.data);
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to update OTP override');
+    } finally {
+      setSavingOtpOverride(false);
+    }
+  };
 
   return (
     <ModalPortal>
@@ -719,6 +759,115 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
               </div>
             </div>
 
+            {!user?.isDeleted && (
+              <div className={`border-2 p-[3.5vw] sm:p-4 space-y-3 transition-colors ${
+                otpOverrideEnabled ? 'bg-violet-50 border-violet-700' : 'bg-white border-ink'
+              }`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 bg-violet-200 border-2 border-ink flex items-center justify-center text-violet-900 shrink-0">
+                      <Key className="w-4 h-4" weight="bold" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="display text-sm text-ink leading-none flex flex-wrap items-center gap-1.5">
+                        Permanent OTP Override
+                        {user?.otpOverrideEnabled && (
+                          <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase bg-violet-700 text-white">
+                            ACTIVE · SMS OFF
+                          </span>
+                        )}
+                      </h4>
+                      <p className="text-[11px] text-ink-mute mt-0.5">
+                        When enabled, no SMS OTP is sent to this user. They sign in with the permanent 6-digit code below.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-bold uppercase text-ink cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={otpOverrideEnabled}
+                      onChange={(e) => setOtpOverrideEnabled(e.target.checked)}
+                      className="w-4 h-4 accent-violet-700"
+                    />
+                    {otpOverrideEnabled ? 'Enabled' : 'Disabled'}
+                  </label>
+                </div>
+
+                {user?.otpOverrideEnabled && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-2 border-violet-700">
+                    {user?.otpOverrideCode ? (
+                      <>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[10px] font-bold uppercase text-violet-900">
+                            Current OTP:
+                          </span>
+                          <span className="font-mono text-base font-extrabold tracking-[0.25em] text-ink select-all">
+                            {user.otpOverrideCode}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(user.otpOverrideCode).catch(() => {});
+                            setCopiedOtp(true);
+                            setTimeout(() => setCopiedOtp(false), 1800);
+                            toast.success('Permanent OTP copied');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono font-bold uppercase border-2 border-ink bg-violet-100 hover:bg-violet-700 hover:text-white text-violet-900 rounded-[2px] transition-colors shrink-0"
+                        >
+                          {copiedOtp ? <Check className="w-3 h-3" weight="bold" /> : <Copy className="w-3 h-3" weight="bold" />}
+                          {copiedOtp ? 'Copied' : 'Copy'}
+                        </button>
+                      </>
+                    ) : (
+                      <p className="text-[11px] font-mono text-amber-800">
+                        This OTP was saved before display support — enter &amp; save your 6-digit OTP once below to display it here.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  {otpOverrideEnabled && (
+                    <div className="relative flex-1 min-w-0">
+                      <ShieldCheck className="w-4 h-4 text-violet-700 absolute left-3 top-2.5 pointer-events-none" weight="fill" />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={permanentOtp}
+                        onChange={(e) => setPermanentOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder={user?.otpOverrideEnabled ? 'Leave blank to keep current OTP or enter new 6 digits' : 'Enter 6-digit permanent OTP'}
+                        className="input pl-9 !py-2 font-mono font-bold text-xs tracking-widest"
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveOtpOverride}
+                    disabled={savingOtpOverride}
+                    className="btn-primary text-xs px-4 py-2 shrink-0 flex items-center justify-center gap-1.5"
+                  >
+                    <Key className="w-3.5 h-3.5" weight="bold" />
+                    {savingOtpOverride
+                      ? 'Saving...'
+                      : otpOverrideEnabled
+                      ? user?.otpOverrideEnabled && !permanentOtp
+                        ? 'Keep Active'
+                        : 'Save OTP Override'
+                      : 'Disable Override'}
+                  </button>
+                </div>
+
+                {user?.otpOverrideUpdatedAt && (
+                  <p className="font-mono text-[10px] text-ink-mute">
+                    Last updated {formatDateTime(user.otpOverrideUpdatedAt)} {user.otpOverrideUpdatedBy ? `by ${user.otpOverrideUpdatedBy}` : ''}
+                  </p>
+                )}
+              </div>
+            )}
+
             {onDeleteUser && user && (
               <div className="bg-red-50/70 border-2 border-red-700 p-[3.5vw] sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -962,7 +1111,7 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                       <div key={log._id} className="p-[3vw] sm:p-3 border-2 border-rose-500/40 bg-rose-50/50 text-xs min-w-0 break-words">
                         <p className="font-bold text-rose-900">{log.reason || 'Account deleted'}</p>
                         <p className="font-mono text-[10px] text-ink-mute mt-1">
-                          Via: {log.deletedVia || 'app'} · IP: {log.ipAddress || '—'} · {formatDateTime(log.createdAt)}
+                          Via: {log.deletedVia || 'app'} · {formatDateTime(log.createdAt)}
                         </p>
                       </div>
                     ))}

@@ -10,7 +10,7 @@ const getCampaigns = asyncHandler(async (req, res) => {
   const campaigns = await Campaign.find(query)
     .populate('featuredTemplates')
     .populate('featuredCategories')
-    .sort({ active: -1, createdAt: -1 });
+    .sort({ createdAt: -1 });
 
   res.status(200).json({
     success: true,

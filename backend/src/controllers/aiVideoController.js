@@ -831,7 +831,10 @@ const getAIVideoTemplates = asyncHandler(async (req, res) => {
     filter.mediaType = type;
   }
 
-  let templates = await AIVideoTemplate.find(filter).sort({ sortOrder: 1, createdAt: -1 });
+  let [templates, activeFeed] = await Promise.all([
+    AIVideoTemplate.find(filter).sort({ sortOrder: 1, createdAt: -1 }),
+    require('../utils/customFeed').getActiveFeedConfig('ai_video'),
+  ]);
 
   // Auto-seed ONLY when collection is completely empty (never overwrite admin hiding all templates)
   if (templates.length === 0 && (!category || category === 'All') && !type) {
@@ -839,6 +842,10 @@ const getAIVideoTemplates = asyncHandler(async (req, res) => {
     if (totalCount === 0) {
       templates = await AIVideoTemplate.insertMany(DEFAULT_AI_TEMPLATES);
     }
+  }
+
+  if (activeFeed) {
+    templates = require('../utils/customFeed').applyCustomFeedOrder(templates, activeFeed);
   }
 
   res.status(200).json({
@@ -1333,7 +1340,7 @@ const recordAITemplateUse = asyncHandler(async (req, res) => {
 // @route   GET /api/ai-video/admin/templates
 // @access  Private (Admin)
 const adminGetTemplates = asyncHandler(async (req, res) => {
-  const templates = await AIVideoTemplate.find({}).sort({ sortOrder: 1, createdAt: -1 });
+  const templates = await AIVideoTemplate.find({}).sort({ createdAt: -1 });
   const counts = await Creation.aggregate([
     { $match: { aiTemplateId: { $ne: null } } },
     { $group: { _id: '$aiTemplateId', count: { $sum: 1 } } },

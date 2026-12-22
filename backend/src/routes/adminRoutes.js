@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { adminLogin, getAdminMe, adminLogout } = require('../controllers/adminAuthController');
-const { getUsers, toggleUserVip, updateUserCredits, getUserDetails, restoreUser, deleteUser, getSubscriptions, getDeletionLogs, getAdminCreations } = require('../controllers/adminUsersController');
+const { getUsers, createUserByAdmin, updateUserOtpOverride, toggleUserVip, updateUserCredits, getUserDetails, restoreUser, deleteUser, getSubscriptions, getDeletionLogs, getAdminCreations } = require('../controllers/adminUsersController');
 const { getAllPurchases, getRevenueReport } = require('../controllers/adminPurchasesController');
 const { getAdminReports, updateReportStatus, deleteReport } = require('../controllers/adminReportsController');
 const { protectAdmin } = require('../middleware/adminMiddleware');
@@ -13,10 +13,12 @@ router.post('/auth/logout', protectAdmin, adminLogout);
 
 // Admin platform management routes
 router.get('/users', protectAdmin, getUsers);
+router.post('/users', protectAdmin, createUserByAdmin);
 router.get('/deletion-logs', protectAdmin, getDeletionLogs);
 router.get('/creations', protectAdmin, getAdminCreations);
 router.get('/subscriptions', protectAdmin, getSubscriptions);
 router.get('/users/:id', protectAdmin, getUserDetails);
+router.put('/users/:id/otp-override', protectAdmin, updateUserOtpOverride);
 router.put('/users/:id/toggle-vip', protectAdmin, toggleUserVip);
 router.put('/users/:id/credits', protectAdmin, updateUserCredits);
 router.put('/users/:id/restore', protectAdmin, restoreUser);
@@ -39,5 +41,10 @@ router.put('/pricing', protectAdmin, updateAdminPricing);
 const { getAdminAICredits, updateAdminAICredits } = require('../controllers/aiCreditController');
 router.get('/ai-credits', protectAdmin, getAdminAICredits);
 router.put('/ai-credits', protectAdmin, updateAdminAICredits);
+
+// Custom Top-N Feed configuration ('templates' | 'ai_video')
+const { getAdminFeedConfig, updateAdminFeedConfig } = require('../controllers/feedConfigController');
+router.get('/feed-config/:feedKey', protectAdmin, getAdminFeedConfig);
+router.put('/feed-config/:feedKey', protectAdmin, updateAdminFeedConfig);
 
 module.exports = router;

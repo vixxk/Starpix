@@ -172,7 +172,7 @@ export default function SettingsScreen() {
             onPress={() => router.push({ pathname: '/(tabs)/downloads', params: { from: 'settings' } })}
           />
           <SettingItem
-            icon="globe-outline"
+            icon="language-outline"
             label={t('settings_preferred_language') || 'Preferred Language'}
             sublabel={currentLangObj.name}
             onPress={() => setShowLanguageModal(true)}

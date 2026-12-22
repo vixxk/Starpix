@@ -28,10 +28,6 @@ const deletionLogSchema = new mongoose.Schema(
       enum: ['web_app_token', 'web_otp', 'mobile_app_api', 'admin_panel'],
       default: 'web_otp',
     },
-    ipAddress: {
-      type: String,
-      default: '',
-    },
   },
   {
     timestamps: true,

@@ -7,6 +7,7 @@ import { COLORS, FONTS } from '../../../constants/colors';
 import AppVideo, { ResizeMode } from '../../../components/AppVideo';
 import PressableScale from '../../../components/PressableScale';
 import ReelPersonalizationOverlay from '../../../components/ReelPersonalizationOverlay';
+import FooterOverlay from '../../../components/FooterOverlay';
 import { resolveMediaUrl } from '../../../utils/media';
 import { wp, hp } from '../../../utils/responsive';
 import { getLocalizedName } from '../../../utils/localized';
@@ -226,6 +227,7 @@ export default function DownloadPreviewModal({
                   isLooping
                   shouldPlay={visible}
                   isMuted={isMuted}
+                  showLoadingSpinner={false}
                   onReadyForDisplay={() => setMediaLoading(false)}
                   onLoad={() => setMediaLoading(false)}
                 />
@@ -281,40 +283,23 @@ export default function DownloadPreviewModal({
                 : 'contain';
 
               return (
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: fLeft,
-                    top: fTop,
-                    width: fWidth,
-                    height: fHeight,
-                    overflow: 'hidden',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    zIndex: 20,
-                    elevation: 10,
-                  }}
-                  pointerEvents="none"
-                >
-                  {isFootVid ? (
-                    <AppVideo
-                      key={`foot_vid_${displayItem._id || 'view'}`}
-                      source={{ uri: footerUri }}
-                      style={{ width: fWidth, height: fHeight }}
-                      resizeMode={fitMode === 'cover' ? ResizeMode.COVER : fitMode === 'fill' ? ResizeMode.STRETCH : ResizeMode.CONTAIN}
-                      shouldPlay={visible}
-                      isLooping
-                      isMuted
-                      showLoadingSpinner={false}
-                    />
-                  ) : (
-                    <Image
-                      source={{ uri: footerUri }}
-                      style={{ width: fWidth, height: fHeight }}
-                      resizeMode={fitMode === 'fill' ? 'stretch' : fitMode}
-                    />
-                  )}
-                </View>
+                <FooterOverlay
+                  key={`foot_${displayItem._id || 'view'}_${footerUri}`}
+                  uri={footerUri}
+                  isVideo={isFootVid}
+                  left={fLeft}
+                  top={fTop}
+                  width={fWidth}
+                  height={fHeight}
+                  zIndex={20}
+                  elevation={10}
+                  resizeMode={fitMode === 'fill' ? 'stretch' : fitMode}
+                  videoResizeMode={fitMode === 'cover' ? ResizeMode.COVER : fitMode === 'fill' ? ResizeMode.STRETCH : ResizeMode.CONTAIN}
+                  shouldPlay={visible}
+                  isLooping
+                  isMuted
+                  showSkeleton={true}
+                />
               );
             })() : null}
 
@@ -329,6 +314,7 @@ export default function DownloadPreviewModal({
                 cardWidth={cardWidth}
                 cardHeight={cardHeight}
                 isPlaying={true}
+                stretchProfilePhoto={true}
               />
             )}
 
@@ -336,16 +322,29 @@ export default function DownloadPreviewModal({
               <View
                 style={{
                   position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  justifyContent: 'center',
+                  alignItems: 'center',
                   zIndex: 40,
-                  alignSelf: 'center',
-                  top: '46%',
-                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                  borderRadius: 20,
-                  padding: 10,
+                  elevation: 40,
                 }}
                 pointerEvents="none"
               >
-                <ActivityIndicator size="small" color="#EE1D24" />
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: 'rgba(17, 24, 39, 0.56)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                </View>
               </View>
             )}
 

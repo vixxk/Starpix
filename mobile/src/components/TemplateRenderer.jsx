@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AppVideo, { ResizeMode } from './AppVideo';
+import FooterOverlay from './FooterOverlay';
 import { COLORS, FONTS } from '../constants/colors';
 import { resolveMediaUrl } from '../utils/media';
 import { useCreationStore } from '../store/useCreationStore';
@@ -596,13 +597,19 @@ export default function TemplateRenderer({
             // When previewing static (shouldPlay false) and static thumbnail image exists, use it
             if (footerImageUri && !shouldPlay) {
               return (
-                <View style={overlayStyle} pointerEvents="none">
-                  <Image
-                    source={{ uri: footerImageUri }}
-                    style={{ width: fWidth, height: fHeight }}
-                    resizeMode={fit === 'cover' ? 'cover' : 'stretch'}
-                  />
-                </View>
+                <FooterOverlay
+                  key={`tpl_foot_img_${footerImageUri}`}
+                  uri={footerImageUri}
+                  isVideo={false}
+                  left={fLeft}
+                  top={fTop}
+                  width={fWidth}
+                  height={fHeight}
+                  zIndex={footerObj.zIndex || 10}
+                  elevation={10}
+                  resizeMode={fit === 'cover' ? 'cover' : 'stretch'}
+                  showSkeleton={true}
+                />
               );
             }
 
@@ -629,30 +636,41 @@ export default function TemplateRenderer({
             }
 
             return (
-              <View style={overlayStyle} pointerEvents="none">
-                <AppVideo
-                  source={{ uri: footerUri }}
-                  style={{ width: fWidth, height: fHeight }}
-                  resizeMode={fit === 'cover' ? ResizeMode.COVER : ResizeMode.STRETCH}
-                  shouldPlay={shouldPlay}
-                  isLooping={shouldPlay}
-                  isMuted
-                  showLoadingSpinner={false}
-                />
-              </View>
+              <FooterOverlay
+                key={`tpl_foot_vid_${footerUri}`}
+                uri={footerUri}
+                isVideo={true}
+                left={fLeft}
+                top={fTop}
+                width={fWidth}
+                height={fHeight}
+                zIndex={footerObj.zIndex || 10}
+                elevation={10}
+                videoResizeMode={fit === 'cover' ? ResizeMode.COVER : ResizeMode.STRETCH}
+                shouldPlay={shouldPlay}
+                isLooping={shouldPlay}
+                isMuted
+                showSkeleton={true}
+              />
             );
           }
 
           if (!footerImageUri && !footerUri) return null;
 
           return (
-            <View style={overlayStyle} pointerEvents="none">
-              <Image
-                source={{ uri: footerImageUri || footerUri }}
-                style={{ width: fWidth, height: fHeight }}
-                resizeMode={fit === 'cover' ? 'cover' : 'stretch'}
-              />
-            </View>
+            <FooterOverlay
+              key={`tpl_foot_static_${footerImageUri || footerUri}`}
+              uri={footerImageUri || footerUri}
+              isVideo={false}
+              left={fLeft}
+              top={fTop}
+              width={fWidth}
+              height={fHeight}
+              zIndex={footerObj.zIndex || 10}
+              elevation={10}
+              resizeMode={fit === 'cover' ? 'cover' : 'stretch'}
+              showSkeleton={true}
+            />
           );
         })()
       )}

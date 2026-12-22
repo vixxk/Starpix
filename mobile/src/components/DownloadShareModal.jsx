@@ -158,6 +158,7 @@ function ContentPreviewCard({
             shouldPlay={true}
             isLooping={true}
             isMuted={true}
+            showLoadingSpinner={false}
             onReadyForDisplay={() => setIsMainReady(true)}
             onLoad={() => setIsMainReady(true)}
             onError={() => setIsMainReady(true)}
@@ -231,7 +232,7 @@ function ContentPreviewCard({
         />
       )}
 
-      {/* 4. Skeleton Loading Overlay: Shown until fully loaded */}
+      {/* 4. Single clean loading overlay shown until media & footer finish loading */}
       {!isFullyLoaded && (
         <View
           style={[
@@ -245,24 +246,7 @@ function ContentPreviewCard({
             height={height}
             borderRadius={14}
             style={{ backgroundColor: '#1E293B' }}
-          >
-            <View style={styles.cardSkeletonContent}>
-              {withPersonalization && (
-                <View style={styles.skeletonPersonalizationGroup}>
-                  <View style={styles.skeletonPhotoSlot} />
-                  <View style={styles.skeletonTextLine} />
-                </View>
-              )}
-              {hasFooterMedia && (
-                <View
-                  style={[
-                    styles.skeletonFooterStrip,
-                    isFullOverlay && styles.skeletonFullOverlayBorder,
-                  ]}
-                />
-              )}
-            </View>
-          </Skeleton>
+          />
           <View style={styles.cardSpinnerOverlay} pointerEvents="none">
             <View style={styles.cardSpinnerBadge}>
               <ActivityIndicator size="small" color="#FFFFFF" />
@@ -585,6 +569,7 @@ const styles = StyleSheet.create({
   },
   cardSkeletonOverlay: {
     zIndex: 50,
+    elevation: 50,
     borderRadius: 14,
     overflow: 'hidden',
   },
@@ -596,8 +581,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 2,
-    elevation: 2,
+    zIndex: 52,
+    elevation: 52,
   },
   cardSpinnerBadge: {
     width: Math.round(hp(0.046)),
@@ -607,49 +592,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
-  },
-  cardSkeletonContent: {
-    width: '100%',
-    height: '100%',
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  skeletonPersonalizationGroup: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    marginTop: 6,
-  },
-  skeletonPhotoSlot: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    marginBottom: 8,
-  },
-  skeletonTextLine: {
-    width: '60%',
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
-  },
-  skeletonFooterStrip: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '24%',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.18)',
-  },
-  skeletonFullOverlayBorder: {
-    height: '100%',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
 });

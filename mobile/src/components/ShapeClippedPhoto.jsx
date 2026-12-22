@@ -70,7 +70,9 @@ export default function ShapeClippedPhoto({
   const hexagonPoints = `${w * 0.25},0 ${w * 0.75},0 ${w},${h / 2} ${w * 0.75},${h} ${w * 0.25},${h} 0,${h / 2}`;
   const starPoints = `${w * 0.5},0 ${w * 0.61},${h * 0.35} ${w * 0.98},${h * 0.35} ${w * 0.68},${h * 0.57} ${w * 0.79},${h * 0.91} ${w * 0.5},${h * 0.70} ${w * 0.21},${h * 0.91} ${w * 0.32},${h * 0.57} ${w * 0.02},${h * 0.35} ${w * 0.39},${h * 0.35}`;
 
-  const clipId = `shape_clip_${normalizedShape}_${w}_${h}`;
+  const rawReactId = React.useId();
+  const safeId = rawReactId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const clipId = `shape_clip_${normalizedShape}_${w}_${h}_${safeId}`;
 
   const renderClipShape = () => {
     if (isCircle) {
@@ -137,7 +139,7 @@ export default function ShapeClippedPhoto({
       ]}
       pointerEvents="none"
     >
-      <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+      <Svg key={clipId} width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
         <Defs>
           <ClipPath id={clipId}>
             {renderClipShape()}

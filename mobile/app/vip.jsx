@@ -430,7 +430,7 @@ export default function VipScreen() {
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
               activeOpacity={0.7}
             >
-              <Ionicons name="globe-outline" size={fontScale(20)} color="#4B5563" />
+              <Ionicons name="language-outline" size={fontScale(20)} color="#4B5563" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setShowLogoutModal(true)}

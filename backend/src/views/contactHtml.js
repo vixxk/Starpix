@@ -11,6 +11,7 @@ const renderContactPage = (req, res) => {
     <div class="doc-card">
       <div class="doc-header">
         <span class="doc-badge-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1a9 9 0 0 0-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 0 1 14 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 0 0-9-9z"/></svg>
           Support &amp; Help Desk
         </span>
         <h1 class="doc-title">${BRAND.name} Customer Support &amp; Help Center</h1>

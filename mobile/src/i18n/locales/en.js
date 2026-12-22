@@ -622,4 +622,7 @@ nav_search_status: "Search Status",
   ai_started_popup_msg: "AI creation takes about 1 minute. Keep exploring the app and check later in Downloads for your generated content.",
   ai_keep_exploring: "Keep Exploring",
   ai_go_to_downloads: "Downloads",
+  vip_badge_7d: "7 Days",
+  vip_badge_30d: "30 Days",
+  vip_badge_1y: "1 Year",
 };

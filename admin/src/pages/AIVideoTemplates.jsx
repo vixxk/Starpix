@@ -25,6 +25,8 @@ import {
   Plus,
   Sparkle,
   Printer,
+  ListNumbers,
+  SortAscending,
 } from '@phosphor-icons/react';
 
 import {
@@ -34,6 +36,7 @@ import {
   CreationsTable,
   MediaPreviewModal,
 } from '../modules/aiVideoTemplates';
+import CustomFeedManager from '../components/CustomFeedManager';
 
 export default function AIVideoTemplates() {
   const { toast } = useToast();
@@ -45,6 +48,7 @@ export default function AIVideoTemplates() {
   const [search, setSearch] = useState('');
   const [mediaTypeFilter, setMediaTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
   const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -123,17 +127,42 @@ export default function AIVideoTemplates() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, mediaTypeFilter, statusFilter, dateFilter]);
+  }, [search, mediaTypeFilter, statusFilter, sortBy, dateFilter]);
 
   const filteredTemplates = useMemo(() => {
-    return templates.filter((t) => {
+    const filtered = templates.filter((t) => {
       const matchesSearch = !search || t.title.toLowerCase().includes(search.toLowerCase());
       const matchesType = mediaTypeFilter === 'all' ? true : t.mediaType === mediaTypeFilter;
       const matchesStatus = statusFilter === 'all' ? true : statusFilter === 'published' ? t.isActive : !t.isActive;
       const matchesDate = matchesDateFilter(t.createdAt, dateFilter);
       return matchesSearch && matchesType && matchesStatus && matchesDate;
     });
-  }, [templates, search, mediaTypeFilter, statusFilter, dateFilter]);
+    return [...filtered].sort((a, b) => {
+      const ta = new Date(a.createdAt || 0).getTime();
+      const tb = new Date(b.createdAt || 0).getTime();
+      switch (sortBy) {
+        case 'oldest':
+          return ta - tb;
+        case 'popular':
+          return (Number(b.uses) || 0) - (Number(a.uses) || 0) || tb - ta;
+        case 'views':
+          return (Number(b.views) || 0) - (Number(a.views) || 0) || tb - ta;
+        case 'credits_asc':
+          return (Number(a.creditsRequired) || 0) - (Number(b.creditsRequired) || 0) || tb - ta;
+        case 'credits_desc':
+          return (Number(b.creditsRequired) || 0) - (Number(a.creditsRequired) || 0) || tb - ta;
+        case 'name_asc':
+          return String(a.title || '').localeCompare(String(b.title || ''));
+        case 'name_desc':
+          return String(b.title || '').localeCompare(String(a.title || ''));
+        case 'order':
+          return (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || tb - ta;
+        case 'newest':
+        default:
+          return tb - ta;
+      }
+    });
+  }, [templates, search, mediaTypeFilter, statusFilter, sortBy, dateFilter]);
 
   const itemsPerPage = 10;
   const totalPages = Math.ceil(filteredTemplates.length / itemsPerPage) || 1;
@@ -240,21 +269,23 @@ export default function AIVideoTemplates() {
               : `Viewing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} AI face-swap creations logged)`
           }
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => printFilteredPage('landscape')}
-                disabled={activeTab === 'templates' ? loading || paginatedTemplates.length === 0 : creationLoading || creations.length === 0}
-                className="btn-secondary w-full sm:w-auto"
-              >
-                <Printer className="w-4 h-4" weight="bold" /> Print
-              </button>
-              {activeTab === 'templates' && (
-                <button onClick={handleOpenCreate} className="btn-primary flex items-center justify-center gap-2">
-                  <Plus className="w-4 h-4" weight="bold" /> Add AI Template
+            activeTab === 'custom-feed' ? null : (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => printFilteredPage('landscape')}
+                  disabled={activeTab === 'templates' ? loading || paginatedTemplates.length === 0 : creationLoading || creations.length === 0}
+                  className="btn-secondary w-full sm:w-auto"
+                >
+                  <Printer className="w-4 h-4" weight="bold" /> Print
                 </button>
-              )}
-            </div>
+                {activeTab === 'templates' && (
+                  <button onClick={handleOpenCreate} className="btn-primary flex items-center justify-center gap-2">
+                    <Plus className="w-4 h-4" weight="bold" /> Add AI Template
+                  </button>
+                )}
+              </div>
+            )
           }
         />
 
@@ -283,6 +314,18 @@ export default function AIVideoTemplates() {
           >
             <Sparkle className="w-4 h-4 shrink-0 max-[380px]:hidden" />
             <span className="truncate">User Generated AI Content</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('custom-feed')}
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
+              activeTab === 'custom-feed'
+                ? 'bg-amber-400 text-ink border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <ListNumbers className="w-4 h-4 shrink-0 max-[380px]:hidden" weight="bold" />
+            <span className="truncate">Custom Feed</span>
           </button>
         </div>
       </div>
@@ -340,11 +383,30 @@ export default function AIVideoTemplates() {
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="select pl-8 sm:pl-10 w-full sm:w-40 text-base sm:text-sm font-semibold"
+                    className="select pl-8 sm:pl-10 w-full sm:w-36 text-base sm:text-sm font-semibold"
                   >
                     <option value="all">All Statuses</option>
                     <option value="published">Active Only</option>
                     <option value="unpublished">Hidden</option>
+                  </select>
+                </div>
+                <div className="relative min-w-0">
+                  <SortAscending className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    aria-label="Sort AI templates by"
+                    className="select pl-8 sm:pl-10 w-full sm:w-44 text-base sm:text-sm font-semibold"
+                  >
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="popular">Most Used</option>
+                    <option value="views">Most Viewed</option>
+                    <option value="credits_asc">Credits: Low to High</option>
+                    <option value="credits_desc">Credits: High to Low</option>
+                    <option value="name_asc">Title (A–Z)</option>
+                    <option value="name_desc">Title (Z–A)</option>
+                    <option value="order">Display Order</option>
                   </select>
                 </div>
               </div>
@@ -466,6 +528,12 @@ export default function AIVideoTemplates() {
             <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
           </div>
         </>
+      ) : activeTab === 'custom-feed' ? (
+        <CustomFeedManager
+          feedKey="ai_video"
+          title="Custom AI Trends Feed"
+          subtitle="Pin and order your top N AI face-swap templates for all users. Remaining templates stay below automatically."
+        />
       ) : (
         <CreationsTable
           creations={creations}

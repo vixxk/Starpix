@@ -1,9 +1,5 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const Creation = require('../models/Creation');
-const Purchase = require('../models/Purchase');
-const Report = require('../models/Report');
-const DeletionLog = require('../models/DeletionLog');
 const { renderAccountDeletionPage } = require('../views/accountDeletionHtml');
 const { renderHomePage } = require('../views/homeHtml');
 const { renderPrivacyPage } = require('../views/privacyHtml');
@@ -11,9 +7,32 @@ const { renderTermsPage } = require('../views/termsHtml');
 const { renderRefundPage } = require('../views/refundHtml');
 const { renderContentPolicyPage } = require('../views/contentPolicyHtml');
 const { renderContactPage } = require('../views/contactHtml');
-const { BRAND } = require('../config/brand');
+const { issueOtpCode, verifyAndConsumeOtp } = require('../services/otpService');
+const {
+  findActiveUserByPhone,
+  extractLocalPhoneNumber,
+  normalizeDeletionReason,
+  permanentlyDeleteUserAccount,
+} = require('../services/accountDeletionService');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'starpix_super_secret_jwt_key_2026_dev';
+const getJwtSecret = () => process.env.JWT_SECRET || 'starpix_super_secret_jwt_key_2026_dev';
+
+async function resolveVerifiedTokenUser(rawToken = '') {
+  const token = String(rawToken || '').trim();
+  if (!token) return null;
+
+  try {
+    const decoded = jwt.verify(token, getJwtSecret());
+    if (!decoded || !decoded.id) return null;
+    if (decoded.role === 'admin' || decoded.role === 'super_admin') {
+      return null;
+    }
+    return await User.findOne({ _id: decoded.id, isDeleted: { $ne: true } });
+  } catch (err) {
+    console.warn('Invalid or expired token in /delete URL:', err.message);
+    return null;
+  }
+}
 
 /**
  * GET /
@@ -61,17 +80,12 @@ const getContactPage = (req, res) => {
  * GET /delete, /delete-account, /account-deletion
  */
 const getDeleteAccount = async (req, res) => {
-  const { token = '' } = req.query;
+  const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
 
   if (token) {
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      const user = await User.findById(decoded.id);
-      if (user) {
-        return renderAccountDeletionPage(req, res, { user, token });
-      }
-    } catch (err) {
-      console.warn('Invalid or expired token in /delete URL:', err.message);
+    const user = await resolveVerifiedTokenUser(token);
+    if (user) {
+      return renderAccountDeletionPage(req, res, { user, token });
     }
   }
 
@@ -82,173 +96,211 @@ const getDeleteAccount = async (req, res) => {
  * POST /delete, /delete-account, /account-deletion
  */
 const postDeleteAccount = async (req, res) => {
+  const body = req.body || {};
+  const token = String(req.query.token || body.token || '').trim();
+  const action = String(body.action || '').trim();
+  const rawPhoneNumber = String(body.phoneNumber || '').trim();
+  const otp = String(body.otp || '').trim();
+  const reason = String(body.reason || 'No longer using the app');
+  const otherReason = String(body.otherReason || '');
+  const details = String(body.details || '');
+
   try {
-    const token = req.query.token || req.body.token || '';
-    const action = req.body.action || '';
-    let { phoneNumber = '', otp = '', reason = 'No longer using the app', details = '' } = req.body;
-    phoneNumber = phoneNumber.trim();
+    const tokenUser = await resolveVerifiedTokenUser(token);
+    const activeToken = tokenUser ? token : '';
 
-    let user = null;
-
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        user = await User.findById(decoded.id);
-      } catch (err) {
-        console.warn('Invalid token on POST /delete:', err.message);
-      }
-    }
-
-    // Step 1: User requested OTP for direct web deletion
-    if (action === 'send_otp') {
-      if (!phoneNumber) {
+    // Step 1: Send or resend verification OTP via Fast2SMS
+    if (action === 'send_otp' || action === 'resend_otp') {
+      const isResend = action === 'resend_otp';
+      if (!rawPhoneNumber && !tokenUser) {
+        res.status(400);
         return renderAccountDeletionPage(req, res, {
           error: 'Please enter a valid registered mobile number.',
-          phoneNumber,
+          phoneNumber: rawPhoneNumber,
+          user: tokenUser,
+          token: activeToken,
         });
       }
 
-      const cleanPhone = phoneNumber.replace(/[\s\-()]/g, '');
-      const searchConditions = [
-        { phoneNumber: cleanPhone },
-        { phoneNumber: cleanPhone.replace(/^\+91/, '') },
-        { phoneNumber: cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone}` },
-      ];
-      user = await User.findOne({ $or: searchConditions });
+      const user = rawPhoneNumber
+        ? await findActiveUserByPhone(rawPhoneNumber)
+        : tokenUser;
 
       if (!user) {
+        res.status(404);
         return renderAccountDeletionPage(req, res, {
-          error: `No active account found registered with "${phoneNumber}". Please check the phone number and try again.`,
-          phoneNumber,
+          error: `No active account found registered with "${rawPhoneNumber}". Please check the phone number and try again.`,
+          phoneNumber: rawPhoneNumber,
+          user: tokenUser,
+          token: activeToken,
         });
       }
 
-      console.log(`[Web Account Deletion] Sent OTP request to ${user.phoneNumber}`);
+      const { countryCode, localPhone } = extractLocalPhoneNumber(user);
+      const otpResult = await issueOtpCode({
+        fullPhone: user.phoneNumber,
+        phoneNumber: localPhone,
+        countryCode,
+        purpose: 'delete_account',
+      });
+
+      if (!otpResult.ok) {
+        res.status(otpResult.status || 502);
+        const stayOnVerify =
+          isResend ||
+          (otpResult.code === 'OTP_COOLDOWN' && otpResult.existingPurpose === 'delete_account');
+
+        return renderAccountDeletionPage(req, res, {
+          step: stayOnVerify ? 'verify_otp' : 'input_phone',
+          error: otpResult.message,
+          phoneNumber: stayOnVerify ? user.phoneNumber : rawPhoneNumber,
+          user: tokenUser,
+          token: activeToken,
+          reason,
+          otherReason,
+          details,
+          resendWaitSeconds: otpResult.code === 'OTP_COOLDOWN' ? otpResult.waitSec : 0,
+        });
+      }
+
+      console.log(
+        `[Web Account Deletion] Issued OTP for ${user.phoneNumber} (resend: ${isResend}, delivered: ${otpResult.delivered}, devFallback: ${otpResult.devFallback}, demo: ${otpResult.usedDemoOtp})`
+      );
 
       return renderAccountDeletionPage(req, res, {
         step: 'verify_otp',
         phoneNumber: user.phoneNumber,
-        otpSentMessage: `Verification OTP has been sent to <strong>${user.phoneNumber}</strong>.`,
+        user: tokenUser,
+        token: activeToken,
+        reason,
+        otherReason,
+        details,
+        otpTargetPhone: user.phoneNumber,
+        otpExpiryMinutes: otpResult.expiryMinutes,
+        otpResent: isResend,
+        resendWaitSeconds: otpResult.resendCooldownSeconds,
       });
     }
 
-    // Step 2: User submitted OTP for verification & deletion
+    // Step 2: Strictly verify OTP and permanently delete account
     if (action === 'verify_delete') {
-      if (!otp || otp.trim().length < 4) {
-        return renderAccountDeletionPage(req, res, {
-          step: 'verify_otp',
-          error: 'Please enter the valid 6-digit OTP sent to your mobile number.',
-          phoneNumber,
-        });
-      }
-
-      const cleanPhone = phoneNumber.replace(/[\s\-()]/g, '');
-      const searchConditions = [
-        { phoneNumber: cleanPhone },
-        { phoneNumber: cleanPhone.replace(/^\+91/, '') },
-        { phoneNumber: cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone}` },
-      ];
-      user = await User.findOne({ $or: searchConditions });
+      const user = rawPhoneNumber
+        ? await findActiveUserByPhone(rawPhoneNumber)
+        : tokenUser;
 
       if (!user) {
+        res.status(404);
         return renderAccountDeletionPage(req, res, {
-          error: `No account found for phone number "${phoneNumber}".`,
+          error: `No active account found for phone number "${rawPhoneNumber}".`,
+          phoneNumber: rawPhoneNumber,
+          user: tokenUser,
+          token: activeToken,
         });
       }
 
-      const userPhone = user.phoneNumber;
-      const userName = user.name || BRAND.defaultUserName;
-      const userId = user._id;
-
-      const { otherReason = '' } = req.body;
-      let finalReason = reason;
-      if (reason === 'Other' && otherReason.trim()) {
-        finalReason = otherReason.trim();
-      }
-
-      try {
-        await DeletionLog.create({
-          userId,
-          userName,
-          phoneNumber: userPhone,
-          reason: finalReason,
-          details: details || '',
-          deletedVia: 'web_otp',
-          ipAddress: req.ip || req.headers['x-forwarded-for'] || '',
+      // Validate reason before consuming OTP so users don't lose a valid code to a form error
+      const reasonCheck = normalizeDeletionReason(reason, otherReason);
+      if (!reasonCheck.ok) {
+        res.status(400);
+        return renderAccountDeletionPage(req, res, {
+          step: 'verify_otp',
+          error: reasonCheck.message,
+          phoneNumber: user.phoneNumber,
+          user: tokenUser,
+          token: activeToken,
+          reason,
+          otherReason,
+          details,
+          resendWaitSeconds: 0,
         });
-      } catch (logErr) {
-        console.error('Failed to create DeletionLog:', logErr);
       }
 
-      await User.deleteOne({ _id: userId });
-      await Promise.allSettled([
-        Creation.deleteMany({ userId }),
-        Purchase.deleteMany({ userId }),
-        Report.deleteMany({ userId }),
-      ]);
+      const otpCheck = await verifyAndConsumeOtp(user.phoneNumber, otp, {
+        expectedPurpose: 'delete_account',
+      });
+      if (!otpCheck.ok) {
+        res.status(otpCheck.status || 400);
+        return renderAccountDeletionPage(req, res, {
+          step: 'verify_otp',
+          error: otpCheck.message,
+          phoneNumber: user.phoneNumber,
+          user: tokenUser,
+          token: activeToken,
+          reason,
+          otherReason,
+          details,
+          resendWaitSeconds: 0,
+        });
+      }
+
+      const { userPhone } = await permanentlyDeleteUserAccount(user, {
+        reason: reasonCheck.reason,
+        details,
+        deletedVia: 'web_otp',
+        deletePurchases: true,
+      });
 
       return renderAccountDeletionPage(req, res, {
-        success: `Your account registered under <strong>${userPhone}</strong> has been verified via OTP and immediately deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,
+        deletedPhone: userPhone,
+        deletedViaOtp: true,
       });
     }
 
-    // Fallback: Direct deletion via app session token
-    if (!user && phoneNumber) {
-      const cleanPhone = phoneNumber.replace(/[\s\-()]/g, '');
-      const searchConditions = [
-        { phoneNumber: cleanPhone },
-        { phoneNumber: cleanPhone.replace(/^\+91/, '') },
-        { phoneNumber: cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone}` },
-      ];
-      user = await User.findOne({ $or: searchConditions });
-    }
+    // Authenticated app-token deletion (strictly requires verified JWT user; never falls back to phoneNumber)
+    if (action === 'delete_with_token') {
+      if (!tokenUser) {
+        res.status(401);
+        return renderAccountDeletionPage(req, res, {
+          error: 'Your app session token is invalid or expired. Please verify your identity with OTP.',
+          phoneNumber: rawPhoneNumber,
+        });
+      }
 
-    if (!user) {
+      const reasonCheck = normalizeDeletionReason(reason, otherReason);
+      if (!reasonCheck.ok) {
+        res.status(400);
+        return renderAccountDeletionPage(req, res, {
+          error: reasonCheck.message,
+          phoneNumber: tokenUser.phoneNumber,
+          user: tokenUser,
+          token: activeToken,
+          reason,
+          otherReason,
+          details,
+        });
+      }
+
+      const { userPhone } = await permanentlyDeleteUserAccount(tokenUser, {
+        reason: reasonCheck.reason,
+        details,
+        deletedVia: 'web_app_token',
+        deletePurchases: true,
+      });
+
       return renderAccountDeletionPage(req, res, {
-        error: `No active account found. Please check your details and try again.`,
-        phoneNumber,
+        deletedPhone: userPhone,
+        deletedViaOtp: false,
       });
     }
 
-    const userPhone = user.phoneNumber;
-    const userName = user.name || BRAND.defaultUserName;
-    const userId = user._id;
-
-    const { otherReason = '' } = req.body;
-    let finalReason = reason;
-    if (reason === 'Other' && otherReason.trim()) {
-      finalReason = otherReason.trim();
-    }
-
-    try {
-      await DeletionLog.create({
-        userId,
-        userName,
-        phoneNumber: userPhone,
-        reason: finalReason,
-        details: details || '',
-        deletedVia: user ? 'web_app_token' : 'web_otp',
-        ipAddress: req.ip || req.headers['x-forwarded-for'] || '',
-      });
-    } catch (logErr) {
-      console.error('Failed to create DeletionLog:', logErr);
-    }
-
-    await User.deleteOne({ _id: userId });
-    await Promise.allSettled([
-      Creation.deleteMany({ userId }),
-      Purchase.deleteMany({ userId }),
-      Report.deleteMany({ userId }),
-    ]);
-
-    renderAccountDeletionPage(req, res, {
-      success: `Your account registered under <strong>${userPhone}</strong> has been immediately and permanently deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.`,
+    // Reject unknown/missing actions without deleting any account
+    res.status(400);
+    return renderAccountDeletionPage(req, res, {
+      error: 'Invalid request. Please request a verification OTP to delete your account.',
+      phoneNumber: rawPhoneNumber,
+      user: tokenUser,
+      token: activeToken,
     });
   } catch (err) {
     console.error('Error in POST /delete:', err);
-    renderAccountDeletionPage(req, res, {
+    res.status(500);
+    return renderAccountDeletionPage(req, res, {
       error: 'An error occurred while processing account deletion. Please try again.',
-      phoneNumber: req.body.phoneNumber || '',
+      phoneNumber: rawPhoneNumber,
+      step: action === 'verify_delete' || action === 'resend_otp' ? 'verify_otp' : 'input_phone',
+      reason,
+      otherReason,
+      details,
     });
   }
 };

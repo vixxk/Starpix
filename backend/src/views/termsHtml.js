@@ -11,6 +11,7 @@ const renderTermsPage = (req, res) => {
     <div class="doc-card">
       <div class="doc-header">
         <span class="doc-badge-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
           Legal Agreement
         </span>
         <h1 class="doc-title">Terms of Service &amp; Conditions</h1>

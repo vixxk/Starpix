@@ -4,6 +4,7 @@ import PageHead from '../components/PageHead';
 import ConfirmModal from '../components/ConfirmModal';
 import GrantVipModal from '../components/GrantVipModal';
 import UserDetailModal from '../components/UserDetailModal';
+import CreateUserModal from '../components/CreateUserModal';
 import ModalPortal from '../components/ModalPortal';
 import { useToast } from '../context/ToastContext';
 import { TableSkeleton } from '../components/Skeleton';
@@ -34,6 +35,8 @@ import {
   Eye,
   ArrowCounterClockwise,
   Printer,
+  UserPlus,
+  Key,
 } from '@phosphor-icons/react';
 import { resolveMediaUrl } from '../utils/media';
 
@@ -46,6 +49,7 @@ export default function UsersPage() {
 
   // Full User Detail Modal State
   const [detailUser, setDetailUser] = useState(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   // User Directory State
   const [users, setUsers] = useState([]);
@@ -251,14 +255,25 @@ export default function UsersPage() {
               : `Showing page ${delPagination.page} of ${delPagination.totalPages} (${delPagination.totalItems} account deletion records logged)`
           }
           actions={
-            <button
-              type="button"
-              onClick={() => printFilteredPage('landscape')}
-              disabled={activeTab === 'directory' ? loading || users.length === 0 : delLoading || deletionLogs.length === 0}
-              className="btn-secondary w-full sm:w-auto"
-            >
-              <Printer className="w-4 h-4" weight="bold" /> Print
-            </button>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => printFilteredPage('landscape')}
+                disabled={activeTab === 'directory' ? loading || users.length === 0 : delLoading || deletionLogs.length === 0}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" weight="bold" /> Print
+              </button>
+              {activeTab === 'directory' && (
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="btn-primary w-full sm:w-auto"
+                >
+                  <UserPlus className="w-4 h-4" weight="bold" /> Create User
+                </button>
+              )}
+            </div>
           }
         />
 
@@ -385,8 +400,15 @@ export default function UsersPage() {
                 <tbody>
                   {users.map((u) => (
                     <tr
-                      key={u._id}
-                      onClick={() => setDetailUser(u)}
+                      key={u.deletionLogId || u._id}
+                      onClick={() => {
+                        if (u.permanentlyDeleted) {
+                          setDelSearch(u.phoneNumber || '');
+                          setActiveTab('deletions');
+                        } else {
+                          setDetailUser(u);
+                        }
+                      }}
                       className={`cursor-pointer transition-colors ${
                         u.isDeleted ? 'bg-red-500/5 hover:bg-red-500/10' : 'hover:bg-paper-100'
                       }`}
@@ -428,7 +450,7 @@ export default function UsersPage() {
                               <span className="truncate max-w-[44vw] sm:max-w-none">{u.name || BRAND.defaultMobileUserName}</span>
                               {u.isDeleted && (
                                 <span className="text-[9px] font-mono font-bold text-rose-600 bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 uppercase shrink-0 whitespace-nowrap">
-                                  Account Deleted
+                                  {u.permanentlyDeleted ? 'Deleted Permanently' : 'Account Deleted'}
                                 </span>
                               )}
                             </p>
@@ -439,6 +461,14 @@ export default function UsersPage() {
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-600/30 px-1.5 py-0.2">
                                 <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 0}
                               </span>
+                              {u.otpOverrideEnabled && !u.isDeleted && (
+                                <span
+                                  title="Permanent OTP override enabled — SMS OTPs are disabled for this account"
+                                  className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-violet-900 bg-violet-100 border border-violet-700/40 px-1.5 py-0.2 uppercase shrink-0"
+                                >
+                                  <Key className="w-2.5 h-2.5" weight="bold" /> OTP Override
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -453,11 +483,17 @@ export default function UsersPage() {
                         {u.isDeleted ? (
                           <div>
                             <span className="badge-red flex items-center gap-1 w-max">
-                              <XCircle className="w-3.5 h-3.5" /> Account Deleted
+                              <XCircle className="w-3.5 h-3.5" /> {u.permanentlyDeleted ? 'Permanently Deleted' : 'Account Deleted'}
                             </span>
+                            {u.deletionReason && (
+                              <p className="text-[10px] text-ink-soft font-medium mt-1 truncate max-w-[180px]" title={u.deletionReason}>
+                                {u.deletionReason}
+                              </p>
+                            )}
                             {u.deletedAt && (
-                              <p className="text-[10px] font-mono text-rose-600 mt-1">
+                              <p className="text-[10px] font-mono text-rose-600 mt-0.5">
                                 {new Date(u.deletedAt).toLocaleDateString()}
+                                {u.deletedVia ? ` · ${u.deletedVia === 'admin_panel' ? 'Admin' : u.deletedVia === 'web_otp' ? 'Web OTP' : u.deletedVia === 'web_app_token' ? 'Web' : 'App'}` : ''}
                               </p>
                             )}
                           </div>
@@ -494,52 +530,72 @@ export default function UsersPage() {
                       <td className="text-ink-mute text-xs font-mono">
                         <div className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-ink-mute" />
-                          {new Date(u.createdAt).toLocaleDateString()}
+                          <span>
+                            {u.permanentlyDeleted && u.deletedAt
+                              ? `${new Date(u.deletedAt).toLocaleDateString()} (Del)`
+                              : new Date(u.createdAt).toLocaleDateString()}
+                          </span>
                         </div>
                       </td>
                       <td className="print:hidden" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setDetailUser(u)}
-                            title="View full user details"
-                            className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
-                          >
-                            <Eye className="w-3.5 h-3.5" weight="bold" /> Details
-                          </button>
-                          {u.isDeleted ? (
+                          {u.permanentlyDeleted ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenRestoreModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-emerald-700 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              onClick={() => {
+                                setDelSearch(u.phoneNumber || '');
+                                setActiveTab('deletions');
+                              }}
+                              title="Open Account Deletion Logs for this user"
+                              className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
                             >
-                              <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" /> Restore
-                            </button>
-                          ) : u.isPremium ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenVipModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
-                            >
-                              <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
+                              <Clock className="w-3.5 h-3.5" weight="bold" /> View Log
                             </button>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenVipModal(u)}
-                              className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
-                            >
-                              <CrownSimple className="w-3.5 h-3.5" weight="fill" /> Grant VIP
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setDetailUser(u)}
+                                title="View full user details"
+                                className="inline-flex items-center gap-1 border-2 border-ink bg-paper-50 hover:bg-ink hover:text-paper-50 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              >
+                                <Eye className="w-3.5 h-3.5" weight="bold" /> Details
+                              </button>
+                              {u.isDeleted ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenRestoreModal(u)}
+                                  className="inline-flex items-center gap-1 border-2 border-emerald-700 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                                >
+                                  <ArrowCounterClockwise className="w-3.5 h-3.5" weight="bold" /> Restore
+                                </button>
+                              ) : u.isPremium ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenVipModal(u)}
+                                  className="inline-flex items-center gap-1 border-2 border-red-700 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                                >
+                                  <ShieldSlash className="w-3.5 h-3.5" weight="bold" /> Revoke VIP
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenVipModal(u)}
+                                  className="inline-flex items-center gap-1 border-2 border-ink bg-amber-400 hover:bg-amber-300 text-ink px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                                >
+                                  <CrownSimple className="w-3.5 h-3.5" weight="fill" /> Grant VIP
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDeleteModal(u)}
+                                title="Delete user permanently"
+                                className="inline-flex items-center gap-1 border-2 border-red-800 bg-red-600 hover:bg-red-700 text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
+                              >
+                                <Trash className="w-3.5 h-3.5" weight="bold" /> Delete
+                              </button>
+                            </>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDeleteModal(u)}
-                            title="Delete user permanently"
-                            className="inline-flex items-center gap-1 border-2 border-red-800 bg-red-600 hover:bg-red-700 text-white px-2.5 py-1.5 max-lg:px-[3vw] max-lg:py-[2.4vw] text-[10px] max-lg:text-[clamp(10px,3vw,11px)] font-bold uppercase tracking-wider rounded-[2px] shadow-hard-sm transition-all whitespace-nowrap"
-                          >
-                            <Trash className="w-3.5 h-3.5" weight="bold" /> Delete
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -580,7 +636,7 @@ export default function UsersPage() {
           </div>
 
           {delLoading ? (
-            <TableSkeleton rows={6} cols={5} />
+            <TableSkeleton rows={6} cols={4} />
           ) : delFetchError ? (
             <div className="panel p-[8vw] sm:p-10 text-center space-y-3 border-red-600">
               <p className="text-sm font-bold text-red-700">Failed to fetch deletion logs</p>
@@ -602,7 +658,6 @@ export default function UsersPage() {
                     <th>User & Phone</th>
                     <th>Reason for Deletion</th>
                     <th>Method / Channel</th>
-                    <th>IP Address</th>
                     <th>Date & Time</th>
                   </tr>
                 </thead>
@@ -649,9 +704,6 @@ export default function UsersPage() {
                             Mobile App API
                           </span>
                         )}
-                      </td>
-                      <td className="font-mono text-xs text-ink-mute">
-                        {log.ipAddress || '—'}
                       </td>
                       <td className="font-mono text-xs text-ink-mute">
                         <div className="flex items-center gap-1">
@@ -752,6 +804,12 @@ export default function UsersPage() {
         onUserUpdated={() => fetchUsers()}
         onOpenPhoto={(photoInfo) => setSelectedPhotoUser(photoInfo)}
         onDeleteUser={(u) => handleOpenDeleteModal(u)}
+      />
+
+      <CreateUserModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onCreated={() => fetchUsers()}
       />
 
       {/* User Profile Photo Preview Lightbox Modal */}

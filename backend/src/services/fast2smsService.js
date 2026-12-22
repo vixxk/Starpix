@@ -97,14 +97,30 @@ async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetch
 
   const payload = buildFast2SmsPayload({ numbers, otp, config });
 
-  const response = await fetchImpl(FAST2SMS_BULK_V2_URL, {
-    method: 'POST',
-    headers: {
-      authorization: config.apiKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
+  let response;
+  try {
+    const fetchOptions = {
+      method: 'POST',
+      headers: {
+        authorization: config.apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    };
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      fetchOptions.signal = AbortSignal.timeout(15000);
+    }
+    response = await fetchImpl(FAST2SMS_BULK_V2_URL, fetchOptions);
+  } catch (networkErr) {
+    throw new Fast2SmsError(
+      'Unable to reach OTP SMS provider right now. Please try again in a moment.',
+      {
+        statusCode: 502,
+        code: 'FAST2SMS_NETWORK_ERROR',
+        details: networkErr?.message || String(networkErr),
+      }
+    );
+  }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data?.return !== true) {

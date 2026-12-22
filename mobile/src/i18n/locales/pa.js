@@ -614,4 +614,7 @@ nav_search_status: "ਸਟੇਟਸ ਖੋਜੋ",
   ai_started_popup_msg: "AI ਕ੍ਰਿਏਸ਼ਨ ਵਿੱਚ ਲਗਭਗ 1 ਮਿੰਟ ਲੱਗਦਾ ਹੈ। ਐਪ ਦੀ ਪੜਚੋਲ ਕਰਦੇ ਰਹੋ ਅਤੇ ਬਾਅਦ ਵਿੱਚ 'ਡਾਊਨਲੋਡ' ਵਿੱਚ ਆਪਣੀ ਤਿਆਰ ਕੀਤੀ ਸਮੱਗਰੀ ਵੇਖੋ।",
   ai_keep_exploring: "ਪੜਚੋਲ ਕਰੋ",
   ai_go_to_downloads: "ਡਾਊਨਲੋਡ",
+  vip_badge_7d: "7 ਦਿਨ",
+  vip_badge_30d: "30 ਦਿਨ",
+  vip_badge_1y: "1 ਸਾਲ",
 };

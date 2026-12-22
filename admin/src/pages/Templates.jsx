@@ -24,6 +24,8 @@ import {
   CrownSimple,
   ImageSquare,
   Printer,
+  ListNumbers,
+  SortAscending,
 } from '@phosphor-icons/react';
 
 import {
@@ -33,11 +35,13 @@ import {
 } from '../modules/templates';
 import CreationsTable from '../modules/aiVideoTemplates/CreationsTable';
 import MediaPreviewModal from '../modules/aiVideoTemplates/MediaPreviewModal';
+import CustomFeedManager from '../components/CustomFeedManager';
 
 export default function Templates() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = searchParams.get('tab') === 'creations' ? 'creations' : 'templates';
+  const rawTab = searchParams.get('tab');
+  const currentTab = rawTab === 'creations' || rawTab === 'custom-feed' ? rawTab : 'templates';
   const [activeTab, setActiveTab] = useState(currentTab);
 
   const [templates, setTemplates] = useState([]);
@@ -46,6 +50,7 @@ export default function Templates() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'published', 'unpublished'
+  const [sortBy, setSortBy] = useState('newest');
   const [dateFilter, setDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
@@ -70,27 +75,27 @@ export default function Templates() {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab === 'creations' || tab === 'templates') {
+    if (tab === 'creations' || tab === 'templates' || tab === 'custom-feed') {
       setActiveTab(tab);
     }
   }, [searchParams]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    setSearchParams(tab === 'creations' ? { tab: 'creations' } : {});
+    setSearchParams(tab === 'templates' ? {} : { tab });
   };
 
   const fetchTemplates = async () => {
     setLoading(true);
     try {
-      const params = { page, limit: 10, ...getDateFilterParams(dateFilter) };
+      const params = { page, limit: 10, sort: sortBy, ignoreCustomFeed: 'true', ...getDateFilterParams(dateFilter) };
       if (search) params.search = search;
       if (selectedCategory) params.categoryId = selectedCategory;
       if (statusFilter !== 'all') params.active = statusFilter;
 
       const [resT, resC] = await Promise.all([
         API.get('/templates', { params }),
-        API.get('/categories'),
+        API.get('/categories', { params: { sort: 'newest' } }),
       ]);
 
       setTemplates(resT.data.data || []);
@@ -144,14 +149,14 @@ export default function Templates() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, selectedCategory, statusFilter, dateFilter]);
+  }, [search, selectedCategory, statusFilter, sortBy, dateFilter]);
 
   useEffect(() => {
     if (activeTab === 'templates') {
       fetchTemplates();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, selectedCategory, statusFilter, dateFilter, activeTab]);
+  }, [page, search, selectedCategory, statusFilter, sortBy, dateFilter, activeTab]);
 
   useEffect(() => {
     if (activeTab === 'creations') {
@@ -286,29 +291,47 @@ export default function Templates() {
     <div className="space-y-[4vw] sm:space-y-5">
       <div className="print:hidden space-y-[4vw] sm:space-y-5">
         <PageHead
-          icon={activeTab === 'templates' ? <Layout className="w-6 h-6" weight="duotone" /> : <ImageSquare className="w-6 h-6 text-flame-500" weight="duotone" />}
-          title={activeTab === 'templates' ? 'Template Studio' : 'User Generated Content'}
+          icon={
+            activeTab === 'templates' ? (
+              <Layout className="w-6 h-6" weight="duotone" />
+            ) : activeTab === 'custom-feed' ? (
+              <ListNumbers className="w-6 h-6 text-amber-600" weight="bold" />
+            ) : (
+              <ImageSquare className="w-6 h-6 text-flame-500" weight="duotone" />
+            )
+          }
+          title={
+            activeTab === 'templates'
+              ? 'Template Studio'
+              : activeTab === 'custom-feed'
+              ? 'Custom Template Feed'
+              : 'User Generated Content'
+          }
           subtitle={
             activeTab === 'templates'
               ? `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total templates)`
+              : activeTab === 'custom-feed'
+              ? 'Control the top N templates shown first to every user on Home & Trending'
               : `Showing page ${creationPagination.page} of ${creationPagination.totalPages} (${creationPagination.totalItems} non-AI status creations generated from home page)`
           }
           actions={
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => printFilteredPage('landscape')}
-                disabled={activeTab === 'templates' ? loading || templates.length === 0 : creationLoading || creations.length === 0}
-                className="btn-secondary w-full sm:w-auto"
-              >
-                <Printer className="w-4 h-4" weight="bold" /> Print
-              </button>
-              {activeTab === 'templates' && (
-                <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
-                  <Plus className="w-4 h-4" weight="bold" /> New Template
+            activeTab === 'custom-feed' ? null : (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-[2.5vw] sm:gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => printFilteredPage('landscape')}
+                  disabled={activeTab === 'templates' ? loading || templates.length === 0 : creationLoading || creations.length === 0}
+                  className="btn-secondary w-full sm:w-auto"
+                >
+                  <Printer className="w-4 h-4" weight="bold" /> Print
                 </button>
-              )}
-            </div>
+                {activeTab === 'templates' && (
+                  <button onClick={handleOpenCreate} className="btn-primary w-full sm:w-auto">
+                    <Plus className="w-4 h-4" weight="bold" /> New Template
+                  </button>
+                )}
+              </div>
+            )
           }
         />
 
@@ -337,6 +360,18 @@ export default function Templates() {
           >
             <ImageSquare className="w-4 h-4 shrink-0 max-[380px]:hidden" weight="fill" />
             <span className="truncate">User Generated Content ({creationPagination.totalItems})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('custom-feed')}
+            className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
+              activeTab === 'custom-feed'
+                ? 'bg-amber-400 text-ink border-ink shadow-hard-sm'
+                : 'bg-paper-100 text-ink-mute border-transparent hover:text-ink'
+            }`}
+          >
+            <ListNumbers className="w-4 h-4 shrink-0 max-[380px]:hidden" weight="bold" />
+            <span className="truncate">Custom Feed</span>
           </button>
         </div>
       </div>
@@ -400,11 +435,28 @@ export default function Templates() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="select pl-8 sm:pl-10 w-full sm:w-48 max-lg:text-base sm:text-sm font-semibold"
+                className="select pl-8 sm:pl-10 w-full sm:w-44 max-lg:text-base sm:text-sm font-semibold"
               >
                 <option value="all">All Statuses</option>
                 <option value="published">Published Only</option>
                 <option value="unpublished">Unpublished / Hidden</option>
+              </select>
+            </div>
+            <div className="relative min-w-0">
+              <SortAscending className="w-4 h-4 text-ink-mute absolute left-3 sm:left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort templates by"
+                className="select pl-8 sm:pl-10 w-full sm:w-44 max-lg:text-base sm:text-sm font-semibold"
+              >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="popular">Most Used</option>
+                <option value="views">Most Viewed</option>
+                <option value="name_asc">Name (A–Z)</option>
+                <option value="name_desc">Name (Z–A)</option>
+                <option value="order">Display Order</option>
               </select>
             </div>
           </div>
@@ -523,6 +575,12 @@ export default function Templates() {
         />
       </div>
         </>
+      ) : activeTab === 'custom-feed' ? (
+        <CustomFeedManager
+          feedKey="templates"
+          title="Custom Home Template Feed"
+          subtitle="Pin and order your top N templates for all users. Remaining templates stay below automatically."
+        />
       ) : (
         <CreationsTable
           creations={creations}

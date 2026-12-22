@@ -1,84 +1,23 @@
-const asyncHandler = require('../utils/asyncHandler');
 const crypto = require('crypto');
+const asyncHandler = require('../utils/asyncHandler');
 const User = require('../models/User');
-const Creation = require('../models/Creation');
-const Purchase = require('../models/Purchase');
-const DeletionLog = require('../models/DeletionLog');
-const OtpCode = require('../models/OtpCode');
 const generateToken = require('../utils/generateToken');
-const { BRAND } = require('../config/brand');
 const {
-  Fast2SmsError,
-  getFast2SmsConfig,
-  generateSixDigitOtp,
-  hashOtpCode,
-  sendOtpViaFast2Sms,
-} = require('../services/fast2smsService');
+  issueOtpCode,
+  verifyAndConsumeOtp,
+} = require('../services/otpService');
+const { hashOtpCode } = require('../services/fast2smsService');
+const {
+  permanentlyDeleteUserAccount,
+} = require('../services/accountDeletionService');
 
-const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
-const OTP_MAX_VERIFY_ATTEMPTS = 5;
-
-function getDemoOtpForPhone(fullPhone) {
-  const demoCode = String(process.env.OTP_DEMO_CODE || '').trim();
-  const rawPhones = String(process.env.OTP_DEMO_PHONES || '').trim();
-  if (!/^\d{6}$/.test(demoCode) || !rawPhones) return null;
-
-  const allowed = rawPhones
-    .split(',')
-    .map((p) => p.replace(/\s+/g, ''))
-    .filter(Boolean);
-  const normalizedTarget = String(fullPhone || '').replace(/\s+/g, '');
-  const matched = allowed.some(
-    (entry) => entry === normalizedTarget || normalizedTarget.endsWith(entry)
-  );
-  return matched ? demoCode : null;
-}
-
-async function verifyAndConsumeOtp(fullPhone, submittedOtp) {
+function matchesOtpOverride(user, fullPhone, submittedOtp) {
+  if (!user?.otpOverrideEnabled || !user?.otpOverrideHash) return false;
   const cleanOtp = String(submittedOtp || '').trim();
-  if (!/^\d{6}$/.test(cleanOtp)) {
-    return { ok: false, status: 400, code: 'INVALID_OTP_FORMAT', message: 'Please enter a valid 6-digit OTP code' };
-  }
-
-  const otpRecord = await OtpCode.findOne({ phoneNumber: fullPhone });
-  if (!otpRecord || otpRecord.expiresAt <= new Date()) {
-    if (otpRecord) {
-      await OtpCode.deleteOne({ _id: otpRecord._id });
-    }
-    return {
-      ok: false,
-      status: 400,
-      code: 'OTP_EXPIRED',
-      message: 'OTP has expired or was not requested. Please request a new OTP.',
-    };
-  }
-
-  if (otpRecord.attempts >= OTP_MAX_VERIFY_ATTEMPTS) {
-    return {
-      ok: false,
-      status: 429,
-      code: 'OTP_MAX_ATTEMPTS',
-      message: 'Too many incorrect OTP attempts. Please request a new OTP.',
-    };
-  }
-
-  const expectedBuf = Buffer.from(otpRecord.otpHash, 'hex');
+  if (!/^\d{6}$/.test(cleanOtp)) return false;
+  const expectedBuf = Buffer.from(user.otpOverrideHash, 'hex');
   const actualBuf = Buffer.from(hashOtpCode(fullPhone, cleanOtp), 'hex');
-  const isMatch = expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
-
-  if (!isMatch) {
-    otpRecord.attempts += 1;
-    await otpRecord.save();
-    return {
-      ok: false,
-      status: 400,
-      code: 'INVALID_OTP',
-      message: 'Invalid OTP code. Please check and try again.',
-    };
-  }
-
-  await OtpCode.deleteOne({ _id: otpRecord._id });
-  return { ok: true };
+  return expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
 // @desc    Request OTP for phone number
@@ -92,7 +31,7 @@ const requestOtp = asyncHandler(async (req, res) => {
   }
 
   const fullPhone = `${countryCode}${phoneNumber}`.replace(/\s+/g, '');
-  const existingUser = await User.findOne({ phoneNumber: fullPhone, isDeleted: { $ne: true } });
+  const existingUser = await User.findOne({ phoneNumber: fullPhone, isDeleted: { $ne: true } }).select('+otpOverrideHash');
 
   // If logging in, block user if account does not exist
   if (isNewUser === false || isNewUser === 'false') {
@@ -116,47 +55,34 @@ const requestOtp = asyncHandler(async (req, res) => {
     }
   }
 
-  const existingOtp = await OtpCode.findOne({ phoneNumber: fullPhone });
-  if (existingOtp && existingOtp.lastSentAt && Date.now() - new Date(existingOtp.lastSentAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
-    const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - (Date.now() - new Date(existingOtp.lastSentAt).getTime())) / 1000);
-    return res.status(429).json({
-      success: false,
-      code: 'OTP_COOLDOWN',
-      message: `Please wait ${waitSec}s before requesting another OTP.`,
+  // Admin-configured permanent OTP override: never dispatch SMS OTP to these accounts
+  if (existingUser?.otpOverrideEnabled && existingUser?.otpOverrideHash) {
+    console.log(`[OTP] Skipped SMS OTP for ${countryCode} ${phoneNumber} (permanent OTP override enabled)`);
+    return res.status(200).json({
+      success: true,
+      message: 'OTP sent successfully',
+      data: {
+        phoneNumber,
+        countryCode,
+        exists: true,
+        expiresInSeconds: 600,
+      },
     });
   }
 
-  const demoOtp = getDemoOtpForPhone(fullPhone);
-  const otp = demoOtp || generateSixDigitOtp();
-  const { expiryMinutes } = getFast2SmsConfig();
-
-  if (!demoOtp) {
-    try {
-      await sendOtpViaFast2Sms({ phoneNumber, countryCode, otp });
-    } catch (smsErr) {
-      if (smsErr instanceof Fast2SmsError) {
-        return res.status(smsErr.statusCode).json({
-          success: false,
-          code: smsErr.code,
-          message: smsErr.message,
-        });
-      }
-      throw smsErr;
-    }
+  const otpResult = await issueOtpCode({
+    fullPhone,
+    phoneNumber,
+    countryCode,
+    purpose: 'auth',
+  });
+  if (!otpResult.ok) {
+    return res.status(otpResult.status).json({
+      success: false,
+      code: otpResult.code,
+      message: otpResult.message,
+    });
   }
-
-  const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
-  await OtpCode.findOneAndUpdate(
-    { phoneNumber: fullPhone },
-    {
-      phoneNumber: fullPhone,
-      otpHash: hashOtpCode(fullPhone, otp),
-      attempts: 0,
-      lastSentAt: new Date(),
-      expiresAt,
-    },
-    { upsert: true, new: true }
-  );
 
   console.log(`[OTP] Sent Fast2SMS OTP to ${countryCode} ${phoneNumber} (exists: ${Boolean(existingUser)})`);
 
@@ -167,7 +93,7 @@ const requestOtp = asyncHandler(async (req, res) => {
       phoneNumber,
       countryCode,
       exists: Boolean(existingUser),
-      expiresInSeconds: expiryMinutes * 60,
+      expiresInSeconds: otpResult.expiresInSeconds,
     },
   });
 });
@@ -183,7 +109,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
   }
 
   const fullPhone = `${countryCode}${phoneNumber}`.replace(/\s+/g, '');
-  let user = await User.findOne({ phoneNumber: fullPhone });
+  let user = await User.findOne({ phoneNumber: fullPhone }).select('+otpOverrideHash');
 
   const isSigningUp = isNewUser === true || isNewUser === 'true';
 
@@ -196,13 +122,23 @@ const verifyOtp = asyncHandler(async (req, res) => {
       });
     }
 
-    const otpCheck = await verifyAndConsumeOtp(fullPhone, otp);
-    if (!otpCheck.ok) {
-      return res.status(otpCheck.status).json({
-        success: false,
-        code: otpCheck.code,
-        message: otpCheck.message,
-      });
+    if (user.otpOverrideEnabled && user.otpOverrideHash) {
+      if (!matchesOtpOverride(user, fullPhone, otp)) {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_OTP',
+          message: 'Invalid OTP code. Please check and try again.',
+        });
+      }
+    } else {
+      const otpCheck = await verifyAndConsumeOtp(fullPhone, otp, { expectedPurpose: 'auth' });
+      if (!otpCheck.ok) {
+        return res.status(otpCheck.status).json({
+          success: false,
+          code: otpCheck.code,
+          message: otpCheck.message,
+        });
+      }
     }
 
     // Existing user logging in: only update last login timestamp, do not create
@@ -273,7 +209,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
     }
   }
 
-  const signupOtpCheck = await verifyAndConsumeOtp(fullPhone, otp);
+  const signupOtpCheck = await verifyAndConsumeOtp(fullPhone, otp, { expectedPurpose: 'auth' });
   if (!signupOtpCheck.ok) {
     return res.status(signupOtpCheck.status).json({
       success: false,
@@ -439,38 +375,11 @@ const deleteAccount = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'User not found' });
   }
 
-  // Delete user document and associated user data permanently & immediately
-  try {
-    await DeletionLog.create({
-      userId: user._id,
-      userName: user.name || BRAND.defaultUserName,
-      phoneNumber: user.phoneNumber,
-      reason: req.body.reason || 'Mobile App User Request',
-      deletedVia: 'mobile_app_api',
-      ipAddress: req.ip || req.headers['x-forwarded-for'] || '',
-    });
-  } catch (e) {
-    console.error('Failed to create DeletionLog in API:', e);
-  }
-
-  await User.deleteOne({ _id: userId });
-  const CreditTransaction = require('../models/CreditTransaction');
-  const Report = require('../models/Report');
-  const Analytics = require('../models/Analytics');
-  const OtpCode = require('../models/OtpCode');
-  const AIGenerationJob = require('../models/AIGenerationJob');
-  const cleanTasks = [
-    Creation.deleteMany({ userId }),
-    Purchase.deleteMany({ userId }),
-    CreditTransaction.deleteMany({ userId }),
-    Report.deleteMany({ userId }),
-    Analytics.deleteMany({ userId }),
-    AIGenerationJob.deleteMany({ userId }),
-  ];
-  if (user.phoneNumber) {
-    cleanTasks.push(OtpCode.deleteMany({ phoneNumber: user.phoneNumber }));
-  }
-  await Promise.allSettled(cleanTasks);
+  await permanentlyDeleteUserAccount(user, {
+    reason: req.body.reason || 'Mobile App User Request',
+    deletedVia: 'mobile_app_api',
+    deletePurchases: true,
+  });
 
   res.status(200).json({
     success: true,

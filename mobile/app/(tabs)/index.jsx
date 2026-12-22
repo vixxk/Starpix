@@ -36,6 +36,7 @@ import {
 import PressableScale from '../../src/components/PressableScale';
 import Toast from '../../src/components/Toast';
 import ReelPersonalizationOverlay from '../../src/components/ReelPersonalizationOverlay';
+import FooterOverlay from '../../src/components/FooterOverlay';
 import LanguageModal from '../../src/components/LanguageModal';
 import AppVideo, { ResizeMode } from '../../src/components/AppVideo';
 import Skeleton from '../../src/components/Skeleton';
@@ -401,6 +402,15 @@ export default function HomeScreen() {
           };
         });
         setReels(apiReels);
+        // Prefetch the first reel's default footer PNG & thumbnails immediately so it never misses on initial open
+        const firstFooters = apiReels[0]?.footers || [];
+        firstFooters.slice(0, 4).forEach((f, idx) => {
+          const rawUrl = idx === 0 ? (f.asset || f.thumbnail) : (f.thumbnail || f.asset);
+          const resolved = rawUrl ? resolveMediaUrl(rawUrl) : '';
+          if (resolved && !/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(resolved)) {
+            Image.prefetch(resolved).catch(() => {});
+          }
+        });
       } else {
         setReels([]);
       }
@@ -462,14 +472,35 @@ export default function HomeScreen() {
 
   const activeReel = displayReels[currentReelIndex] || displayReels[0];
 
+  const isVipActive = checkHasActiveSubscription(user);
+
   const getSubscriptionLabel = () => {
-    if (!checkHasActiveSubscription(user)) {
+    if (!isVipActive) {
       return t('pro_badge') || 'PRO';
     }
-    const plan = user.subscriptionPlan;
-    if (plan === '7days') return '7D VIP';
-    if (plan === '30days') return '30D VIP';
-    if (plan === '1year' || plan === 'annual') return '1Y VIP';
+    const sp = String(user?.subscriptionPlan || '').trim().toLowerCase();
+    if (
+      sp.includes('year') ||
+      sp.includes('annual') ||
+      sp.includes('365') ||
+      /(?:^|[^a-z0-9])1yr?(?:[^a-z0-9]|$)/.test(sp)
+    ) {
+      return t('vip_badge_1y', { defaultValue: '1 Year' });
+    }
+    if (
+      sp.includes('30') ||
+      sp.includes('month') ||
+      /(?:^|[^a-z0-9])30d(?:[^a-z0-9]|$)/.test(sp)
+    ) {
+      return t('vip_badge_30d', { defaultValue: '30 Days' });
+    }
+    if (
+      sp.includes('7') ||
+      sp.includes('week') ||
+      /(?:^|[^a-z0-9])7d(?:[^a-z0-9]|$)/.test(sp)
+    ) {
+      return t('vip_badge_7d', { defaultValue: '7 Days' });
+    }
     return t('vip') || 'VIP';
   };
 
@@ -857,7 +888,7 @@ export default function HomeScreen() {
       : (item.defaultFrame ? getFooterKey({ id: item.defaultFrame }, 0) : defaultFrameId);
     const selectedCustomFooter = resolveSelectedFooter(templateFooters, itemFrameId);
     const shouldMountVideo = isCurrentActive && isScreenFocused;
-    const shouldPlayMedia = isPlaying && shouldMountVideo && activeReelPlaybackReady;
+    const shouldPlayMedia = isPlaying && shouldMountVideo && activeReelPlaybackReady && !showDownloadShareModal;
     const isLockedPaid = item.isPaid && !isTemplateUnlocked(item);
 
     return (
@@ -911,36 +942,23 @@ export default function HomeScreen() {
               }
 
               return (
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    top: fTop,
-                    width: cardWidth,
-                    height: fHeight,
-                    overflow: 'hidden',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    zIndex: selectedCustomFooter.zIndex || 10,
-                    elevation: 12,
-                  }}
-                  pointerEvents="none"
-                >
-                  {isVideoAsset && shouldMountVideo ? (
-                    <AppVideo
-                      key={`footer_${selectedCustomFooter.id || 'curr'}_${item.id}`}
-                      source={{ uri: footerUri }}
-                      style={{ width: cardWidth, height: fHeight }}
-                      resizeMode={ResizeMode.STRETCH}
-                      shouldPlay={shouldPlayMedia}
-                      isLooping
-                      isMuted
-                      showLoadingSpinner={false}
-                    />
-                  ) : !isVideoAsset ? (
-                    <Image source={{ uri: footerUri }} style={{ width: cardWidth, height: fHeight }} resizeMode="stretch" resizeMethod="resize" />
-                  ) : null}
-                </View>
+                <FooterOverlay
+                  key={`footer_${selectedCustomFooter.id || 'curr'}_${item.id}`}
+                  uri={footerUri}
+                  isVideo={isVideoAsset && shouldMountVideo}
+                  left={0}
+                  top={fTop}
+                  width={cardWidth}
+                  height={fHeight}
+                  zIndex={selectedCustomFooter.zIndex || 10}
+                  elevation={12}
+                  resizeMode="stretch"
+                  videoResizeMode={ResizeMode.STRETCH}
+                  shouldPlay={shouldPlayMedia}
+                  isLooping
+                  isMuted
+                  showSkeleton={!isVideoAsset || shouldMountVideo}
+                />
               );
             })()}
 
@@ -1160,13 +1178,44 @@ export default function HomeScreen() {
               hapticTap();
               router.push('/ai-video');
             }}
-            scaleTo={0.93}
+            scaleTo={0.94}
             style={styles.aiTrendsBtn}
             contentStyle={styles.aiTrendsContent}
           >
-            <Ionicons name="flash" size={fontScale(12.5)} color={COLORS.primary} />
-            <Text style={styles.aiTrendsText} numberOfLines={1}>
+            <Ionicons name="flash" size={fontScale(11.5)} color="#FFFFFF" />
+            <Text
+              style={styles.aiTrendsText}
+              numberOfLines={1}
+              allowFontScaling={false}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+            >
               {t('ai_trends')}
+            </Text>
+          </PressableScale>
+
+          <PressableScale
+            onPress={() => {
+              hapticTap();
+              router.push('/vip');
+            }}
+            scaleTo={0.94}
+            style={[styles.proBtn, isVipActive ? styles.proBtnVip : styles.proBtnFree]}
+            contentStyle={styles.proContent}
+          >
+            <MaterialCommunityIcons
+              name="crown"
+              size={fontScale(12)}
+              color={isVipActive ? '#FBBF24' : '#D97706'}
+            />
+            <Text
+              style={[styles.proText, isVipActive ? styles.proTextVip : styles.proTextFree]}
+              numberOfLines={1}
+              allowFontScaling={false}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+            >
+              {getSubscriptionLabel()}
             </Text>
           </PressableScale>
 
@@ -1175,25 +1224,12 @@ export default function HomeScreen() {
               hapticTap();
               setShowLanguageModal(true);
             }}
-            scaleTo={0.9}
+            scaleTo={0.92}
             style={styles.langBtn}
             contentStyle={styles.iconCenter}
             accessibilityLabel={t('language_title')}
           >
-            <Ionicons name="globe-outline" size={fontScale(18)} color={COLORS.maroon} />
-          </PressableScale>
-
-          <PressableScale
-            onPress={() => {
-              hapticTap();
-              router.push('/vip');
-            }}
-            scaleTo={0.93}
-            style={styles.proBtn}
-            contentStyle={styles.proContent}
-          >
-            <MaterialCommunityIcons name="crown" size={fontScale(13)} color="#1E1B2E" />
-            <Text style={styles.proText}>{getSubscriptionLabel()}</Text>
+            <Ionicons name="language-outline" size={fontScale(16.5)} color="#334155" />
           </PressableScale>
         </View>
       </View>
@@ -1338,7 +1374,7 @@ export default function HomeScreen() {
           <FlatList
             ref={flatListRef}
             data={displayReels}
-            extraData={`${i18n.language}_${currentReelIndex}_${Object.keys(selectedFrames).length}_${isFeedMuted}_${isPlaying}_${isScreenFocused}`}
+            extraData={`${i18n.language}_${currentReelIndex}_${JSON.stringify(selectedFrames)}_${isFeedMuted}_${isPlaying}_${isScreenFocused}`}
             keyExtractor={(item, index) => item.id || `reel_${index}`}
             renderItem={renderReelItem}
             pagingEnabled={Platform.OS === 'ios'}

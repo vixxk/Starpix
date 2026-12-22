@@ -2,8 +2,9 @@ const asyncHandler = require('../utils/asyncHandler');
 const Template = require('../models/Template');
 const Category = require('../models/Category');
 const Analytics = require('../models/Analytics');
-const { STANDARDIZED_FOOTERS, DEFAULT_CANVAS_LAYERS } = require('../constants/standardFooters');
+const { getDefaultFootersForCategory, DEFAULT_CANVAS_LAYERS } = require('../constants/standardFooters');
 const { buildDateQuery } = require('../utils/dateFilter');
+const { getActiveFeedConfig, applyCustomFeedOrder } = require('../utils/customFeed');
 
 const annotateTemplateWithUserAccess = (templateDoc, user) => {
   if (!templateDoc) return templateDoc;
@@ -93,19 +94,45 @@ const getTemplates = asyncHandler(async (req, res) => {
   if (sort === 'trending' || filter === 'trending') {
     sortOption = { isPinned: -1, order: 1, sortOrder: 1, trendingScore: -1, views: -1 };
   } else if (sort === 'popular') {
-    sortOption = { isPinned: -1, order: 1, sortOrder: 1, uses: -1, views: -1 };
+    sortOption = { uses: -1, views: -1, createdAt: -1 };
+  } else if (sort === 'views') {
+    sortOption = { views: -1, createdAt: -1 };
   } else if (sort === 'newest') {
-    sortOption = { isPinned: -1, order: 1, sortOrder: 1, createdAt: -1 };
+    sortOption = { createdAt: -1 };
+  } else if (sort === 'oldest') {
+    sortOption = { createdAt: 1 };
+  } else if (sort === 'name_asc') {
+    sortOption = { name: 1 };
+  } else if (sort === 'name_desc') {
+    sortOption = { name: -1 };
   } else if (sort === 'order' || sort === 'sortOrder') {
     sortOption = { isPinned: -1, order: 1, sortOrder: 1, createdAt: -1 };
   }
 
   const total = await Template.countDocuments(query);
-  const templates = await Template.find(query)
-    .populate('categoryId', 'name nameTranslations slug icon')
-    .sort(sortOption)
-    .skip(skip)
-    .limit(limit);
+  const activeFeed =
+    active !== 'false' &&
+    active !== 'unpublished' &&
+    !search &&
+    req.query.ignoreCustomFeed !== 'true' &&
+    sort !== 'newest' &&
+    sort !== 'oldest'
+      ? await getActiveFeedConfig('templates')
+      : null;
+
+  let templates;
+  if (activeFeed) {
+    const allMatched = await Template.find(query)
+      .populate('categoryId', 'name nameTranslations slug icon')
+      .sort(sortOption);
+    templates = applyCustomFeedOrder(allMatched, activeFeed).slice(skip, skip + limit);
+  } else {
+    templates = await Template.find(query)
+      .populate('categoryId', 'name nameTranslations slug icon')
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limit);
+  }
 
   const annotatedTemplates = templates.map((t) => annotateTemplateWithUserAccess(t, req.user));
 
@@ -126,10 +153,14 @@ const getTemplates = asyncHandler(async (req, res) => {
 // @access  Public
 const getTrendingTemplates = asyncHandler(async (req, res) => {
   const limit = parseInt(req.query.limit, 10) || 10;
-  const templates = await Template.find({ active: { $ne: false } })
+  const activeFeed = await getActiveFeedConfig('templates');
+  let templates = await Template.find({ active: { $ne: false } })
     .populate('categoryId', 'name nameTranslations slug icon')
     .sort({ isPinned: -1, order: 1, sortOrder: 1, trendingScore: -1, uses: -1, views: -1 })
-    .limit(limit);
+    .limit(activeFeed ? Math.max(limit + activeFeed.topCount, 50) : limit);
+  if (activeFeed) {
+    templates = applyCustomFeedOrder(templates, activeFeed).slice(0, limit);
+  }
 
   const annotatedTrending = templates.map((t) => annotateTemplateWithUserAccess(t, req.user));
 
@@ -159,11 +190,11 @@ const getHomeFeed = asyncHandler(async (req, res) => {
   const motCat = findCat(['motivation', 'quote', 'inspiration', 'thought']);
   const festCat = findCat(['festival', 'celebration', 'diwali', 'jayanti', 'event']);
 
-  const [trending, goodMorning, motivation, festival, allRecent] = await Promise.all([
+  const [trendingRaw, goodMorning, motivation, festival, allRecent, activeFeed] = await Promise.all([
     Template.find({ active: { $ne: false } })
       .populate('categoryId', 'name nameTranslations slug icon')
       .sort({ isPinned: -1, order: 1, sortOrder: 1, trendingScore: -1, uses: -1, views: -1 })
-      .limit(8),
+      .limit(50),
     gmCat
       ? Template.find({ active: { $ne: false }, categoryId: gmCat._id })
           .populate('categoryId', 'name nameTranslations slug icon')
@@ -186,7 +217,11 @@ const getHomeFeed = asyncHandler(async (req, res) => {
       .populate('categoryId', 'name nameTranslations slug icon')
       .sort({ isPinned: -1, order: 1, sortOrder: 1, createdAt: -1 })
       .limit(12),
+    getActiveFeedConfig('templates'),
   ]);
+  const trending = activeFeed
+    ? applyCustomFeedOrder(trendingRaw, activeFeed).slice(0, Math.max(8, activeFeed.topCount))
+    : trendingRaw.slice(0, 8);
 
   // Fallback to recent templates if specific category sections are empty
   const finalGoodMorning = goodMorning.length > 0 ? goodMorning : allRecent.slice(0, 6);
@@ -253,7 +288,7 @@ const createTemplate = asyncHandler(async (req, res) => {
   templateData.sortOrder = orderVal;
 
   if (!templateData.footers || !Array.isArray(templateData.footers) || templateData.footers.length === 0) {
-    templateData.footers = STANDARDIZED_FOOTERS;
+    templateData.footers = getDefaultFootersForCategory(categoryExists, templateData.name);
   }
   if (!templateData.canvasConfig) {
     templateData.canvasConfig = {

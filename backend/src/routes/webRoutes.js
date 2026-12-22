@@ -1,6 +1,10 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const { BRAND } = require('../config/brand');
+const { renderAccountDeletionPage } = require('../views/accountDeletionHtml');
 const {
   getHomePage,
   getPrivacyPolicy,
@@ -11,6 +15,31 @@ const {
   getDeleteAccount,
   postDeleteAccount,
 } = require('../controllers/webController');
+
+const deletePortalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, trustProxy: false },
+  handler: (req, res) => {
+    res.status(429);
+    return renderAccountDeletionPage(req, res, {
+      error: 'Too many OTP or account deletion requests. Please wait a few minutes and try again.',
+      phoneNumber: typeof req.body?.phoneNumber === 'string' ? req.body.phoneNumber : '',
+    });
+  },
+});
+
+// GET /favicon.ico, /favicon.png - Serve active brand icon for all web pages
+router.get(['/favicon.ico', '/favicon.png'], (req, res) => {
+  const logoPath = path.join(__dirname, '../../uploads', BRAND.logoFile);
+  if (fs.existsSync(logoPath)) {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.type('image/png').sendFile(logoPath);
+  }
+  return res.status(204).end();
+});
 
 // GET / - Showcase landing page (or JSON health check if requested by API/curl)
 router.get('/', (req, res, next) => {
@@ -46,6 +75,6 @@ router.get(['/contact', '/contact-us', '/support'], getContactPage);
 router.get(['/delete', '/delete-account', '/account-deletion'], getDeleteAccount);
 
 // POST /delete, /delete-account, /account-deletion
-router.post(['/delete', '/delete-account', '/account-deletion'], postDeleteAccount);
+router.post(['/delete', '/delete-account', '/account-deletion'], deletePortalLimiter, postDeleteAccount);
 
 module.exports = router;

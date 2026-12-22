@@ -18,7 +18,8 @@ const getCategories = asyncHandler(async (req, res) => {
     query.name = { $not: /(retro 80|dance video|\bai\b)/i };
   }
 
-  const categories = await Category.find(query).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  const sortOption = req.query.sort === 'newest' ? { createdAt: -1 } : { sortOrder: 1, createdAt: 1 };
+  const categories = await Category.find(query).sort(sortOption).lean();
 
   const Template = require('../models/Template');
   const templateCounts = await Template.aggregate([

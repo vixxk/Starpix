@@ -66,7 +66,7 @@ export default function Campaigns() {
 
   const fetchAvailableTemplates = async () => {
     try {
-      const res = await API.get('/templates', { params: { limit: 100 } });
+      const res = await API.get('/templates', { params: { limit: 100, sort: 'newest' } });
       setAvailableTemplates(res.data.data || []);
     } catch (err) {
       console.error('Error fetching templates:', err);

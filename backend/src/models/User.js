@@ -80,6 +80,32 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    createdByAdmin: {
+      type: Boolean,
+      default: false,
+    },
+    otpOverrideEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    otpOverrideHash: {
+      type: String,
+      default: '',
+      select: false,
+    },
+    otpOverrideEncrypted: {
+      type: String,
+      default: '',
+      select: false,
+    },
+    otpOverrideUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+    otpOverrideUpdatedBy: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,

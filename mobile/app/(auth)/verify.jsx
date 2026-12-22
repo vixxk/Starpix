@@ -9,9 +9,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Linking,
-  AppState,
 } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,16 +26,14 @@ import { hapticTap } from '../../src/utils/haptics';
 import { getPublicWebUrl } from '../../src/utils/api';
 
 export default function VerifyScreen() {
-  const { phone = '9876543210', countryCode = '+91', name = '', email = '', isNewUser = 'false', profilePhoto = '' } = useLocalSearchParams();
+  const { phone = '', countryCode = '+91', name = '', email = '', isNewUser = 'false', profilePhoto = '' } = useLocalSearchParams();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // 6 separate digits
+  // 6 separate digits — always start empty; never auto-fill from clipboard or mock data
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const inputRefs = useRef([]);
-  const lastAutoPastedRef = useRef('');
-  const appStateRef = useRef(AppState.currentState);
 
   const [alertMessage, setAlertMessage] = useState(null);
   const [resendTimer, setResendTimer] = useState(24);
@@ -59,48 +55,6 @@ export default function VerifyScreen() {
       if (interval) clearInterval(interval);
     };
   }, [resendTimer]);
-
-  // Auto-paste 6-digit OTP from clipboard when screen opens or user returns from SMS app
-  useEffect(() => {
-    if (Platform.OS === 'web') return undefined;
-
-    let cancelled = false;
-    const tryAutoPasteFromClipboard = async () => {
-      try {
-        const hasText = await Clipboard.hasStringAsync();
-        if (!hasText || cancelled) return;
-
-        const text = await Clipboard.getStringAsync();
-        if (!text || cancelled) return;
-
-        const match = String(text).match(/\b(\d{6})\b/);
-        const code = match ? match[1] : '';
-        if (!code || code === lastAutoPastedRef.current) return;
-
-        lastAutoPastedRef.current = code;
-        setDigits(code.split(''));
-        inputRefs.current[5]?.focus();
-        hapticTap();
-      } catch (_) {
-        // Ignore clipboard permission denials or transient OS errors
-      }
-    };
-
-    tryAutoPasteFromClipboard();
-
-    const sub = AppState.addEventListener('change', (nextState) => {
-      const prevState = appStateRef.current;
-      appStateRef.current = nextState;
-      if (prevState.match(/inactive|background/) && nextState === 'active') {
-        tryAutoPasteFromClipboard();
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      sub.remove();
-    };
-  }, []);
 
   // Mask phone number: e.g. +91 98XXXXXX21
   const maskedPhone = React.useMemo(() => {

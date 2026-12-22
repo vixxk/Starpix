@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const asyncHandler = require('../utils/asyncHandler');
 const User = require('../models/User');
 const Purchase = require('../models/Purchase');
@@ -9,6 +10,10 @@ const Creation = require('../models/Creation');
 const Report = require('../models/Report');
 const { broadcastBalanceUpdate } = require('../utils/balanceSSE');
 const { buildDateQuery, buildDateRangeCondition } = require('../utils/dateFilter');
+const { hashOtpCode } = require('../services/fast2smsService');
+const { encryptOtp, decryptOtp } = require('../utils/otpCrypto');
+
+const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // @desc    Get all registered users with metrics and deletion status
 // @route   GET /api/admin/users
@@ -20,14 +25,15 @@ const getUsers = asyncHandler(async (req, res) => {
 
   const { search, isPremium, status } = req.query;
 
-  let query = {
-    ...buildDateQuery(req.query, 'createdAt'),
-  };
-  if (search) {
+  const safeSearch = search ? escapeRegex(String(search).trim()) : '';
+
+  const userDateQuery = buildDateQuery(req.query, 'createdAt');
+  let query = { ...userDateQuery };
+  if (safeSearch) {
     query.$or = [
-      { name: { $regex: search, $options: 'i' } },
-      { phoneNumber: { $regex: search, $options: 'i' } },
-      { email: { $regex: search, $options: 'i' } },
+      { name: { $regex: safeSearch, $options: 'i' } },
+      { phoneNumber: { $regex: safeSearch, $options: 'i' } },
+      { email: { $regex: safeSearch, $options: 'i' } },
     ];
   }
 
@@ -40,12 +46,113 @@ const getUsers = asyncHandler(async (req, res) => {
     query.isDeleted = { $ne: true };
   }
 
-  const [total, activeCount, deletedCount] = await Promise.all([
-    User.countDocuments(query),
+  // Count active/soft-deleted users plus permanent deletions stored only in DeletionLog
+  const [activeCount, softDeletedUsersAll, allDeletionLogUserIds] = await Promise.all([
     User.countDocuments({ isDeleted: { $ne: true } }),
-    User.countDocuments({ isDeleted: true }),
+    User.find({ isDeleted: true }).select('_id').lean(),
+    DeletionLog.find({}).select('userId').lean(),
   ]);
+  const softDeletedIdSet = new Set(softDeletedUsersAll.map((u) => String(u._id)));
+  const extraPermDeletedCount = allDeletionLogUserIds.filter(
+    (l) => !l.userId || !softDeletedIdSet.has(String(l.userId))
+  ).length;
+  const deletedCount = softDeletedIdSet.size + extraPermDeletedCount;
 
+  // When viewing the Deleted Accounts filter, include permanently deleted accounts from DeletionLog
+  if (status === 'deleted') {
+    const [softDeletedUsers, logEntries] = await Promise.all([
+      User.find(query).sort({ deletedAt: -1, createdAt: -1 }),
+      isPremium === 'true'
+        ? Promise.resolve([])
+        : DeletionLog.find({
+            ...buildDateQuery(req.query, 'createdAt'),
+            ...(safeSearch
+              ? {
+                  $or: [
+                    { userName: { $regex: safeSearch, $options: 'i' } },
+                    { phoneNumber: { $regex: safeSearch, $options: 'i' } },
+                    { reason: { $regex: safeSearch, $options: 'i' } },
+                    { details: { $regex: safeSearch, $options: 'i' } },
+                  ],
+                }
+              : {}),
+          }).sort({ createdAt: -1 }),
+    ]);
+
+    const softIds = new Set(softDeletedUsers.map((u) => String(u._id)));
+    const mappedSoft = await Promise.all(
+      softDeletedUsers.map(async (u) => {
+        const userPurchases = await Purchase.find({ userId: u._id, status: 'successful' });
+        const totalSpent = userPurchases.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+        const userObj = u.toObject();
+        userObj.totalPurchases = userPurchases.length;
+        userObj.totalSpent = totalSpent;
+        userObj.permanentlyDeleted = false;
+        return userObj;
+      })
+    );
+
+    const uniqueLogs = logEntries.filter((l) => !l.userId || !softIds.has(String(l.userId)));
+    const logUserIds = uniqueLogs.map((l) => l.userId).filter(Boolean);
+    const retainedPurchases = logUserIds.length
+      ? await Purchase.find({ userId: { $in: logUserIds }, status: 'successful' }).select('userId amount').lean()
+      : [];
+    const purchaseStatsByUser = new Map();
+    for (const p of retainedPurchases) {
+      const key = String(p.userId);
+      const cur = purchaseStatsByUser.get(key) || { count: 0, spent: 0 };
+      cur.count += 1;
+      cur.spent += Number(p.amount) || 0;
+      purchaseStatsByUser.set(key, cur);
+    }
+
+    const mappedPerm = uniqueLogs.map((log) => {
+      const stats = log.userId ? purchaseStatsByUser.get(String(log.userId)) : null;
+      return {
+        _id: log.userId || log._id,
+        deletionLogId: log._id,
+        name: log.userName || 'Starpix User',
+        phoneNumber: log.phoneNumber,
+        countryCode: '',
+        profilePhoto: '',
+        credits: 0,
+        isPremium: false,
+        isDeleted: true,
+        permanentlyDeleted: true,
+        deletedAt: log.createdAt,
+        deletionReason: log.reason || 'Deleted',
+        deletionDetails: log.details || '',
+        deletedVia: log.deletedVia || 'admin_panel',
+        createdAt: log.createdAt,
+        totalPurchases: stats ? stats.count : 0,
+        totalSpent: stats ? stats.spent : 0,
+      };
+    });
+
+    const combined = [...mappedSoft, ...mappedPerm].sort(
+      (a, b) => new Date(b.deletedAt || b.createdAt).getTime() - new Date(a.deletedAt || a.createdAt).getTime()
+    );
+    const total = combined.length;
+    const pagedUsers = combined.slice(skip, skip + limit);
+
+    return res.status(200).json({
+      success: true,
+      data: pagedUsers,
+      summary: {
+        totalAll: activeCount + deletedCount,
+        active: activeCount,
+        deleted: deletedCount,
+      },
+      pagination: {
+        total,
+        page,
+        pages: Math.ceil(total / limit) || 1,
+        limit,
+      },
+    });
+  }
+
+  const total = await User.countDocuments(query);
   const users = await User.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit);
 
   // Compute aggregated purchase metrics for each user
@@ -259,10 +366,9 @@ const restoreUser = asyncHandler(async (req, res) => {
 // @route   GET /api/admin/users/:id
 // @access  Private (Admin)
 const getUserDetails = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id).populate(
-    'favorites',
-    'name thumbnail accessType type price'
-  );
+  const user = await User.findById(req.params.id)
+    .select('+otpOverrideEncrypted')
+    .populate('favorites', 'name thumbnail accessType type price');
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found' });
   }
@@ -292,7 +398,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
       .populate('templateId', 'name')
       .sort({ createdAt: -1 })
       .limit(20),
-    DeletionLog.find({ phoneNumber: user.phoneNumber }).sort({ createdAt: -1 }).limit(10),
+    DeletionLog.find({ phoneNumber: user.phoneNumber }).select('-ipAddress').sort({ createdAt: -1 }).limit(10),
     Creation.countDocuments({ userId: user._id }),
     Creation.countDocuments({
       userId: user._id,
@@ -318,10 +424,15 @@ const getUserDetails = asyncHandler(async (req, res) => {
     .filter((t) => t.type === 'debit')
     .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
+  const userObj = user.toObject();
+  userObj.otpOverrideCode = userObj.otpOverrideEnabled ? decryptOtp(userObj.otpOverrideEncrypted) : '';
+  delete userObj.otpOverrideEncrypted;
+  delete userObj.otpOverrideHash;
+
   res.status(200).json({
     success: true,
     data: {
-      user,
+      user: userObj,
       purchases,
       creditTransactions,
       creations,
@@ -375,11 +486,12 @@ const getSubscriptions = asyncHandler(async (req, res) => {
   }
 
   if (search) {
+    const safeSubSearch = escapeRegex(String(search).trim());
     query.$and = [
       {
         $or: [
-          { name: { $regex: search, $options: 'i' } },
-          { phoneNumber: { $regex: search, $options: 'i' } },
+          { name: { $regex: safeSubSearch, $options: 'i' } },
+          { phoneNumber: { $regex: safeSubSearch, $options: 'i' } },
         ],
       },
     ];
@@ -455,15 +567,17 @@ const getDeletionLogs = asyncHandler(async (req, res) => {
     ...buildDateQuery(req.query, 'createdAt'),
   };
   if (search) {
+    const safeDelSearch = escapeRegex(String(search).trim());
     query.$or = [
-      { userName: { $regex: search, $options: 'i' } },
-      { phoneNumber: { $regex: search, $options: 'i' } },
-      { reason: { $regex: search, $options: 'i' } },
+      { userName: { $regex: safeDelSearch, $options: 'i' } },
+      { phoneNumber: { $regex: safeDelSearch, $options: 'i' } },
+      { reason: { $regex: safeDelSearch, $options: 'i' } },
     ];
   }
 
   const total = await DeletionLog.countDocuments(query);
   const logs = await DeletionLog.find(query)
+    .select('-ipAddress')
     .sort({ createdAt: -1 })
     .skip(skip)
     .limit(limit);
@@ -533,11 +647,11 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   }
 
   if (search && search.trim() !== '') {
-    const term = search.trim();
+    const safeTerm = escapeRegex(search.trim());
     conditions.push({
       $or: [
-        { templateTitle: { $regex: term, $options: 'i' } },
-        { format: { $regex: term, $options: 'i' } },
+        { templateTitle: { $regex: safeTerm, $options: 'i' } },
+        { format: { $regex: safeTerm, $options: 'i' } },
       ],
     });
   }
@@ -591,7 +705,6 @@ const deleteUser = asyncHandler(async (req, res) => {
     reason,
     details: req.admin ? `Admin: ${req.admin.email || req.admin._id}` : 'Deleted via Admin Panel',
     deletedVia: 'admin_panel',
-    ipAddress: req.ip || req.headers['x-forwarded-for'] || '',
   });
 
   const OtpCode = require('../models/OtpCode');
@@ -631,8 +744,215 @@ const deleteUser = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc    Create a user account from Admin Panel (with optional permanent OTP override)
+// @route   POST /api/admin/users
+// @access  Private (Admin)
+const createUserByAdmin = asyncHandler(async (req, res) => {
+  const {
+    name = '',
+    countryCode = '+91',
+    phoneNumber = '',
+    email = '',
+    credits = 0,
+    grantVip = false,
+    planId = '30days',
+    durationDays,
+    expiresAt,
+    otpOverrideEnabled = false,
+    permanentOtp = '',
+  } = req.body || {};
+
+  const ccRaw = String(countryCode || '+91').trim();
+  const normalizedCc = ccRaw.startsWith('+') ? ccRaw.replace(/[^\d+]/g, '') : `+${ccRaw.replace(/\D/g, '')}`;
+  const digits = String(phoneNumber || '').replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid mobile number (7–15 digits).' });
+  }
+  const fullPhone = `${normalizedCc}${digits}`.replace(/\s+/g, '');
+
+  const trimmedEmail = String(email || '').trim().toLowerCase();
+  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+  }
+
+  const existing = await User.findOne({ phoneNumber: fullPhone });
+  if (existing && !existing.isDeleted) {
+    return res.status(409).json({
+      success: false,
+      message: 'An active account already exists with this phone number.',
+    });
+  }
+
+  const enableOverride = Boolean(otpOverrideEnabled);
+  const cleanOtp = String(permanentOtp || '').trim();
+  if (enableOverride && !/^\d{6}$/.test(cleanOtp)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Permanent OTP must be exactly 6 digits.',
+    });
+  }
+
+  const parsedCredits = Math.max(0, Math.floor(Number(credits) || 0));
+
+  let vipFields = {
+    isPremium: false,
+    subscriptionStatus: 'none',
+    subscriptionPlan: '',
+    subscriptionExpiresAt: null,
+    subscriptionDurationDays: 0,
+    vipGrantedBy: 'none',
+  };
+
+  if (grantVip) {
+    const selectedPlanId = planId || '30days';
+    let days = durationDays !== undefined && durationDays !== '' ? Number(durationDays) : NaN;
+    if (Number.isNaN(days)) {
+      if (selectedPlanId === '7days') days = 7;
+      else if (selectedPlanId === '30days') days = 30;
+      else if (selectedPlanId === '1year') days = 365;
+      else if (selectedPlanId === 'lifetime') days = 0;
+      else {
+        const pricing = await PricingSetting.findOne();
+        const p = pricing?.plans?.find((item) => item.id === selectedPlanId);
+        days = p ? Number(p.durationDays) || 30 : 30;
+      }
+    }
+
+    let expDate = null;
+    if (expiresAt) {
+      const parsedExpiry = new Date(expiresAt);
+      if (Number.isNaN(parsedExpiry.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid VIP expiry date.' });
+      }
+      expDate = parsedExpiry;
+      days = Math.max(1, Math.ceil((parsedExpiry.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+    } else if (days > 0) {
+      expDate = new Date();
+      expDate.setDate(expDate.getDate() + days);
+    }
+
+    vipFields = {
+      isPremium: true,
+      subscriptionStatus: 'active',
+      subscriptionPlan: selectedPlanId,
+      subscriptionExpiresAt: expDate,
+      subscriptionDurationDays: days,
+      vipGrantedBy: 'admin',
+    };
+  }
+
+  if (existing && existing.isDeleted) {
+    await User.deleteOne({ _id: existing._id });
+  }
+
+  const adminActor = req.admin?.email || String(req.admin?._id || 'admin');
+  const createdUser = await User.create({
+    phoneNumber: fullPhone,
+    countryCode: normalizedCc || '+91',
+    name: String(name || '').trim() || 'Starpix User',
+    email: trimmedEmail,
+    credits: parsedCredits,
+    createdByAdmin: true,
+    ...vipFields,
+    otpOverrideEnabled: enableOverride,
+    otpOverrideHash: enableOverride ? hashOtpCode(fullPhone, cleanOtp) : '',
+    otpOverrideEncrypted: enableOverride ? encryptOtp(cleanOtp) : '',
+    otpOverrideUpdatedAt: enableOverride ? new Date() : null,
+    otpOverrideUpdatedBy: enableOverride ? adminActor : '',
+  });
+
+  if (parsedCredits > 0) {
+    await CreditTransaction.create({
+      userId: createdUser._id,
+      type: 'credit',
+      amount: parsedCredits,
+      balanceAfter: parsedCredits,
+      reason: 'admin_adjustment',
+      title: `Initial ${parsedCredits} Credits (Admin Created Account)`,
+      description: `Assigned by ${adminActor} during account creation.`,
+      metadata: { transactionId: `adm_new_${Date.now()}` },
+    });
+  }
+
+  const safeUser = createdUser.toObject();
+  safeUser.otpOverrideCode = enableOverride ? cleanOtp : '';
+  delete safeUser.otpOverrideEncrypted;
+  delete safeUser.otpOverrideHash;
+
+  res.status(201).json({
+    success: true,
+    message: `Account created for ${safeUser.name} (${safeUser.phoneNumber})${enableOverride ? ' with permanent OTP override' : ''}.`,
+    data: safeUser,
+  });
+});
+
+// @desc    Configure or clear permanent OTP override for a user account
+// @route   PUT /api/admin/users/:id/otp-override
+// @access  Private (Admin)
+const updateUserOtpOverride = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id).select('+otpOverrideHash +otpOverrideEncrypted');
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+
+  const enabled = Boolean(req.body?.enabled);
+  const cleanOtp = String(req.body?.permanentOtp || '').trim();
+  const adminActor = req.admin?.email || String(req.admin?._id || 'admin');
+
+  if (!enabled) {
+    user.otpOverrideEnabled = false;
+    user.otpOverrideHash = '';
+    user.otpOverrideEncrypted = '';
+    user.otpOverrideUpdatedAt = new Date();
+    user.otpOverrideUpdatedBy = adminActor;
+    await user.save();
+
+    const safeUser = user.toObject();
+    safeUser.otpOverrideCode = '';
+    delete safeUser.otpOverrideEncrypted;
+    delete safeUser.otpOverrideHash;
+    return res.status(200).json({
+      success: true,
+      message: `Permanent OTP override disabled for ${user.name || user.phoneNumber}. Normal SMS OTP restored.`,
+      data: safeUser,
+    });
+  }
+
+  if (cleanOtp) {
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      return res.status(400).json({ success: false, message: 'Permanent OTP must be exactly 6 digits.' });
+    }
+    user.otpOverrideHash = hashOtpCode(user.phoneNumber, cleanOtp);
+    user.otpOverrideEncrypted = encryptOtp(cleanOtp);
+  } else if (!user.otpOverrideHash) {
+    return res.status(400).json({ success: false, message: 'Please enter a 6-digit permanent OTP code.' });
+  }
+
+  user.otpOverrideEnabled = true;
+  user.otpOverrideUpdatedAt = new Date();
+  user.otpOverrideUpdatedBy = adminActor;
+  await user.save();
+
+  // Clear any pending SMS OTP records for this account so only the permanent override applies
+  const OtpCode = require('../models/OtpCode');
+  await OtpCode.deleteMany({ phoneNumber: user.phoneNumber });
+
+  const safeUser = user.toObject();
+  safeUser.otpOverrideCode = decryptOtp(safeUser.otpOverrideEncrypted);
+  delete safeUser.otpOverrideEncrypted;
+  delete safeUser.otpOverrideHash;
+
+  res.status(200).json({
+    success: true,
+    message: `Permanent OTP override enabled for ${user.name || user.phoneNumber}. SMS OTPs will no longer be sent.`,
+    data: safeUser,
+  });
+});
+
 module.exports = {
   getUsers,
+  createUserByAdmin,
+  updateUserOtpOverride,
   toggleUserVip,
   updateUserCredits,
   restoreUser,
