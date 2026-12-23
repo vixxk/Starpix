@@ -458,6 +458,262 @@ async function processUserPhoto(photoBuffer, w, h, shape = 'rectangle') {
   }
 }
 
+const FOOTER_TEXT_SAFE_BOX_STANDARD = Object.freeze({
+  left: 284,
+  top: 1200,
+  width: 416,
+  height: 72,
+});
+
+const FOOTER_TEXT_SAFE_BOX_FOOTER3 = Object.freeze({
+  left: 286,
+  top: 1212,
+  width: 414,
+  height: 64,
+});
+
+const FOOTER_TEXT_SAFE_BOX_FESTIVE = Object.freeze({
+  left: 312,
+  top: 1184,
+  width: 376,
+  height: 74,
+});
+
+const FOOTER_TEXT_OPTICAL_CENTER_X = 468;
+const MAX_FOOTER_FONT_SIZE = 54;
+const MIN_SINGLE_LINE_FONT_SIZE = 18;
+const MIN_TWO_LINE_FONT_SIZE = 12;
+
+function isFestiveFooter(activeFooter, footerAssetUrl = '') {
+  const haystack = `${activeFooter?.id || ''} ${activeFooter?._id || ''} ${activeFooter?.name || ''} ${footerAssetUrl || ''}`.toLowerCase();
+  return /xmas_footer|ny_footer|christmas|new[\s_-]*year/.test(haystack);
+}
+
+function getFooterNameSafeBox(activeFooter, footerAssetUrl = '', nameTransform = {}) {
+  const haystack = `${activeFooter?.id || ''} ${activeFooter?._id || ''} ${activeFooter?.name || ''} ${footerAssetUrl || ''}`.toLowerCase();
+  const base = isFestiveFooter(activeFooter, footerAssetUrl)
+    ? FOOTER_TEXT_SAFE_BOX_FESTIVE
+    : /footer[_ -]?3|468ce1c5/.test(haystack)
+    ? FOOTER_TEXT_SAFE_BOX_FOOTER3
+    : FOOTER_TEXT_SAFE_BOX_STANDARD;
+  const offsetX = Math.round(Number(nameTransform?.offsetX) || 0);
+  const offsetY = Math.round(Number(nameTransform?.offsetY) || 0);
+  const left = Math.max(0, Math.min(CANVAS_WIDTH - 40, base.left + offsetX));
+  const top = Math.max(0, Math.min(CANVAS_HEIGHT - 24, base.top + offsetY));
+  const width = Math.min(base.width, CANVAS_WIDTH - left);
+  const height = Math.min(base.height, CANVAS_HEIGHT - top);
+  return {
+    left,
+    top,
+    width,
+    height,
+    preferredCenterX: Math.max(left, Math.min(left + width, FOOTER_TEXT_OPTICAL_CENTER_X + offsetX)),
+  };
+}
+
+function sanitizePangoColor(color, fallback = '#111827') {
+  const raw = String(color || '').trim();
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw)) return raw;
+  if (/^[a-zA-Z]{3,20}$/.test(raw)) return raw;
+  return fallback;
+}
+
+function normalizePangoWeight(fontWeight) {
+  const raw = String(fontWeight || 'bold').trim().toLowerCase();
+  if (raw === '900' || raw === 'heavy' || raw === 'black') return 'heavy';
+  if (raw === '800' || raw === 'ultrabold' || raw === 'extrabold') return 'ultrabold';
+  if (raw === '700' || raw === 'bold') return 'bold';
+  if (raw === '600' || raw === 'semibold') return 'semibold';
+  if (raw === '500' || raw === 'medium') return 'medium';
+  return 'normal';
+}
+
+function getTargetFontSizeByCharCount(text, maxFontSize = MAX_FOOTER_FONT_SIZE, minFontSize = MIN_SINGLE_LINE_FONT_SIZE) {
+  const charCount = Array.from(String(text || '').trim()).length;
+  if (charCount <= 6) return maxFontSize;
+  if (charCount <= 12) {
+    return Math.max(minFontSize, Math.round(maxFontSize - (charCount - 6) * 2.1));
+  }
+  const sizeAt12 = Math.round(maxFontSize - 6 * 2.1);
+  const raw = Math.round(sizeAt12 - (charCount - 12) * 1.45);
+  return Math.max(minFontSize, Math.min(maxFontSize, raw));
+}
+
+function splitIntoTwoBalancedLines(text) {
+  const clean = String(text || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return [clean];
+  const words = clean.split(' ').filter(Boolean);
+  if (words.length >= 2) {
+    let bestIdx = 1;
+    let bestDiff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const l1 = Array.from(words.slice(0, i).join(' ')).length;
+      const l2 = Array.from(words.slice(i).join(' ')).length;
+      const diff = Math.abs(l1 - l2);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return [words.slice(0, bestIdx).join(' '), words.slice(bestIdx).join(' ')];
+  }
+  const chars = Array.from(clean);
+  if (chars.length <= 2) return [clean];
+  const mid = Math.ceil(chars.length / 2);
+  return [chars.slice(0, mid).join(''), chars.slice(mid).join('')];
+}
+
+async function renderPangoTextBuffer(text, fontSize, fontColor, pangoWeight, textAlign = 'center', spacing = 0) {
+  const escaped = escapeXml(text);
+  const pangoAlign = textAlign === 'left' ? 'left' : textAlign === 'right' ? 'right' : 'centre';
+  const markup = `<span foreground="${fontColor}" weight="${pangoWeight}">${escaped}</span>`;
+  return await sharp({
+    text: {
+      text: markup,
+      font: `Noto Sans, DejaVu Sans, sans-serif ${fontSize}`,
+      dpi: 72,
+      rgba: true,
+      align: pangoAlign,
+      spacing,
+    },
+  })
+    .png({ compressionLevel: 1 })
+    .toBuffer({ resolveWithObject: true });
+}
+
+async function renderFittedTextOverlay({
+  text,
+  box,
+  maxFontSize = MAX_FOOTER_FONT_SIZE,
+  fontSizeScale = 1,
+  fontColor = '#111827',
+  textAlign = 'center',
+  fontWeight = '900',
+}) {
+  const trimmedText = String(text || '').trim().replace(/\s+/g, ' ');
+  if (!trimmedText || !box || box.width <= 0 || box.height <= 0) return null;
+
+  const safeColor = sanitizePangoColor(fontColor, '#111827');
+  const pangoWeight = normalizePangoWeight(fontWeight);
+  const safeScale = Number.isFinite(Number(fontSizeScale)) && Number(fontSizeScale) > 0
+    ? Math.max(0.5, Math.min(2, Number(fontSizeScale)))
+    : 1;
+  const maxWidth = Math.max(20, Math.round(box.width));
+  const maxHeight = Math.max(16, Math.round(box.height));
+  const scaledMaxFont = Math.min(
+    Math.max(MIN_SINGLE_LINE_FONT_SIZE, Math.round(maxFontSize * safeScale)),
+    Math.max(MIN_SINGLE_LINE_FONT_SIZE, Math.floor(maxHeight * 0.8))
+  );
+  const charTargetFont = Math.max(
+    MIN_SINGLE_LINE_FONT_SIZE,
+    Math.round(getTargetFontSizeByCharCount(trimmedText, maxFontSize, MIN_SINGLE_LINE_FONT_SIZE) * safeScale)
+  );
+
+  // Pass 1: Dynamic single-line fit (starts at character-count target size, shrinks until it fits or hits readable minimum)
+  let fontSize = Math.min(scaledMaxFont, charTargetFont);
+  let fitted = null;
+  let fittedLinesText = trimmedText;
+  let fittedFontSize = fontSize;
+  let fittedSpacing = 0;
+
+  for (let i = 0; i < 8 && fontSize >= MIN_SINGLE_LINE_FONT_SIZE; i++) {
+    const rendered = await renderPangoTextBuffer(trimmedText, fontSize, safeColor, pangoWeight, textAlign, 0);
+    if (rendered.info.width <= maxWidth && rendered.info.height <= maxHeight) {
+      fitted = rendered;
+      fittedFontSize = fontSize;
+      fittedLinesText = trimmedText;
+      fittedSpacing = 0;
+      break;
+    }
+    const ratio = Math.min(maxWidth / Math.max(1, rendered.info.width), maxHeight / Math.max(1, rendered.info.height));
+    const nextSize = Math.min(fontSize - 1, Math.floor(fontSize * ratio));
+    if (nextSize < MIN_SINGLE_LINE_FONT_SIZE) break;
+    fontSize = nextSize;
+  }
+
+  // Pass 2: Wrap cleanly into 2 balanced lines once single-line hits the readable minimum font size
+  if (!fitted) {
+    const lines = splitIntoTwoBalancedLines(trimmedText);
+    const wrappedText = lines.join('\n');
+    const spacing = lines.length > 1 ? 2 : 0;
+    let wrapSize = Math.max(MIN_TWO_LINE_FONT_SIZE, Math.min(26, Math.floor(maxHeight * 0.44)));
+
+    for (let i = 0; i < 8 && wrapSize >= MIN_TWO_LINE_FONT_SIZE; i++) {
+      const rendered = await renderPangoTextBuffer(wrappedText, wrapSize, safeColor, pangoWeight, textAlign, spacing);
+      if (rendered.info.width <= maxWidth && rendered.info.height <= maxHeight) {
+        fitted = rendered;
+        fittedFontSize = wrapSize;
+        fittedLinesText = wrappedText;
+        fittedSpacing = spacing;
+        break;
+      }
+      const ratio = Math.min(maxWidth / Math.max(1, rendered.info.width), maxHeight / Math.max(1, rendered.info.height));
+      const nextSize = Math.min(wrapSize - 1, Math.floor(wrapSize * ratio));
+      if (nextSize < MIN_TWO_LINE_FONT_SIZE) break;
+      wrapSize = nextSize;
+    }
+
+    // Pass 3: Hard safety clamp for extraordinarily long strings (prevents any overflow guaranteed)
+    if (!fitted) {
+      const minRendered = await renderPangoTextBuffer(wrappedText, MIN_TWO_LINE_FONT_SIZE, safeColor, pangoWeight, textAlign, spacing);
+      const clamped = await sharp(minRendered.data)
+        .resize({ width: maxWidth, height: maxHeight, fit: 'inside' })
+        .png({ compressionLevel: 1 })
+        .toBuffer({ resolveWithObject: true });
+      fitted = clamped;
+      fittedFontSize = MIN_TWO_LINE_FONT_SIZE;
+      fittedLinesText = wrappedText;
+      fittedSpacing = spacing;
+    }
+  }
+
+  const textW = fitted.info.width;
+  const textH = fitted.info.height;
+  let left = box.left + Math.round((maxWidth - textW) / 2);
+  if (textAlign === 'center' && Number.isFinite(box.preferredCenterX)) {
+    const idealLeft = Math.round(box.preferredCenterX - textW / 2);
+    left = Math.max(box.left, Math.min(box.left + maxWidth - textW, idealLeft));
+  } else if (textAlign === 'left') {
+    left = box.left;
+  } else if (textAlign === 'right') {
+    left = box.left + maxWidth - textW;
+  }
+  const top = box.top + Math.round((maxHeight - textH) / 2);
+
+  const isDark = ['#000000', '#000', 'black', '#111827', '#1a1a1a', '#1e293b', '#0f172a', '#1c1917', '#3b1d0a', '#451a03', '#7f1d1d', '#14532d'].includes(
+    safeColor.toLowerCase()
+  );
+
+  let shadow = null;
+  if (!isDark) {
+    try {
+      const shadowRendered = await renderPangoTextBuffer(fittedLinesText, fittedFontSize, '#000000', pangoWeight, textAlign, fittedSpacing);
+      let shadowBuf = shadowRendered.data;
+      if (shadowRendered.info.width !== textW || shadowRendered.info.height !== textH) {
+        shadowBuf = await sharp(shadowBuf).resize({ width: textW, height: textH, fit: 'inside' }).png({ compressionLevel: 1 }).toBuffer();
+      }
+      shadow = {
+        buffer: shadowBuf,
+        left,
+        top: Math.min(CANVAS_HEIGHT - textH, top + 2),
+        width: textW,
+        height: textH,
+      };
+    } catch (_) {}
+  }
+
+  return {
+    buffer: fitted.data,
+    left,
+    top,
+    width: textW,
+    height: textH,
+    fontSize: fittedFontSize,
+    wrapped: fittedLinesText.includes('\n'),
+    shadow,
+  };
+}
+
 function generateTextSvg(text, x, y, width, height, fontSize, fontColor = '#FFFFFF', textAlign = 'center', fontWeight = 'bold') {
   if (!text || !text.trim()) return null;
 
@@ -535,6 +791,7 @@ async function buildOverlayPng({
   photoLayer,
   userNameText,
   effectiveTextLayer,
+  activeFooter,
   footerUrl,
   imageFooterBuffer,
   footerRect,
@@ -578,25 +835,58 @@ async function buildOverlayPng({
 
   if (userNameText && effectiveTextLayer) {
     const fontSizeScale = nameTransform?.fontSizeScale || 1;
-    const effWidth = Math.round((effectiveTextLayer.width || 0.6) * CANVAS_WIDTH);
-    const effHeight = Math.round((effectiveTextLayer.height || 0.1) * CANVAS_HEIGHT);
-    const effLeft = Math.round(effectiveTextLayer.x * CANVAS_WIDTH - effWidth / 2 + (nameTransform?.offsetX || 0));
-    const effTop = Math.round(effectiveTextLayer.y * CANVAS_HEIGHT - effHeight / 2 + (nameTransform?.offsetY || 0));
-    const computedFontSize = Math.max(20, Math.round((effectiveTextLayer.fontSize || 22) * (CANVAS_WIDTH / 375) * fontSizeScale));
+    const isFooterZone = (effectiveTextLayer.y ?? 0.5) >= 0.88;
+    const textBox = isFooterZone
+      ? getFooterNameSafeBox(activeFooter, footerUrl, nameTransform)
+      : (() => {
+          const rawW = Math.round((effectiveTextLayer.width || 0.6) * CANVAS_WIDTH);
+          const rawH = Math.round((effectiveTextLayer.height || 0.1) * CANVAS_HEIGHT);
+          const rawLeft = Math.round(effectiveTextLayer.x * CANVAS_WIDTH - rawW / 2 + (nameTransform?.offsetX || 0));
+          const rawTop = Math.round(effectiveTextLayer.y * CANVAS_HEIGHT - rawH / 2 + (nameTransform?.offsetY || 0));
+          const clampedLeft = Math.max(0, Math.min(CANVAS_WIDTH - 20, rawLeft));
+          const clampedTop = Math.max(0, Math.min(CANVAS_HEIGHT - 16, rawTop));
+          return {
+            left: clampedLeft,
+            top: clampedTop,
+            width: Math.min(rawW, CANVAS_WIDTH - clampedLeft),
+            height: Math.min(rawH, CANVAS_HEIGHT - clampedTop),
+          };
+        })();
 
-    const textSvgBuf = generateTextSvg(
-      userNameText,
-      effLeft,
-      effTop,
-      effWidth,
-      effHeight,
-      computedFontSize,
-      effectiveTextLayer.fontColor || '#FFFFFF',
-      effectiveTextLayer.textAlign || 'center',
-      effectiveTextLayer.fontWeight || 'bold'
-    );
-    if (textSvgBuf) {
-      composites.push({ input: textSvgBuf, left: 0, top: 0 });
+    const textAlign = isFooterZone ? 'center' : (effectiveTextLayer.textAlign || 'center');
+    const maxFontSize = isFooterZone
+      ? MAX_FOOTER_FONT_SIZE
+      : Math.max(20, Math.round((effectiveTextLayer.fontSize || 22) * (CANVAS_WIDTH / 375)));
+
+    const fittedText = await renderFittedTextOverlay({
+      text: userNameText,
+      box: textBox,
+      maxFontSize,
+      fontSizeScale,
+      fontColor: effectiveTextLayer.fontColor || '#111827',
+      textAlign,
+      fontWeight: effectiveTextLayer.fontWeight || '900',
+    });
+
+    if (fittedText) {
+      if (fittedText.shadow) {
+        await safeAddComposite(
+          composites,
+          fittedText.shadow.buffer,
+          fittedText.shadow.left,
+          fittedText.shadow.top,
+          fittedText.shadow.width,
+          fittedText.shadow.height
+        );
+      }
+      await safeAddComposite(
+        composites,
+        fittedText.buffer,
+        fittedText.left,
+        fittedText.top,
+        fittedText.width,
+        fittedText.height
+      );
     }
   }
 
@@ -864,6 +1154,7 @@ async function renderPersonalizedTemplate({
       photoLayer: effectivePhotoLayer,
       userNameText: effectiveName,
       effectiveTextLayer,
+      activeFooter,
       footerUrl: footerAssetUrl,
       imageFooterBuffer: !isFooterVideo ? footerAssetData : null,
       footerRect: !isFooterVideo ? footerRect : null,
@@ -1056,4 +1347,8 @@ module.exports = {
   renderPersonalizedTemplate,
   isVideoMedia,
   normalizeRenderUrl,
+  getFooterNameSafeBox,
+  getTargetFontSizeByCharCount,
+  splitIntoTwoBalancedLines,
+  renderFittedTextOverlay,
 };

@@ -59,7 +59,7 @@ const buildTransformKey = (photoTransform, nameTransform) => {
 const computeRenderHash = ({ templateId, footerKey, userName, userPhoto, isPersonalized, transformKey = 'default' }) =>
   crypto
     .createHash('sha256')
-    .update(`v3::${templateId}::${footerKey}::${userName || ''}::${userPhoto || ''}::${Boolean(isPersonalized)}::${transformKey}`)
+    .update(`v5::${templateId}::${footerKey}::${userName || ''}::${userPhoto || ''}::${Boolean(isPersonalized)}::${transformKey}`)
     .digest('hex');
 
 // @desc    Record a new download/creation
