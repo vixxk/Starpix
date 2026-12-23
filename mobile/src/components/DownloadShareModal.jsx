@@ -45,6 +45,7 @@ function ContentPreviewCard({
   width,
   height,
   withPersonalization,
+  onLoadedChange,
 }) {
   // 1. Resolve template media candidates matching home page feed (prioritize real template media)
   const isVideo =
@@ -136,15 +137,21 @@ function ContentPreviewCard({
   const hasBgMedia = Boolean(resolvedImageUri || (isVideo && resolvedVideoUri));
   const hasFooterMedia = Boolean(!isNoneFooter && footerUri);
 
-  const [isMainReady, setIsMainReady] = React.useState(false);
+  const [isMainReady, setIsMainReady] = React.useState(!hasBgMedia);
   const [footerLoaded, setFooterLoaded] = React.useState(!hasFooterMedia);
 
   React.useEffect(() => {
-    setIsMainReady(false);
+    setIsMainReady(!hasBgMedia);
     setFooterLoaded(!hasFooterMedia);
-  }, [itemId, resolvedVideoUri, resolvedImageUri, footerUri, hasFooterMedia, isVideo]);
+  }, [itemId, resolvedVideoUri, resolvedImageUri, footerUri, hasBgMedia, hasFooterMedia, isVideo]);
 
   const isFullyLoaded = isMainReady && footerLoaded;
+
+  React.useEffect(() => {
+    if (onLoadedChange) {
+      onLoadedChange(isFullyLoaded);
+    }
+  }, [isFullyLoaded, onLoadedChange]);
 
   return (
     <View style={{ width, height, position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#07140B' }}>
@@ -337,6 +344,46 @@ export default function DownloadShareModal({
     });
   }, [visible, tmpl, effectiveFooter, effectiveUserName, effectiveUserPhoto, photoTransform, nameTransform]);
 
+  const tmplId = String(tmpl?._id || tmpl?.id || '');
+  const footerKey = effectiveFooter
+    ? String(effectiveFooter._id || effectiveFooter.id || effectiveFooter.videoAsset || effectiveFooter.asset || effectiveFooter.name || 'default')
+    : 'none';
+  const mainMediaKey = String(tmpl?.mainMedia || tmpl?.contentUrl || tmpl?.mediaUrl || tmpl?.previewAsset || '');
+  const previewKey = `${visible ? 1 : 0}::${tmplId}::${mainMediaKey}::${footerKey}`;
+
+  const [loadedState, setLoadedState] = React.useState({
+    key: previewKey,
+    personalized: false,
+    clean: false,
+  });
+
+  const handlePersonalizedLoadedChange = React.useCallback(
+    (loaded) => {
+      setLoadedState((prev) => {
+        const base = prev.key === previewKey ? prev : { key: previewKey, personalized: false, clean: false };
+        if (prev.key === previewKey && base.personalized === loaded) return prev;
+        return { ...base, key: previewKey, personalized: loaded };
+      });
+    },
+    [previewKey]
+  );
+
+  const handleCleanLoadedChange = React.useCallback(
+    (loaded) => {
+      setLoadedState((prev) => {
+        const base = prev.key === previewKey ? prev : { key: previewKey, personalized: false, clean: false };
+        if (prev.key === previewKey && base.clean === loaded) return prev;
+        return { ...base, key: previewKey, clean: loaded };
+      });
+    },
+    [previewKey]
+  );
+
+  const isPersonalizedReady = loadedState.key === previewKey && loadedState.personalized;
+  const isCleanReady = loadedState.key === previewKey && loadedState.clean;
+  const isContentLoading = !isPersonalizedReady || !isCleanReady;
+  const isButtonsDisabled = isContentLoading || Boolean(loadingOption);
+
   if (!visible || !activeTemplate) return null;
 
   const isShare = actionType === 'share';
@@ -389,6 +436,7 @@ export default function DownloadShareModal({
             <View style={styles.cardContainer}>
               <View style={[styles.thumbWrap, { width: THUMB_WIDTH, height: THUMB_HEIGHT }]}>
                 <ContentPreviewCard
+                  key={`p-${previewKey}`}
                   item={tmpl}
                   selectedFooter={effectiveFooter}
                   userName={effectiveUserName}
@@ -396,6 +444,7 @@ export default function DownloadShareModal({
                   width={THUMB_WIDTH}
                   height={THUMB_HEIGHT}
                   withPersonalization={true}
+                  onLoadedChange={handlePersonalizedLoadedChange}
                 />
               </View>
 
@@ -405,12 +454,21 @@ export default function DownloadShareModal({
 
               <TouchableOpacity
                 activeOpacity={0.85}
-                disabled={Boolean(loadingOption)}
+                disabled={isButtonsDisabled}
+                accessibilityState={{
+                  disabled: isButtonsDisabled,
+                  busy: isContentLoading || loadingOption === 'personalized',
+                }}
                 onPress={() => {
+                  if (isButtonsDisabled) return;
                   hapticTap();
                   onSelect(true);
                 }}
-                style={[styles.actionBtn, styles.primaryBtn]}
+                style={[
+                  styles.actionBtn,
+                  styles.primaryBtn,
+                  (isContentLoading || loadingOption === 'clean') && styles.actionBtnDisabled,
+                ]}
               >
                 {loadingOption === 'personalized' ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -427,6 +485,7 @@ export default function DownloadShareModal({
             <View style={styles.cardContainer}>
               <View style={[styles.thumbWrap, { width: THUMB_WIDTH, height: THUMB_HEIGHT }]}>
                 <ContentPreviewCard
+                  key={`c-${previewKey}`}
                   item={tmpl}
                   selectedFooter={null}
                   userName=""
@@ -434,6 +493,7 @@ export default function DownloadShareModal({
                   width={THUMB_WIDTH}
                   height={THUMB_HEIGHT}
                   withPersonalization={false}
+                  onLoadedChange={handleCleanLoadedChange}
                 />
               </View>
 
@@ -443,12 +503,21 @@ export default function DownloadShareModal({
 
               <TouchableOpacity
                 activeOpacity={0.85}
-                disabled={Boolean(loadingOption)}
+                disabled={isButtonsDisabled}
+                accessibilityState={{
+                  disabled: isButtonsDisabled,
+                  busy: isContentLoading || loadingOption === 'clean',
+                }}
                 onPress={() => {
+                  if (isButtonsDisabled) return;
                   hapticTap();
                   onSelect(false);
                 }}
-                style={[styles.actionBtn, styles.secondaryBtn]}
+                style={[
+                  styles.actionBtn,
+                  styles.secondaryBtn,
+                  (isContentLoading || loadingOption === 'personalized') && styles.actionBtnDisabled,
+                ]}
               >
                 {loadingOption === 'clean' ? (
                   <ActivityIndicator size="small" color="#1E293B" />
@@ -550,6 +619,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: '#CBD5E1',
+  },
+  actionBtnDisabled: {
+    opacity: 0.5,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   btnInner: {
     flexDirection: 'row',
