@@ -240,19 +240,21 @@ export default function PreviewScreen() {
 
       // Save creation entry in backend database
       let backendId = null;
-      try {
-        const res = await API.post('/creations/save-download', {
-          templateId: activeTemplate._id,
-          imageUrl: downloadUrl || targetUri,
-          editedText: effectiveUserName || effectiveUserQuote || '',
-          editedPhoto: remoteUserPhoto || '',
-          customizationState,
-        });
-        if (res.data && res.data.data && res.data.data._id) {
-          backendId = String(res.data.data._id);
+      if (user) {
+        try {
+          const res = await API.post('/creations/save-download', {
+            templateId: activeTemplate._id,
+            imageUrl: downloadUrl || targetUri,
+            editedText: effectiveUserName || effectiveUserQuote || '',
+            editedPhoto: remoteUserPhoto || '',
+            customizationState,
+          });
+          if (res.data && res.data.data && res.data.data._id) {
+            backendId = String(res.data.data._id);
+          }
+        } catch (saveErr) {
+          console.warn('Backend save-download warning:', saveErr.message);
         }
-      } catch (saveErr) {
-        console.warn('Backend save-download warning:', saveErr.message);
       }
 
       // Add to Zustand local state for Downloads tab
@@ -514,13 +516,15 @@ export default function PreviewScreen() {
         price: activeTemplate.price || 49,
       });
 
-      API.post('/creations/save-download', {
-        templateId: activeTemplate._id,
-        imageUrl: downloadUrl || targetUri,
-        editedText: effectiveUserName || effectiveUserQuote || '',
-        editedPhoto: remoteUserPhoto || '',
-        customizationState,
-      }).catch(() => {});
+      if (user) {
+        API.post('/creations/save-download', {
+          templateId: activeTemplate._id,
+          imageUrl: downloadUrl || targetUri,
+          editedText: effectiveUserName || effectiveUserQuote || '',
+          editedPhoto: remoteUserPhoto || '',
+          customizationState,
+        }).catch(() => {});
+      }
     } catch (e) {
       console.log('Direct share error:', e);
     } finally {

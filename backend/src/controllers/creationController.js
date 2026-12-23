@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
 const asyncHandler = require('../utils/asyncHandler');
 const Template = require('../models/Template');
 const User = require('../models/User');
@@ -68,10 +69,19 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
   const { templateId, imageBase64, imageUrl: clientImageUrl, editedText, editedPhoto, customizationState } = req.body;
   const userId = req.user._id;
 
-  const template = await Template.findById(templateId);
-  const templateTitle = template ? template.name : 'Status Creation';
+  const isValidTemplateId = Boolean(
+    templateId && /^[a-fA-F0-9]{24}$/.test(String(templateId)) && mongoose.Types.ObjectId.isValid(String(templateId))
+  );
+  const template = isValidTemplateId ? await Template.findById(templateId) : null;
+  const templateTitle = template
+    ? template.name
+    : String(req.body.templateTitle || '').trim() || 'Status Creation';
 
-  let finalImageUrl = clientImageUrl || '';
+  const isDeviceLocalUri = (url) =>
+    typeof url === 'string' && /^(file|content|ph|assets-library):\/\//i.test(url.trim());
+
+  let finalImageUrl =
+    clientImageUrl && !isDeviceLocalUri(clientImageUrl) ? String(clientImageUrl).trim() : '';
 
   if (imageBase64) {
     try {
@@ -82,11 +92,18 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
     } catch (err) {
       console.error('[Creation S3 Upload Error]:', err);
       if (!finalImageUrl && template) {
-        finalImageUrl = template.previewAsset || template.thumbnail;
+        finalImageUrl = template.mainMedia || template.previewAsset || template.thumbnail;
       }
     }
   } else if (!finalImageUrl && template) {
-    finalImageUrl = template.previewAsset || template.thumbnail;
+    finalImageUrl = template.mainMedia || template.previewAsset || template.thumbnail;
+  }
+
+  if (!finalImageUrl) {
+    return res.status(400).json({
+      success: false,
+      message: 'Creation media URL is required',
+    });
   }
 
   const isVideo = template?.type === 'video' || isVideoMedia(finalImageUrl);
@@ -104,7 +121,7 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
   const renderHash =
     req.body.renderHash ||
     computeRenderHash({
-      templateId,
+      templateId: isValidTemplateId ? String(templateId) : 'custom',
       footerKey,
       userName: isPersonalized ? editedText || '' : '',
       userPhoto: isPersonalized ? editedPhoto || '' : '',
@@ -112,36 +129,73 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
       transformKey,
     });
 
-  const creation = await Creation.create({
-    userId,
-    templateId,
-    templateTitle,
-    editedText: isPersonalized ? editedText || '' : '',
-    editedPhoto: isPersonalized ? editedPhoto || '' : '',
-    customizationState: customizationState || {},
-    imageUrl: finalImageUrl,
-    renderHash,
-    mediaType: isVideo ? 'video' : 'image',
-    format: isVideo ? 'mp4' : 'png',
-    isAi: false,
-    downloadedAt: new Date(),
-  });
+  const cleanUrlLower = finalImageUrl.split('?')[0].toLowerCase();
+  const format = isVideo
+    ? 'mp4'
+    : cleanUrlLower.endsWith('.jpg') || cleanUrlLower.endsWith('.jpeg')
+    ? 'jpg'
+    : 'png';
+  const safeEditedPhoto =
+    isPersonalized && editedPhoto && !isDeviceLocalUri(editedPhoto) ? String(editedPhoto).trim() : '';
 
-  if (template) {
-    const nextUses = (template.uses || 0) + 1;
-    const nextTrending =
-      (template.views || 0) * 0.2 +
-      nextUses * 0.4 +
-      (template.favoritesCount || 0) * 0.2 +
-      (template.purchasesCount || 0) * 0.2;
-    await Template.findByIdAndUpdate(template._id, {
-      $set: { uses: nextUses, trendingScore: nextTrending },
+  // Deduplicate identical Download + Share calls for the same user/template/customization/media
+  let creation = null;
+  let wasExisting = false;
+  if (isValidTemplateId && renderHash) {
+    creation = await Creation.findOne({
+      userId,
+      templateId,
+      renderHash,
+      imageUrl: finalImageUrl,
+      isAi: { $ne: true },
+    });
+    if (creation) {
+      wasExisting = true;
+      creation.templateTitle = templateTitle;
+      creation.editedText = isPersonalized ? editedText || '' : '';
+      creation.editedPhoto = safeEditedPhoto;
+      creation.customizationState = customizationState || creation.customizationState || {};
+      creation.mediaType = isVideo ? 'video' : 'image';
+      creation.format = format;
+      creation.downloadedAt = new Date();
+      await creation.save();
+    }
+  }
+
+  if (!creation) {
+    creation = await Creation.create({
+      userId,
+      templateId: isValidTemplateId ? templateId : undefined,
+      templateTitle,
+      editedText: isPersonalized ? editedText || '' : '',
+      editedPhoto: safeEditedPhoto,
+      customizationState: customizationState || {},
+      imageUrl: finalImageUrl,
+      renderHash,
+      mediaType: isVideo ? 'video' : 'image',
+      format,
+      isAi: false,
+      downloadedAt: new Date(),
     });
   }
 
-  Analytics.create({ eventType: 'template_download', userId, templateId: templateId || null }).catch(() => {});
-  if (isPersonalized && (editedPhoto || customizationState?.userPhotoUri)) {
-    Analytics.create({ eventType: 'photo_upload', userId, templateId: templateId || null }).catch(() => {});
+  if (!wasExisting) {
+    if (template) {
+      const nextUses = (template.uses || 0) + 1;
+      const nextTrending =
+        (template.views || 0) * 0.2 +
+        nextUses * 0.4 +
+        (template.favoritesCount || 0) * 0.2 +
+        (template.purchasesCount || 0) * 0.2;
+      await Template.findByIdAndUpdate(template._id, {
+        $set: { uses: nextUses, trendingScore: nextTrending },
+      });
+    }
+
+    Analytics.create({ eventType: 'template_download', userId, templateId: isValidTemplateId ? templateId : null }).catch(() => {});
+    if (isPersonalized && (safeEditedPhoto || customizationState?.userPhotoUri)) {
+      Analytics.create({ eventType: 'photo_upload', userId, templateId: isValidTemplateId ? templateId : null }).catch(() => {});
+    }
   }
 
   const populated = await Creation.findById(creation._id).populate(
@@ -149,7 +203,7 @@ const saveCreationDownload = asyncHandler(async (req, res) => {
     'name nameTranslations thumbnail previewAsset mainMedia canvasConfig layers categoryId type accessType price footers'
   );
 
-  res.status(201).json({
+  res.status(wasExisting ? 200 : 201).json({
     success: true,
     data: populated || creation,
   });

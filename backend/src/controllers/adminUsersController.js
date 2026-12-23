@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const asyncHandler = require('../utils/asyncHandler');
 const User = require('../models/User');
 const Purchase = require('../models/Purchase');
@@ -7,11 +8,23 @@ const DeletionLog = require('../models/DeletionLog');
 const PricingSetting = require('../models/PricingSetting');
 const CreditTransaction = require('../models/CreditTransaction');
 const Creation = require('../models/Creation');
+const AIGenerationJob = require('../models/AIGenerationJob');
+const Template = require('../models/Template');
+const AIVideoTemplate = require('../models/AIVideoTemplate');
 const Report = require('../models/Report');
 const { broadcastBalanceUpdate } = require('../utils/balanceSSE');
 const { buildDateQuery, buildDateRangeCondition } = require('../utils/dateFilter');
 const { hashOtpCode } = require('../services/fast2smsService');
 const { encryptOtp, decryptOtp } = require('../utils/otpCrypto');
+const {
+  ORPHAN_AI_JOB_BASE_FILTER,
+  isObjectIdHex,
+  getAiCreationFilter,
+  getTemplateCreationFilter,
+  buildMediaTypeCondition,
+  sanitizePopulatedCreation,
+  mapOrphanJobToCreation,
+} = require('../utils/creationQuery');
 
 const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -376,7 +389,8 @@ const getUserDetails = asyncHandler(async (req, res) => {
   const [
     purchases,
     creditTransactions,
-    creations,
+    creationsRaw,
+    orphanJobsRaw,
     reports,
     analyticsEvents,
     deletionLogs,
@@ -388,11 +402,28 @@ const getUserDetails = asyncHandler(async (req, res) => {
       .populate('templateId', 'name thumbnail price accessType previewAsset mainMedia')
       .sort({ createdAt: -1 }),
     CreditTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50),
-    Creation.find({ userId: user._id })
-      .populate('templateId', 'name thumbnail accessType')
-      .populate('aiTemplateId', 'title thumbnailUrl')
-      .sort({ createdAt: -1 })
-      .limit(30),
+    Creation.aggregate([
+      { $match: { userId: user._id } },
+      { $addFields: { __effectiveDate: { $ifNull: ['$downloadedAt', '$createdAt'] } } },
+      { $sort: { __effectiveDate: -1, createdAt: -1, _id: -1 } },
+      { $limit: 30 },
+      { $project: { _id: 1 } },
+    ]).then(async (ids) => {
+      if (!ids.length) return [];
+      const rawIds = ids.map((item) => item._id);
+      const docs = await Creation.find({ _id: { $in: rawIds } })
+        .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+        .populate('templateId', 'name thumbnail previewAsset mainMedia type accessType')
+        .populate('aiTemplateId', 'title thumbnailUrl videoUrl mediaType')
+        .lean();
+      const docMap = new Map(docs.map((d) => [String(d._id), d]));
+      return rawIds.map((id) => docMap.get(String(id))).filter(Boolean);
+    }),
+    AIGenerationJob.find({ ...ORPHAN_AI_JOB_BASE_FILTER, userId: user._id })
+      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('templateId', 'title thumbnailUrl videoUrl mediaType')
+      .sort({ completedAt: -1, createdAt: -1 })
+      .lean(),
     Report.find({ userId: user._id }).sort({ createdAt: -1 }).limit(20),
     Analytics.find({ userId: user._id })
       .populate('templateId', 'name')
@@ -402,9 +433,37 @@ const getUserDetails = asyncHandler(async (req, res) => {
     Creation.countDocuments({ userId: user._id }),
     Creation.countDocuments({
       userId: user._id,
-      $or: [{ isAi: true }, { aiTemplateId: { $ne: null } }],
+      ...getAiCreationFilter(),
     }),
   ]);
+
+  let uniqueOrphanJobs = orphanJobsRaw;
+  if (orphanJobsRaw.length > 0) {
+    const orphanUrls = [...new Set(orphanJobsRaw.map((j) => j.resultUrl).filter(Boolean))];
+    const existingForUrls = await Creation.find({
+      userId: user._id,
+      imageUrl: { $in: orphanUrls },
+    })
+      .select('imageUrl')
+      .lean();
+    const existingUrlSet = new Set(existingForUrls.map((d) => d.imageUrl));
+    uniqueOrphanJobs = orphanJobsRaw.filter((j) => !existingUrlSet.has(j.resultUrl));
+  }
+
+  const creations = [
+    ...creationsRaw.map(sanitizePopulatedCreation),
+    ...uniqueOrphanJobs.map(mapOrphanJobToCreation),
+  ]
+    .sort(
+      (a, b) =>
+        new Date(b.downloadedAt || b.createdAt || 0).getTime() -
+        new Date(a.downloadedAt || a.createdAt || 0).getTime()
+    )
+    .slice(0, 30);
+
+  const orphanCount = uniqueOrphanJobs.length;
+  const effectiveTotalCreations = totalCreationsCount + orphanCount;
+  const effectiveTotalAiCreations = totalAiCreationsCount + orphanCount;
 
   const successfulPurchases = purchases.filter((p) => p.status === 'successful');
   const pendingPurchases = purchases.filter((p) => p.status === 'pending');
@@ -446,8 +505,8 @@ const getUserDetails = asyncHandler(async (req, res) => {
         totalSpent,
         vipPurchasesCount,
         creditPacksCount,
-        totalCreations: totalCreationsCount,
-        totalAiCreations: totalAiCreationsCount,
+        totalCreations: effectiveTotalCreations,
+        totalAiCreations: effectiveTotalAiCreations,
         totalFavorites: (user.favorites || []).length,
         totalReports: reports.length,
         totalCreditsBought,
@@ -594,16 +653,31 @@ const getDeletionLogs = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Get all user generated AI content & creations for Admin Panel
+// @desc    Get all user generated AI & template creations for Admin Panel (includes orphan completed AI jobs)
 // @route   GET /api/admin/creations
 // @access  Private (Admin)
 const getAdminCreations = asyncHandler(async (req, res) => {
-  const page = parseInt(req.query.page, 10) || 1;
-  const limit = parseInt(req.query.limit, 10) || 10;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
   const skip = (page - 1) * limit;
-  const { search, mediaType, type } = req.query;
+  const { search, mediaType, type, userId } = req.query;
+
+  const isAiOnly = type === 'ai';
+  const isTemplateOnly = type === 'non-ai' || type === 'standard' || type === 'template';
+  const includeOrphanAiJobs = !isTemplateOnly;
 
   const conditions = [];
+  const jobConditions = [ORPHAN_AI_JOB_BASE_FILTER];
+
+  if (userId && String(userId).trim() !== '') {
+    if (!isObjectIdHex(String(userId).trim())) {
+      return res.status(400).json({ success: false, message: 'Invalid userId filter' });
+    }
+    const targetUserOid = new mongoose.Types.ObjectId(String(userId).trim());
+    conditions.push({ userId: targetUserOid });
+    jobConditions.push({ userId: targetUserOid });
+  }
+
   const creationDateCond = buildDateRangeCondition(req.query);
   if (creationDateCond) {
     conditions.push({
@@ -612,65 +686,203 @@ const getAdminCreations = asyncHandler(async (req, res) => {
         { downloadedAt: null, createdAt: creationDateCond },
       ],
     });
-  }
-
-  if (type === 'ai') {
-    conditions.push({
-      $or: [{ isAi: true }, { aiTemplateId: { $ne: null } }],
-    });
-  } else if (type === 'non-ai' || type === 'standard' || type === 'template') {
-    conditions.push({
-      isAi: { $ne: true },
-      aiTemplateId: null,
-    });
-  }
-
-  if (mediaType && mediaType !== 'all') {
-    if (mediaType === 'video') {
-      conditions.push({
-        $or: [
-          { mediaType: 'video' },
-          { format: 'mp4' },
-          { imageUrl: { $regex: /\.(mp4|webm|mov|m4v)(\?.*)?$/i } },
-        ],
-      });
-    } else if (mediaType === 'image' || mediaType === 'photo') {
-      conditions.push({
-        $and: [
-          { $or: [{ mediaType: 'image' }, { format: { $in: ['png', 'jpg', 'jpeg', 'webp'] } }] },
-          { imageUrl: { $not: { $regex: /\.(mp4|webm|mov|m4v)(\?.*)?$/i } } },
-        ],
-      });
-    } else {
-      conditions.push({ mediaType });
-    }
-  }
-
-  if (search && search.trim() !== '') {
-    const safeTerm = escapeRegex(search.trim());
-    conditions.push({
+    jobConditions.push({
       $or: [
-        { templateTitle: { $regex: safeTerm, $options: 'i' } },
-        { format: { $regex: safeTerm, $options: 'i' } },
+        { completedAt: creationDateCond },
+        { completedAt: null, createdAt: creationDateCond },
       ],
     });
   }
 
-  const query = conditions.length > 0 ? { $and: conditions } : {};
+  if (isAiOnly) {
+    conditions.push(getAiCreationFilter());
+  } else if (isTemplateOnly) {
+    conditions.push(getTemplateCreationFilter());
+  }
 
-  const Creation = require('../models/Creation');
-  const total = await Creation.countDocuments(query);
-  const creations = await Creation.find(query)
-    .populate('userId', 'name phoneNumber profilePhoto')
-    .populate('templateId', 'name thumbnail price accessType')
-    .populate('aiTemplateId', 'title thumbnailUrl')
-    .sort({ createdAt: -1 })
-    .skip(skip)
-    .limit(limit);
+  const mediaCond = buildMediaTypeCondition(mediaType, 'imageUrl');
+  if (mediaCond) {
+    conditions.push(mediaCond);
+  }
+  const jobMediaCond = buildMediaTypeCondition(mediaType, 'resultUrl');
+  if (jobMediaCond) {
+    jobConditions.push(jobMediaCond);
+  }
+
+  const trimmedSearch = typeof search === 'string' ? search.trim() : '';
+  if (trimmedSearch !== '') {
+    const safeTerm = escapeRegex(trimmedSearch);
+    const digitsOnly = trimmedSearch.replace(/\D/g, '');
+    const userSearchOr = [
+      { name: { $regex: safeTerm, $options: 'i' } },
+      { phoneNumber: { $regex: safeTerm, $options: 'i' } },
+      { email: { $regex: safeTerm, $options: 'i' } },
+    ];
+    if (digitsOnly.length >= 4 && digitsOnly !== trimmedSearch) {
+      userSearchOr.push({ phoneNumber: { $regex: escapeRegex(digitsOnly), $options: 'i' } });
+    }
+
+    const [matchedUsers, matchedTemplates, matchedAiTemplates] = await Promise.all([
+      User.find({ $or: userSearchOr }).select('_id').lean(),
+      Template.find({ name: { $regex: safeTerm, $options: 'i' } }).select('_id').lean(),
+      AIVideoTemplate.find({ title: { $regex: safeTerm, $options: 'i' } }).select('_id').lean(),
+    ]);
+
+    const userIds = matchedUsers.map((u) => u._id);
+    const templateIds = matchedTemplates.map((t) => t._id);
+    const aiTemplateIds = matchedAiTemplates.map((t) => t._id);
+
+    const creationSearchOr = [
+      { templateTitle: { $regex: safeTerm, $options: 'i' } },
+      { format: { $regex: safeTerm, $options: 'i' } },
+      { editedText: { $regex: safeTerm, $options: 'i' } },
+      { imageUrl: { $regex: safeTerm, $options: 'i' } },
+      { s3Key: { $regex: safeTerm, $options: 'i' } },
+    ];
+    const jobSearchOr = [
+      { templateTitle: { $regex: safeTerm, $options: 'i' } },
+      { resultUrl: { $regex: safeTerm, $options: 'i' } },
+      { s3Key: { $regex: safeTerm, $options: 'i' } },
+    ];
+
+    if (isObjectIdHex(trimmedSearch)) {
+      const searchOid = new mongoose.Types.ObjectId(trimmedSearch);
+      creationSearchOr.push(
+        { _id: searchOid },
+        { userId: searchOid },
+        { templateId: searchOid },
+        { aiTemplateId: searchOid }
+      );
+      jobSearchOr.push({ _id: searchOid }, { userId: searchOid }, { templateId: searchOid });
+    }
+    if (userIds.length > 0) {
+      creationSearchOr.push({ userId: { $in: userIds } });
+      jobSearchOr.push({ userId: { $in: userIds } });
+    }
+    if (templateIds.length > 0) {
+      creationSearchOr.push({ templateId: { $in: templateIds } });
+    }
+    if (aiTemplateIds.length > 0) {
+      creationSearchOr.push({ aiTemplateId: { $in: aiTemplateIds } });
+      jobSearchOr.push({ templateId: { $in: aiTemplateIds } });
+    }
+
+    conditions.push({ $or: creationSearchOr });
+    jobConditions.push({ $or: jobSearchOr });
+  }
+
+  const query = conditions.length > 0 ? { $and: conditions } : {};
+  const orphanJobQuery = jobConditions.length > 1 ? { $and: jobConditions } : jobConditions[0];
+
+  const fetchPagedCreations = async (aggSkip, aggLimit) => {
+    if (aggLimit <= 0) return [];
+    const pagedIdsAgg = await Creation.aggregate([
+      { $match: query },
+      {
+        $addFields: {
+          __effectiveDate: { $ifNull: ['$downloadedAt', '$createdAt'] },
+        },
+      },
+      { $sort: { __effectiveDate: -1, createdAt: -1, _id: -1 } },
+      { $skip: aggSkip },
+      { $limit: aggLimit },
+      { $project: { _id: 1 } },
+    ]);
+    const ids = pagedIdsAgg.map((d) => d._id);
+    if (ids.length === 0) return [];
+    const docs = await Creation.find({ _id: { $in: ids } })
+      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('templateId', 'name thumbnail previewAsset mainMedia type price accessType')
+      .populate('aiTemplateId', 'title thumbnailUrl videoUrl mediaType')
+      .lean();
+    const docMap = new Map(docs.map((d) => [String(d._id), d]));
+    return ids.map((id) => docMap.get(String(id))).filter(Boolean).map(sanitizePopulatedCreation);
+  };
+
+  // Deduplicate orphan completed AI jobs against existing Creation records
+  const loadUniqueOrphanJobs = async (jobQuery) => {
+    const rawJobs = await AIGenerationJob.find(jobQuery)
+      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('templateId', 'title thumbnailUrl videoUrl mediaType')
+      .sort({ completedAt: -1, createdAt: -1 })
+      .lean();
+    if (rawJobs.length === 0) return [];
+    const resultUrls = [...new Set(rawJobs.map((j) => j.resultUrl).filter(Boolean))];
+    const existingCreations = await Creation.find({ imageUrl: { $in: resultUrls } })
+      .select('userId imageUrl')
+      .lean();
+    const existingKeySet = new Set(
+      existingCreations.map((c) => `${String(c.userId || '')}::${c.imageUrl}`)
+    );
+    return rawJobs.filter(
+      (j) => !existingKeySet.has(`${String(j.userId?._id || j.userId || '')}::${j.resultUrl}`)
+    );
+  };
+
+  const [
+    totalCreations,
+    filteredOrphanJobsRaw,
+    allCreationsCount,
+    allAiCreationsCount,
+    allTemplateCreationsCount,
+    allOrphanJobsRaw,
+    activeAiJobsCount,
+    failedAiJobsCount,
+  ] = await Promise.all([
+    Creation.countDocuments(query),
+    includeOrphanAiJobs ? loadUniqueOrphanJobs(orphanJobQuery) : Promise.resolve([]),
+    Creation.countDocuments({}),
+    Creation.countDocuments(getAiCreationFilter()),
+    Creation.countDocuments(getTemplateCreationFilter()),
+    AIGenerationJob.find(ORPHAN_AI_JOB_BASE_FILTER).select('userId resultUrl').lean(),
+    AIGenerationJob.countDocuments({ status: { $in: ['queued', 'processing'] } }),
+    AIGenerationJob.countDocuments({ status: 'failed' }),
+  ]);
+
+  let globalOrphanCount = 0;
+  if (allOrphanJobsRaw.length > 0) {
+    const globalUrls = [...new Set(allOrphanJobsRaw.map((j) => j.resultUrl).filter(Boolean))];
+    const existingGlobal = await Creation.find({ imageUrl: { $in: globalUrls } })
+      .select('userId imageUrl')
+      .lean();
+    const globalKeySet = new Set(
+      existingGlobal.map((c) => `${String(c.userId || '')}::${c.imageUrl}`)
+    );
+    globalOrphanCount = allOrphanJobsRaw.filter(
+      (j) => !globalKeySet.has(`${String(j.userId || '')}::${j.resultUrl}`)
+    ).length;
+  }
+
+  let data = [];
+  let total = totalCreations + filteredOrphanJobsRaw.length;
+
+  if (filteredOrphanJobsRaw.length === 0) {
+    data = await fetchPagedCreations(skip, limit);
+  } else {
+    const windowSize = skip + limit;
+    const [topCreations] = await Promise.all([fetchPagedCreations(0, windowSize)]);
+    const orphanMapped = filteredOrphanJobsRaw.slice(0, windowSize).map(mapOrphanJobToCreation);
+    data = [...topCreations, ...orphanMapped]
+      .sort((a, b) => {
+        const ta = new Date(a.downloadedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.downloadedAt || b.createdAt || 0).getTime();
+        return tb - ta;
+      })
+      .slice(skip, skip + limit);
+  }
 
   res.status(200).json({
     success: true,
-    data: creations,
+    data,
+    summary: {
+      totalAll: allCreationsCount + globalOrphanCount,
+      totalAi: allAiCreationsCount + globalOrphanCount,
+      totalTemplate: allTemplateCreationsCount,
+      filteredTotal: total,
+      orphanAiJobs: globalOrphanCount,
+      activeAiJobs: activeAiJobsCount,
+      failedAiJobs: failedAiJobsCount,
+    },
     pagination: {
       total,
       page,

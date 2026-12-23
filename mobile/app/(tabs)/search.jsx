@@ -529,6 +529,7 @@ export default function SearchScreen() {
 
       useCreationStore.getState().addDownloadedCreation({
         id: `search_${Date.now()}`,
+        userId: user?._id || user?.id || null,
         templateId: selectedTemplate.id,
         name: selectedTemplate.title,
         thumbnail: selectedTemplate.thumbnailUrl || targetUri,
@@ -550,6 +551,23 @@ export default function SearchScreen() {
 
       if (selectedTemplate.id) {
         API.post(`/templates/${selectedTemplate.id}/use`, { action: 'download' }).catch(() => {});
+        if (user) {
+          API.post('/creations/save-download', {
+            templateId: selectedTemplate.id,
+            imageUrl: downloadUrl,
+            editedText: targetDisplayName,
+            editedPhoto: remoteUserPhoto || '',
+            customizationState: {
+              withPersonalization: hasPersonalization,
+              userNameText: targetDisplayName,
+              userPhotoUri: remoteUserPhoto || null,
+              selectedFrame: targetFrame,
+              footers: selectedTemplate.footers || [],
+              canvasConfig: selectedTemplate.canvasConfig || null,
+              selectedFooter: targetFooter,
+            },
+          }).catch(() => {});
+        }
       }
 
       showToast(
@@ -633,9 +651,27 @@ export default function SearchScreen() {
 
       if (selectedTemplate.id) {
         API.post(`/templates/${selectedTemplate.id}/use`, { action: 'share' }).catch(() => {});
+        if (user) {
+          API.post('/creations/save-download', {
+            templateId: selectedTemplate.id,
+            imageUrl: downloadUrl,
+            editedText: targetDisplayName,
+            editedPhoto: remoteUserPhoto || '',
+            customizationState: {
+              withPersonalization: hasPersonalization,
+              userNameText: targetDisplayName,
+              userPhotoUri: remoteUserPhoto || null,
+              selectedFrame: targetFrame,
+              footers: selectedTemplate.footers || [],
+              canvasConfig: selectedTemplate.canvasConfig || null,
+              selectedFooter: targetFooter,
+            },
+          }).catch(() => {});
+        }
       }
       useCreationStore.getState().addDownloadedCreation({
         id: `search_${Date.now()}`,
+        userId: user?._id || user?.id || null,
         templateId: selectedTemplate.id,
         name: selectedTemplate.title,
         thumbnail: selectedTemplate.thumbnailUrl || targetUri,

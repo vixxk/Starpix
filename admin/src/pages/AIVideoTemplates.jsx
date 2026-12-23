@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import API from '../services/api';
 import PageHead from '../components/PageHead';
 import ConfirmModal from '../components/ConfirmModal';
@@ -40,7 +41,10 @@ import CustomFeedManager from '../components/CustomFeedManager';
 
 export default function AIVideoTemplates() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('templates'); // 'templates' | 'creations'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const initialTab = rawTab === 'creations' || rawTab === 'custom-feed' ? rawTab : 'templates';
+  const [activeTab, setActiveTab] = useState(initialTab); // 'templates' | 'creations' | 'custom-feed'
 
   // Templates state
   const [templates, setTemplates] = useState([]);
@@ -63,12 +67,34 @@ export default function AIVideoTemplates() {
   // User AI Generated Creations state
   const [creations, setCreations] = useState([]);
   const [creationLoading, setCreationLoading] = useState(false);
+  const [creationError, setCreationError] = useState('');
   const [creationSearch, setCreationSearch] = useState('');
+  const [debouncedCreationSearch, setDebouncedCreationSearch] = useState('');
   const [creationTypeFilter, setCreationTypeFilter] = useState('all');
   const [creationDateFilter, setCreationDateFilter] = useState({ ...DEFAULT_DATE_FILTER });
   const [creationPage, setCreationPage] = useState(1);
   const [creationPagination, setCreationPagination] = useState({ page: 1, totalPages: 1, totalItems: 0, limit: 10 });
   const [previewMedia, setPreviewMedia] = useState(null);
+  const creationReqIdRef = useRef(0);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'creations' || tab === 'templates' || tab === 'custom-feed') {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'templates' ? {} : { tab });
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCreationSearch(creationSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [creationSearch]);
 
   const fetchTemplates = async () => {
     setLoading(true);
@@ -83,8 +109,25 @@ export default function AIVideoTemplates() {
     }
   };
 
+  const fetchCreationsCount = async () => {
+    try {
+      const res = await API.get('/admin/creations', { params: { page: 1, limit: 1, type: 'ai' } });
+      if (res.data?.success && res.data?.pagination) {
+        setCreationPagination((prev) => ({
+          ...prev,
+          totalItems: res.data.pagination.total ?? prev.totalItems,
+          totalPages: Math.max(1, Math.ceil((res.data.pagination.total || 0) / (prev.limit || 10))),
+        }));
+      }
+    } catch (_) {
+      // Non-blocking badge count fetch
+    }
+  };
+
   const fetchCreations = async () => {
+    const reqId = ++creationReqIdRef.current;
     setCreationLoading(true);
+    setCreationError('');
     try {
       const params = {
         page: creationPage,
@@ -92,30 +135,41 @@ export default function AIVideoTemplates() {
         type: 'ai',
         ...getDateFilterParams(creationDateFilter),
       };
-      if (creationSearch) params.search = creationSearch;
+      if (debouncedCreationSearch) params.search = debouncedCreationSearch;
       if (creationTypeFilter !== 'all') params.mediaType = creationTypeFilter;
 
       const res = await API.get('/admin/creations', { params });
+      if (reqId !== creationReqIdRef.current) return;
       if (res.data.success) {
         setCreations(res.data.data || []);
         if (res.data.pagination) {
           setCreationPagination({
             page: res.data.pagination.page || creationPage,
             totalPages: res.data.pagination.pages || 1,
-            totalItems: res.data.pagination.total || (res.data.data || []).length,
+            totalItems: res.data.pagination.total ?? (res.data.data || []).length,
             limit: res.data.pagination.limit || 10,
           });
         }
+      } else {
+        setCreationError(res.data?.message || 'Failed to load AI creations');
       }
     } catch (err) {
+      if (reqId !== creationReqIdRef.current) return;
       console.error('Error loading generated AI creations:', err);
+      const msg = err.response?.data?.message || 'Failed to load AI generated content';
+      setCreationError(msg);
+      toast.error(msg);
     } finally {
-      setCreationLoading(false);
+      if (reqId === creationReqIdRef.current) {
+        setCreationLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchTemplates();
+    fetchCreationsCount();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -123,7 +177,7 @@ export default function AIVideoTemplates() {
       fetchCreations();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, creationPage, creationSearch, creationTypeFilter, creationDateFilter]);
+  }, [activeTab, creationPage, debouncedCreationSearch, creationTypeFilter, creationDateFilter]);
 
   useEffect(() => {
     setPage(1);
@@ -293,7 +347,7 @@ export default function AIVideoTemplates() {
         <div className="flex border-b-2 border-ink gap-[2vw] sm:gap-2 max-lg:overflow-x-auto">
           <button
             type="button"
-            onClick={() => setActiveTab('templates')}
+            onClick={() => handleTabChange('templates')}
             className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'templates'
                 ? 'bg-ink text-paper-100 border-ink shadow-hard-sm'
@@ -305,7 +359,7 @@ export default function AIVideoTemplates() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('creations')}
+            onClick={() => handleTabChange('creations')}
             className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'creations'
                 ? 'bg-flame-500 text-ink border-ink shadow-hard-sm'
@@ -313,11 +367,11 @@ export default function AIVideoTemplates() {
             }`}
           >
             <Sparkle className="w-4 h-4 shrink-0 max-[380px]:hidden" />
-            <span className="truncate">User Generated AI Content</span>
+            <span className="truncate">User Generated AI Content ({creationPagination.totalItems})</span>
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('custom-feed')}
+            onClick={() => handleTabChange('custom-feed')}
             className={`shrink-0 justify-center px-[2.5vw] py-[2.8vw] sm:flex-none sm:px-4 sm:py-2.5 font-bold uppercase text-[clamp(9.5px,2.9vw,12px)] sm:text-xs border-2 border-b-0 rounded-t-[2px] flex items-center gap-[1.8vw] sm:gap-2 transition-all whitespace-nowrap ${
               activeTab === 'custom-feed'
                 ? 'bg-amber-400 text-ink border-ink shadow-hard-sm'
@@ -538,6 +592,8 @@ export default function AIVideoTemplates() {
         <CreationsTable
           creations={creations}
           loading={creationLoading}
+          error={creationError}
+          onRetry={fetchCreations}
           search={creationSearch}
           setSearch={setCreationSearch}
           typeFilter={creationTypeFilter}

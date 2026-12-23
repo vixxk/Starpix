@@ -776,6 +776,23 @@ export default function HomeScreen() {
       // 3. Fire analytics & store update without delaying the native share sheet
       if (target.id && !String(target.id).startsWith('durga_')) {
         API.post(`/templates/${target.id}/use`, { action: 'share' }).catch(() => {});
+        if (user) {
+          API.post('/creations/save-download', {
+            templateId: target.id,
+            imageUrl: resolved,
+            editedText: targetDisplayName,
+            editedPhoto: remoteUserPhoto || '',
+            customizationState: {
+              withPersonalization: hasPersonalization,
+              userNameText: targetDisplayName,
+              userPhotoUri: remoteUserPhoto || null,
+              selectedFrame: hasPersonalization ? targetFrame : 'none',
+              footers: target.footers || [],
+              canvasConfig: target.canvasConfig || null,
+              selectedFooter: hasPersonalization ? activeCustomFooter : null,
+            },
+          }).catch(() => {});
+        }
       }
       useCreationStore.getState().addDownloadedCreation({
         _id: `reel_${Date.now()}`,

@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import ModalPortal from './ModalPortal';
 import InvoiceModal, { formatProvider, formatDisplayPhone, resolveInvoiceMeta } from './InvoiceModal';
+import MediaPreviewModal from '../modules/aiVideoTemplates/MediaPreviewModal';
+import { getCreationMeta } from '../modules/aiVideoTemplates/CreationsTable';
 import API from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { BRAND } from '../config/brand';
@@ -95,6 +97,11 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
   const [activeTab, setActiveTab] = useState('purchases');
   const [copiedUid, setCopiedUid] = useState(false);
   const [invoicePurchase, setInvoicePurchase] = useState(null);
+  const [previewCreation, setPreviewCreation] = useState(null);
+  const [extraCreations, setExtraCreations] = useState([]);
+  const [loadingMoreCreations, setLoadingMoreCreations] = useState(false);
+  const [creationsPage, setCreationsPage] = useState(1);
+  const [brokenCreationIds, setBrokenCreationIds] = useState(() => ({}));
 
   // Edit AI Credits state
   const [creditMode, setCreditMode] = useState('add'); // 'add' | 'deduct' | 'set'
@@ -165,10 +172,17 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
       setCreditNote('');
       setCreditAmount('50');
       setCreditMode('add');
+      setExtraCreations([]);
+      setCreationsPage(1);
+      setPreviewCreation(null);
+      setBrokenCreationIds({});
       loadDetails();
     } else {
       setDetails(null);
       setInvoicePurchase(null);
+      setPreviewCreation(null);
+      setExtraCreations([]);
+      setCreationsPage(1);
     }
   }, [isOpen, userId]);
 
@@ -176,7 +190,43 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
   const metrics = details?.metrics || {};
   const purchases = details?.purchases || [];
   const creditTransactions = details?.creditTransactions || [];
-  const creations = details?.creations || [];
+  const creations = useMemo(() => {
+    const initial = details?.creations || [];
+    if (extraCreations.length === 0) return initial;
+    const seen = new Set(initial.map((c) => `${c.source || 'creation'}::${c._id}`));
+    const merged = [...initial];
+    for (const item of extraCreations) {
+      const key = `${item.source || 'creation'}::${item._id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [details?.creations, extraCreations]);
+
+  const totalCreationsAvailable = metrics.totalCreations ?? creations.length;
+  const hasMoreCreations = creations.length < totalCreationsAvailable;
+
+  const handleLoadMoreCreations = async () => {
+    if (!userId || loadingMoreCreations) return;
+    const nextPage = creationsPage + 1;
+    setLoadingMoreCreations(true);
+    try {
+      const res = await API.get('/admin/creations', {
+        params: { userId, page: nextPage, limit: 30 },
+      });
+      if (res.data?.success) {
+        const nextItems = res.data.data || [];
+        setExtraCreations((prev) => [...prev, ...nextItems]);
+        setCreationsPage(nextPage);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load more creations');
+    } finally {
+      setLoadingMoreCreations(false);
+    }
+  };
   const reports = details?.reports || [];
   const favorites = user?.favorites || [];
   const deletionLogs = details?.deletionLogs || [];
@@ -1028,36 +1078,115 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
                   creations.length === 0 ? (
                     <p className="text-xs text-ink-mute text-center py-[8vw] sm:py-8">No creations generated yet.</p>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-[2.5vw] sm:gap-3 [&>*]:min-w-0">
-                      {creations.map((c) => {
-                        const mediaUrl = resolveMediaUrl(c.imageUrl || c.aiTemplateId?.thumbnailUrl || c.templateId?.thumbnail);
-                        const isVideo = c.mediaType === 'video' || c.format === 'mp4';
-                        return (
-                          <div key={c._id} className="border-2 border-ink bg-paper-50 overflow-hidden">
-                            <div className="aspect-[9/12] bg-ink relative flex items-center justify-center overflow-hidden">
-                              {mediaUrl && !isVideo ? (
-                                <img src={mediaUrl} alt={c.templateTitle || 'Creation'} className="w-full h-full object-cover" />
-                              ) : (
-                                <div className="text-paper-100 flex flex-col items-center gap-1 p-2 text-center">
-                                  {isVideo ? <VideoCamera className="w-6 h-6 text-flame-400" /> : <ImageIcon className="w-6 h-6 text-paper-300" />}
-                                  <span className="font-mono text-[9px] uppercase">{c.format || c.mediaType || 'Media'}</span>
-                                </div>
-                              )}
-                              {c.isAi && (
-                                <span className="absolute top-1 left-1 px-1 py-0.5 bg-flame-500 text-ink font-mono text-[8px] font-bold uppercase border border-ink">
-                                  AI
-                                </span>
-                              )}
-                            </div>
-                            <div className="p-2">
-                              <p className="text-[10px] font-bold text-ink truncate">
-                                {c.templateTitle || c.aiTemplateId?.title || c.templateId?.name || 'Creation'}
-                              </p>
-                              <p className="text-[9px] font-mono text-ink-mute">{formatDateShort(c.createdAt)}</p>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-mute">
+                        <span>
+                          Showing <strong className="text-ink">{creations.length}</strong> of{' '}
+                          <strong className="text-ink">{totalCreationsAvailable}</strong> creations
+                          {metrics.totalAiCreations > 0 && ` (${metrics.totalAiCreations} AI)`}
+                        </span>
+                        <span>Click any card to preview</span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-[2.5vw] sm:gap-3 [&>*]:min-w-0">
+                        {creations.map((c) => {
+                          const meta = getCreationMeta(c);
+                          const cardKey = `${c.source || 'creation'}::${c._id}`;
+                          const isBroken = Boolean(brokenCreationIds[cardKey]) || !meta.mediaUrl;
+                          const previewData = {
+                            url: meta.mediaUrl,
+                            fallbackThumb: meta.fallbackThumb,
+                            isVideo: meta.isVideo,
+                            isAi: meta.isAi,
+                            format: meta.format,
+                            title: meta.title,
+                            userName: user?.name || meta.userName,
+                            userPhone: user?.phoneNumber || meta.userPhone,
+                            userDeleted: Boolean(user?.isDeleted),
+                            createdAt: meta.creationDate,
+                            creationId: c._id,
+                            editedText: meta.editedText,
+                            source: c.source || 'creation',
+                          };
+                          return (
+                            <button
+                              key={cardKey}
+                              type="button"
+                              onClick={() => setPreviewCreation(previewData)}
+                              className="text-left border-2 border-ink bg-paper-50 overflow-hidden hover:border-flame-500 hover:shadow-hard-sm transition-all cursor-pointer"
+                            >
+                              <div className="aspect-[9/12] bg-ink relative flex items-center justify-center overflow-hidden">
+                                {!isBroken ? (
+                                  meta.isVideo ? (
+                                    <>
+                                      <video
+                                        src={meta.mediaUrl}
+                                        poster={meta.fallbackThumb || undefined}
+                                        preload="metadata"
+                                        muted
+                                        playsInline
+                                        className="w-full h-full object-cover"
+                                        onError={() =>
+                                          setBrokenCreationIds((prev) => ({ ...prev, [cardKey]: true }))
+                                        }
+                                      />
+                                      <span className="absolute bottom-1 right-1 px-1 py-0.5 bg-ink/85 text-paper-50 font-mono text-[8px] font-bold uppercase border border-paper-100/40 inline-flex items-center gap-0.5">
+                                        <VideoCamera className="w-2.5 h-2.5 text-flame-400" weight="fill" /> Video
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <img
+                                      src={meta.mediaUrl}
+                                      alt={meta.title}
+                                      loading="lazy"
+                                      className="w-full h-full object-cover"
+                                      onError={() =>
+                                        setBrokenCreationIds((prev) => ({ ...prev, [cardKey]: true }))
+                                      }
+                                    />
+                                  )
+                                ) : (
+                                  <div className="text-paper-100 flex flex-col items-center gap-1 p-2 text-center">
+                                    {meta.isVideo ? (
+                                      <VideoCamera className="w-6 h-6 text-flame-400" />
+                                    ) : (
+                                      <ImageIcon className="w-6 h-6 text-paper-300" />
+                                    )}
+                                    <span className="font-mono text-[8.5px] uppercase">{meta.format || 'N/A'}</span>
+                                  </div>
+                                )}
+                                {meta.isAi && (
+                                  <span className="absolute top-1 left-1 px-1 py-0.5 bg-flame-500 text-ink font-mono text-[8px] font-bold uppercase border border-ink">
+                                    AI
+                                  </span>
+                                )}
+                                {meta.isRecoveredJob && (
+                                  <span className="absolute top-1 right-1 px-1 py-0.5 bg-amber-300 text-ink font-mono text-[7.5px] font-bold uppercase border border-ink">
+                                    Job
+                                  </span>
+                                )}
+                              </div>
+                              <div className="p-2">
+                                <p className="text-[10px] font-bold text-ink truncate">{meta.title}</p>
+                                <p className="text-[9px] font-mono text-ink-mute">{formatDateShort(meta.creationDate)}</p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {hasMoreCreations && (
+                        <div className="pt-1 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={handleLoadMoreCreations}
+                            disabled={loadingMoreCreations}
+                            className="btn-secondary !py-2 !px-4 !text-xs font-bold border-2 border-ink"
+                          >
+                            {loadingMoreCreations
+                              ? 'Loading...'
+                              : `Load More Creations (${totalCreationsAvailable - creations.length} remaining)`}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )
                 ) : activeTab === 'favorites' ? (
@@ -1125,6 +1254,9 @@ export default function UserDetailModal({ isOpen, userId, initialUser, onClose, 
 
       {invoicePurchase && (
         <InvoiceModal purchase={invoicePurchase} onClose={() => setInvoicePurchase(null)} />
+      )}
+      {previewCreation && (
+        <MediaPreviewModal previewMedia={previewCreation} onClose={() => setPreviewCreation(null)} />
       )}
     </ModalPortal>
   );

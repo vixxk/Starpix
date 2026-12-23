@@ -332,10 +332,61 @@ const submitModelWithRetries = async (endpoint, opts, falKey) => {
   throw lastErr || new Error(`Failed to submit to ${endpoint}`);
 };
 
+const ensureCreationForCompletedJob = async (completedJob, { trackAnalytics = false } = {}) => {
+  if (!completedJob || completedJob.status !== 'completed' || !completedJob.resultUrl || completedJob.creationId) {
+    return completedJob;
+  }
+
+  try {
+    const existingCreation = await Creation.findOne({
+      userId: completedJob.userId,
+      imageUrl: completedJob.resultUrl,
+    });
+    const mediaType = completedJob.mediaType === 'video' ? 'video' : 'image';
+    const creation =
+      existingCreation ||
+      (await Creation.create({
+        userId: completedJob.userId,
+        aiTemplateId: completedJob.templateId || null,
+        templateTitle: completedJob.templateTitle || 'AI Face Swap Creation',
+        imageUrl: completedJob.resultUrl,
+        s3Key: completedJob.s3Key || '',
+        mediaType,
+        format: mediaType === 'video' ? 'mp4' : 'jpg',
+        isAi: true,
+        downloadedAt: completedJob.completedAt || new Date(),
+      }));
+
+    completedJob.creationId = creation._id;
+    await completedJob.save();
+
+    if (!existingCreation && trackAnalytics) {
+      if (completedJob.templateId && isValidObjectId(completedJob.templateId)) {
+        await AIVideoTemplate.findByIdAndUpdate(completedJob.templateId, { $inc: { uses: 1 } });
+      }
+      await Analytics.create({
+        eventType: 'template_download',
+        userId: completedJob.userId,
+        templateId: completedJob.templateId || null,
+      }).catch(() => {});
+    }
+  } catch (dbErr) {
+    console.error('[AI Job] Creation record save warning:', dbErr.message);
+  }
+
+  return completedJob;
+};
+
 // Persist completed fal.ai output into S3 + Creation collection (once per job)
 const finalizeCompletedJob = async (job, rawResultUrl, detectedMediaType) => {
   const existing = await AIGenerationJob.findById(job._id);
-  if (!existing || existing.status === 'completed') return existing;
+  if (!existing) return null;
+  if (existing.status === 'completed') {
+    if (!existing.creationId && existing.resultUrl) {
+      return await ensureCreationForCompletedJob(existing, { trackAnalytics: true });
+    }
+    return existing;
+  }
 
   let finalUrl = rawResultUrl;
   let finalKey = '';
@@ -403,37 +454,14 @@ const finalizeCompletedJob = async (job, rawResultUrl, detectedMediaType) => {
   );
 
   if (!completedJob) {
-    return await AIGenerationJob.findById(job._id);
-  }
-
-  try {
-    const creation = await Creation.create({
-      userId: completedJob.userId,
-      aiTemplateId: completedJob.templateId || null,
-      templateTitle: completedJob.templateTitle || 'AI Face Swap Creation',
-      imageUrl: finalUrl,
-      s3Key: finalKey,
-      mediaType: finalMediaType,
-      format: finalMediaType === 'video' ? 'mp4' : 'jpg',
-      isAi: true,
-      downloadedAt: new Date(),
-    });
-    completedJob.creationId = creation._id;
-    await completedJob.save();
-
-    if (completedJob.templateId && isValidObjectId(completedJob.templateId)) {
-      await AIVideoTemplate.findByIdAndUpdate(completedJob.templateId, { $inc: { uses: 1 } });
+    const latest = await AIGenerationJob.findById(job._id);
+    if (latest && latest.status === 'completed' && !latest.creationId && latest.resultUrl) {
+      return await ensureCreationForCompletedJob(latest, { trackAnalytics: true });
     }
-    await Analytics.create({
-      eventType: 'template_download',
-      userId: completedJob.userId,
-      templateId: completedJob.templateId || null,
-    }).catch(() => {});
-  } catch (dbErr) {
-    console.error('[AI Job] Creation record save warning:', dbErr.message);
+    return latest;
   }
 
-  return completedJob;
+  return await ensureCreationForCompletedJob(completedJob, { trackAnalytics: true });
 };
 
 const failJobAndRefund = async (job, errorCode, errorMessage) => {
@@ -1340,12 +1368,31 @@ const recordAITemplateUse = asyncHandler(async (req, res) => {
 // @route   GET /api/ai-video/admin/templates
 // @access  Private (Admin)
 const adminGetTemplates = asyncHandler(async (req, res) => {
-  const templates = await AIVideoTemplate.find({}).sort({ createdAt: -1 });
-  const counts = await Creation.aggregate([
-    { $match: { aiTemplateId: { $ne: null } } },
-    { $group: { _id: '$aiTemplateId', count: { $sum: 1 } } },
+  const [templates, counts, orphanCounts] = await Promise.all([
+    AIVideoTemplate.find({}).sort({ createdAt: -1 }),
+    Creation.aggregate([
+      { $match: { aiTemplateId: { $ne: null } } },
+      { $group: { _id: '$aiTemplateId', count: { $sum: 1 } } },
+    ]),
+    AIGenerationJob.aggregate([
+      {
+        $match: {
+          status: 'completed',
+          creationId: null,
+          templateId: { $ne: null },
+          resultUrl: { $exists: true, $nin: [null, ''] },
+        },
+      },
+      { $group: { _id: '$templateId', count: { $sum: 1 } } },
+    ]),
   ]);
-  const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
+  const countMap = new Map();
+  for (const c of counts) {
+    countMap.set(String(c._id), (countMap.get(String(c._id)) || 0) + c.count);
+  }
+  for (const c of orphanCounts) {
+    countMap.set(String(c._id), (countMap.get(String(c._id)) || 0) + c.count);
+  }
 
   const templateList = templates.map((tmpl) => {
     const obj = tmpl.toObject();
