@@ -215,7 +215,9 @@ export default function SettingsScreen() {
                   <Text style={styles.userName} numberOfLines={1} ellipsizeMode="tail">
                     {user.name || BRAND.defaultUserName}
                   </Text>
-                  <Text style={styles.userPhone}>{user.phoneNumber || '+91'}</Text>
+                  <Text style={styles.userPhone} numberOfLines={1} ellipsizeMode="tail">
+                    {user.email || ''}
+                  </Text>
                 </View>
               </TouchableOpacity>
 

@@ -6,42 +6,34 @@ const REASON_OPTIONS = [
   { value: 'Found an alternative service', label: 'Found an alternative service' },
   { value: 'Too many technical issues or bugs', label: 'Too many technical issues or bugs' },
   { value: 'Privacy or data concerns', label: 'Privacy or data concerns' },
-  { value: 'Temporary pause / switching numbers', label: 'Temporary pause / switching numbers' },
+  { value: 'Switching Google accounts', label: 'Switching Google accounts' },
   { value: 'Other', label: 'Other (Please specify)' },
 ];
 
 const renderAccountDeletionPage = (req, res, options = {}) => {
   const {
     error = '',
-    phoneNumber = '',
     user = null,
     token = '',
-    step = 'input_phone', // 'input_phone' | 'verify_otp'
+    googleClientId = '',
     reason = 'No longer using the app',
     otherReason = '',
     details = '',
-    otpTargetPhone = '',
-    otpExpiryMinutes = 10,
-    otpResent = false,
-    resendWaitSeconds = 0,
-    deletedPhone = '',
-    deletedViaOtp = true,
+    deletedEmail = '',
+    deletedViaGoogle = false,
   } = options;
 
-  const safePhone = escapeHtml(phoneNumber);
   const safeToken = escapeHtml(token);
   const safeError = escapeHtml(error);
   const safeReason = String(reason || 'No longer using the app');
   const safeOtherReason = escapeHtml(otherReason);
   const safeDetails = escapeHtml(details);
-  const safeOtpTargetPhone = escapeHtml(otpTargetPhone);
-  const safeDeletedPhone = escapeHtml(deletedPhone);
+  const safeDeletedEmail = escapeHtml(deletedEmail);
+  const safeGoogleClientId = escapeHtml(googleClientId);
   const safeUserName = escapeHtml(user?.name || BRAND.defaultUserName);
-  const safeUserPhone = escapeHtml(user?.phoneNumber || '');
-  const safeUserInitial = escapeHtml((user?.name || 'U').trim().charAt(0).toUpperCase() || 'U');
+  const safeUserEmail = escapeHtml(user?.email || '');
+  const safeUserInitial = escapeHtml((user?.name || user?.email || 'U').trim().charAt(0).toUpperCase() || 'U');
   const safeTokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
-  const initialResendWait = Math.max(0, Number.parseInt(resendWaitSeconds, 10) || 0);
-  const expiryMins = Math.max(1, Number.parseInt(otpExpiryMinutes, 10) || 10);
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -55,6 +47,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
+  ${googleClientId ? '<script src="https://accounts.google.com/gsi/client" async defer></script>' : ''}
   <style>
     ${getCommonCss()}
 
@@ -140,11 +133,12 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       color: #221608;
     }
 
-    .user-phone {
+    .user-email {
       font-size: 13.5px;
       color: #8A7A68;
       margin-top: 2px;
       font-weight: 500;
+      word-break: break-all;
     }
 
     .verified-pill {
@@ -245,7 +239,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       letter-spacing: 0.5px;
     }
 
-    input[type="text"], input[type="tel"], select, textarea {
+    input[type="text"], select, textarea {
       width: 100%;
       padding: 14px 16px;
       background-color: #FFF9F3;
@@ -258,56 +252,28 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       outline: none;
     }
 
-    input#otp {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: 6px;
-      text-align: center;
-    }
-
-    input[type="text"]:focus, input[type="tel"]:focus, select:focus, textarea:focus {
+    input[type="text"]:focus, select:focus, textarea:focus {
       border-color: #EA580C;
       background-color: #FFFFFF;
       box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
     }
 
-    .otp-actions-row {
+    .google-verify-box {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
       gap: 12px;
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid #F7E3D0;
+      padding: 18px;
+      background-color: #FFF9F3;
+      border: 1px dashed #F0CDAF;
+      border-radius: 14px;
+      text-align: center;
     }
 
-    .btn-link-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: transparent;
-      border: 1px solid #F0CDAF;
-      color: #524434;
-      font-family: inherit;
+    .google-verify-hint {
       font-size: 13px;
-      font-weight: 700;
-      padding: 8px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s ease;
-    }
-
-    .btn-link-secondary:hover:not(:disabled) {
-      background: #FFF1E4;
-      border-color: #F97316;
-      color: #EA580C;
-    }
-
-    .btn-link-secondary:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
+      color: #615243;
+      line-height: 1.5;
     }
 
     .btn-delete {
@@ -335,7 +301,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       box-shadow: 0 10px 24px rgba(220, 38, 38, 0.35);
     }
 
-    .btn-otp {
+    .btn-home {
       width: 100%;
       padding: 15px;
       background: linear-gradient(135deg, #F97316, #EA580C);
@@ -352,16 +318,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       align-items: center;
       justify-content: center;
       gap: 8px;
-    }
-
-    .btn-otp:hover:not(:disabled) {
-      background: linear-gradient(135deg, #EA580C, #C2410C);
-      transform: translateY(-1px);
-    }
-
-    .btn-otp:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
+      text-decoration: none;
     }
 
     /* Modal Overlay */
@@ -377,9 +334,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       padding: 16px;
     }
 
-    .modal-overlay.active {
-      display: flex;
-    }
+    .modal-overlay.active { display: flex; }
 
     .modal-dialog {
       background: #FFFFFF;
@@ -390,12 +345,6 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       box-shadow: 0 24px 48px rgba(0, 0, 0, 0.2);
       border: 1px solid #F7E3D0;
       text-align: center;
-      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    @keyframes popIn {
-      0% { transform: scale(0.92); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
     }
 
     .modal-icon-wrap {
@@ -424,10 +373,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       margin-bottom: 24px;
     }
 
-    .modal-actions {
-      display: flex;
-      gap: 12px;
-    }
+    .modal-actions { display: flex; gap: 12px; }
 
     .btn-modal-cancel {
       flex: 1;
@@ -453,16 +399,6 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       font-weight: 700;
       font-size: 14px;
       cursor: pointer;
-    }
-
-    @media (max-width: 540px) {
-      .otp-actions-row {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .btn-link-secondary {
-        justify-content: center;
-      }
     }
   </style>
 </head>
@@ -492,17 +428,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
         }
 
         ${
-          safeOtpTargetPhone
-            ? `
-          <div class="alert-info" role="status">
-            <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-            <span>${otpResent ? 'A new 6-digit verification OTP has been sent' : 'A 6-digit verification OTP has been sent'} to <strong>${safeOtpTargetPhone}</strong>. Valid for ${expiryMins} minutes.</span>
-          </div>`
-            : ''
-        }
-
-        ${
-          deletedPhone
+          deletedEmail
             ? `
           <div class="alert-success">
             <div class="success-icon">
@@ -510,11 +436,11 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
             </div>
             <h3 style="margin-bottom: 8px; color: #166534; font-size: 18px; font-weight: 800;">Account Successfully Deleted</h3>
             <p>
-              Your account registered under <strong>${safeDeletedPhone}</strong> has been ${deletedViaOtp ? 'verified via OTP and ' : ''}permanently deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} in the future, you must sign up for a new account.
+              Your account registered under <strong>${safeDeletedEmail}</strong> has been ${deletedViaGoogle ? 'verified via Google and ' : ''}permanently deleted along with all personal profile data and creations. If you wish to use ${BRAND.name} again in the future, you can sign in with Google to start fresh.
             </p>
           </div>
           <div style="text-align: center; margin-top: 24px;">
-            <a href="/" class="btn-otp" style="text-decoration: none;">
+            <a href="/" class="btn-home">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
               <span>Return to Home</span>
             </a>
@@ -522,15 +448,13 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
         `
             : `
           ${
-            user
+            user && token
               ? `
             <div class="user-card">
-              <div class="user-avatar">
-                ${safeUserInitial}
-              </div>
+              <div class="user-avatar">${safeUserInitial}</div>
               <div class="user-info">
                 <div class="user-name">${safeUserName}</div>
-                <div class="user-phone">${safeUserPhone}</div>
+                <div class="user-email">${safeUserEmail}</div>
               </div>
               <span class="verified-pill">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -544,7 +468,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
           <div class="notice-box">
             <strong>What happens when your account is deleted?</strong>
             <ul>
-              <li>Your personal profile (name, phone number, saved business info, and frames) will be permanently erased.</li>
+              <li>Your personal profile (name, Google email, profile photo, and saved frames) will be permanently erased.</li>
               <li>All your saved creations, rendered festival posts, and video reels will be purged.</li>
               <li>Any remaining VIP subscription access or AI credits will be immediately forfeited.</li>
               <li>This action is irreversible and cannot be recovered.</li>
@@ -552,124 +476,87 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
           </div>
 
           <form id="deleteForm" method="POST" action="/delete-account${safeTokenQuery}">
+            <div class="form-group">
+              <label for="reason">Reason for Leaving (Required)</label>
+              <select id="reason" name="reason" required>
+                ${REASON_OPTIONS.map(
+                  (opt) =>
+                    `<option value="${escapeHtml(opt.value)}"${safeReason === opt.value ? ' selected' : ''}>${escapeHtml(opt.label)}</option>`
+                ).join('')}
+              </select>
+            </div>
+
+            <div class="form-group" id="otherReasonWrap" style="display: ${safeReason === 'Other' ? 'block' : 'none'};">
+              <label for="otherReason">Please specify your reason</label>
+              <input
+                type="text"
+                id="otherReason"
+                name="otherReason"
+                placeholder="Tell us why you are deleting your account"
+                maxlength="200"
+                value="${safeOtherReason}"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="details">Additional Feedback (Optional)</label>
+              <textarea
+                id="details"
+                name="details"
+                rows="3"
+                placeholder="Help us improve ${BRAND.name} by sharing any feedback..."
+              >${safeDetails}</textarea>
+            </div>
+
             ${
-              step === 'verify_otp'
+              user && token
                 ? `
-              <input type="hidden" name="action" value="verify_delete">
-              <input type="hidden" name="phoneNumber" value="${safePhone}">
-              ${token ? `<input type="hidden" name="token" value="${safeToken}">` : ''}
-
-              <div class="form-group">
-                <label for="otp">Enter 6-Digit OTP Sent to ${safePhone}</label>
-                <input
-                  type="text"
-                  id="otp"
-                  name="otp"
-                  placeholder="••••••"
-                  maxlength="6"
-                  minlength="6"
-                  pattern="[0-9]{6}"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  required
-                  autofocus
-                />
-                <small style="display:block; margin-top:6px; color:#8A7A68; font-size:12px;">Enter the 6-digit SMS code sent to your registered mobile number.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="reason">Reason for Leaving (Required)</label>
-                <select id="reason" name="reason" required>
-                  ${REASON_OPTIONS.map(
-                    (opt) =>
-                      `<option value="${escapeHtml(opt.value)}"${safeReason === opt.value ? ' selected' : ''}>${escapeHtml(opt.label)}</option>`
-                  ).join('')}
-                </select>
-              </div>
-
-              <div class="form-group" id="otherReasonWrap" style="display: ${safeReason === 'Other' ? 'block' : 'none'};">
-                <label for="otherReason">Please specify your reason</label>
-                <input
-                  type="text"
-                  id="otherReason"
-                  name="otherReason"
-                  placeholder="Tell us why you are deleting your account"
-                  maxlength="200"
-                  value="${safeOtherReason}"
-                />
-              </div>
-
-              <div class="form-group">
-                <label for="details">Additional Feedback (Optional)</label>
-                <textarea
-                  id="details"
-                  name="details"
-                  rows="3"
-                  placeholder="Help us improve ${BRAND.name} by sharing any feedback..."
-                >${safeDetails}</textarea>
-              </div>
-
+              <input type="hidden" name="action" value="delete_with_token">
+              <input type="hidden" name="token" value="${safeToken}">
               <button type="submit" id="triggerBtn" class="btn-delete">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-                <span>Verify OTP &amp; Permanently Delete Account</span>
+                <span>Permanently Delete Account</span>
               </button>
             `
-                : `
-              <input type="hidden" name="action" value="send_otp">
-              ${token ? `<input type="hidden" name="token" value="${safeToken}">` : ''}
-              <div class="form-group">
-                <label for="phoneNumber">Registered Mobile Number</label>
-                <input
-                  type="tel"
-                  id="phoneNumber"
-                  name="phoneNumber"
-                  placeholder="e.g. +91 9876543210 or 9876543210"
-                  value="${safeUserPhone || safePhone}"
-                  autocomplete="tel"
-                  required
-                  autofocus
-                />
-                <small style="display:block; margin-top:6px; color:#8A7A68; font-size:12px;">A 6-digit verification code will be sent via SMS to confirm your identity before deletion.</small>
+                : googleClientId
+                ? `
+              <input type="hidden" name="action" value="delete_with_google">
+              <input type="hidden" name="credential" id="googleCredentialInput" value="">
+              <div class="google-verify-box">
+                <p class="google-verify-hint">
+                  Sign in with the Google account linked to your ${BRAND.name} profile to confirm ownership and permanently delete your account.
+                </p>
+                <div
+                  id="g_id_onload"
+                  data-client_id="${safeGoogleClientId}"
+                  data-callback="handleGoogleDeleteCredential"
+                  data-auto_prompt="false"
+                ></div>
+                <div
+                  class="g_id_signin"
+                  data-type="standard"
+                  data-size="large"
+                  data-theme="outline"
+                  data-text="continue_with"
+                  data-shape="pill"
+                  data-logo_alignment="left"
+                ></div>
               </div>
-              <button type="submit" id="sendOtpBtn" class="btn-otp">
-                <span>Send Verification OTP</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
-              </button>
+            `
+                : `
+              <div class="alert-info" role="status">
+                <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                <span>Web Google Sign-In is currently being configured. You can delete your account immediately inside the ${BRAND.name} app via <strong>Settings &rarr; Delete Account</strong>, or email <a href="mailto:${BRAND.supportEmail}" style="color:#1D4ED8; font-weight:700;">${BRAND.supportEmail}</a>.</span>
+              </div>
             `
             }
           </form>
-
-          ${
-            step === 'verify_otp'
-              ? `
-            <div class="otp-actions-row">
-              <a href="/delete-account${safeTokenQuery}" class="btn-link-secondary">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-                <span>Change Number</span>
-              </a>
-              <form id="resendOtpForm" method="POST" action="/delete-account${safeTokenQuery}">
-                <input type="hidden" name="action" value="resend_otp">
-                <input type="hidden" name="phoneNumber" value="${safePhone}">
-                ${token ? `<input type="hidden" name="token" value="${safeToken}">` : ''}
-                <input type="hidden" name="reason" id="resendReason" value="${escapeHtml(safeReason)}">
-                <input type="hidden" name="otherReason" id="resendOtherReason" value="${safeOtherReason}">
-                <input type="hidden" name="details" id="resendDetails" value="${safeDetails}">
-                <button type="submit" id="resendOtpBtn" class="btn-link-secondary" data-wait="${initialResendWait}" ${initialResendWait > 0 ? 'disabled' : ''}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-                  <span id="resendOtpLabel">${initialResendWait > 0 ? `Resend OTP in ${initialResendWait}s` : 'Resend OTP'}</span>
-                </button>
-              </form>
-            </div>
-          `
-              : ''
-          }
         `
         }
       </div>
     </div>
   </main>
 
-  <!-- Confirmation Modal Popup -->
   <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
     <div class="modal-dialog">
       <div class="modal-icon-wrap">
@@ -681,7 +568,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
       </div>
       <h2 id="confirmModalTitle" class="modal-title">Confirm Account Deletion</h2>
       <p class="modal-message">
-        Are you sure you want to permanently delete your ${BRAND.name} account${safePhone ? ` (<strong>${safePhone}</strong>)` : ''}? All profile information, saved creations, and favorites will be permanently erased. <strong>This action cannot be undone.</strong>
+        Are you sure you want to permanently delete your ${BRAND.name} account${safeUserEmail ? ` (<strong>${safeUserEmail}</strong>)` : ''}? All profile information, saved creations, and favorites will be permanently erased. <strong>This action cannot be undone.</strong>
       </p>
       <div class="modal-actions">
         <button type="button" id="cancelModalBtn" class="btn-modal-cancel">Cancel</button>
@@ -693,137 +580,73 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
   ${getWebFooter()}
 
   <script>
+    window.handleGoogleDeleteCredential = function(response) {
+      const credInput = document.getElementById('googleCredentialInput');
+      const reasonSelect = document.getElementById('reason');
+      const otherReasonInput = document.getElementById('otherReason');
+      const confirmModal = document.getElementById('confirmModal');
+      if (!response || !response.credential || !credInput) return;
+
+      if (reasonSelect && reasonSelect.value === 'Other') {
+        const customVal = (otherReasonInput ? otherReasonInput.value : '').trim();
+        if (!customVal) {
+          alert('Please specify your reason for account deletion before continuing with Google.');
+          if (otherReasonInput) otherReasonInput.focus();
+          return;
+        }
+      }
+
+      credInput.value = response.credential;
+      if (confirmModal) {
+        confirmModal.classList.add('active');
+      } else {
+        document.getElementById('deleteForm').submit();
+      }
+    };
+
     document.addEventListener('DOMContentLoaded', function() {
       const deleteForm = document.getElementById('deleteForm');
-      const resendOtpForm = document.getElementById('resendOtpForm');
-      const resendOtpBtn = document.getElementById('resendOtpBtn');
-      const resendOtpLabel = document.getElementById('resendOtpLabel');
       const confirmModal = document.getElementById('confirmModal');
       const cancelModalBtn = document.getElementById('cancelModalBtn');
       const confirmModalBtn = document.getElementById('confirmModalBtn');
       const reasonSelect = document.getElementById('reason');
       const otherReasonWrap = document.getElementById('otherReasonWrap');
       const otherReasonInput = document.getElementById('otherReason');
-      const detailsInput = document.getElementById('details');
-      const otpInput = document.getElementById('otp');
-      const sendOtpBtn = document.getElementById('sendOtpBtn');
       const triggerBtn = document.getElementById('triggerBtn');
       let formIsConfirmed = false;
 
-      if (otpInput) {
-        otpInput.addEventListener('input', function() {
-          otpInput.value = otpInput.value.replace(/[^0-9]/g, '').slice(0, 6);
-        });
-      }
-
-      if (resendOtpBtn && resendOtpLabel) {
-        let waitLeft = parseInt(resendOtpBtn.getAttribute('data-wait') || '0', 10);
-        if (waitLeft > 0) {
-          resendOtpBtn.disabled = true;
-          const timer = setInterval(function() {
-            waitLeft -= 1;
-            if (waitLeft <= 0) {
-              clearInterval(timer);
-              resendOtpBtn.disabled = false;
-              resendOtpLabel.textContent = 'Resend OTP';
-            } else {
-              resendOtpLabel.textContent = 'Resend OTP in ' + waitLeft + 's';
-            }
-          }, 1000);
-        }
-      }
-
-      if (resendOtpForm) {
-        resendOtpForm.addEventListener('submit', function() {
-          const rReason = document.getElementById('resendReason');
-          const rOther = document.getElementById('resendOtherReason');
-          const rDetails = document.getElementById('resendDetails');
-          if (rReason && reasonSelect) rReason.value = reasonSelect.value;
-          if (rOther && otherReasonInput) rOther.value = otherReasonInput.value;
-          if (rDetails && detailsInput) rDetails.value = detailsInput.value;
-          if (resendOtpBtn) {
-            resendOtpBtn.disabled = true;
-            if (resendOtpLabel) resendOtpLabel.textContent = 'Sending OTP...';
-          }
-        });
-      }
-
       function updateButtonState() {
-        if (!reasonSelect || !triggerBtn) return;
-        const selectedVal = reasonSelect.value;
-
-        if (selectedVal === 'Other') {
-          if (otherReasonWrap) otherReasonWrap.style.display = 'block';
-          const customVal = (otherReasonInput ? otherReasonInput.value : '').trim();
-          if (!customVal) {
-            triggerBtn.disabled = true;
-            triggerBtn.style.opacity = '0.5';
-            triggerBtn.style.cursor = 'not-allowed';
-          } else {
-            triggerBtn.disabled = false;
-            triggerBtn.style.opacity = '1';
-            triggerBtn.style.cursor = 'pointer';
-          }
-        } else {
-          if (otherReasonWrap) otherReasonWrap.style.display = 'none';
-          triggerBtn.disabled = false;
-          triggerBtn.style.opacity = '1';
-          triggerBtn.style.cursor = 'pointer';
-        }
+        if (!reasonSelect) return;
+        const isOther = reasonSelect.value === 'Other';
+        if (otherReasonWrap) otherReasonWrap.style.display = isOther ? 'block' : 'none';
+        if (!triggerBtn) return;
+        const disabled = isOther && !(otherReasonInput ? otherReasonInput.value : '').trim();
+        triggerBtn.disabled = disabled;
+        triggerBtn.style.opacity = disabled ? '0.5' : '1';
+        triggerBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
       }
 
-      if (reasonSelect) {
-        reasonSelect.addEventListener('change', updateButtonState);
-      }
-      if (otherReasonInput) {
-        otherReasonInput.addEventListener('input', updateButtonState);
-      }
+      if (reasonSelect) reasonSelect.addEventListener('change', updateButtonState);
+      if (otherReasonInput) otherReasonInput.addEventListener('input', updateButtonState);
       updateButtonState();
 
-      if (!deleteForm) return;
-
-      deleteForm.addEventListener('submit', function(e) {
-        if (formIsConfirmed) {
-          return true;
-        }
-
-        const actionInput = deleteForm.querySelector('input[name="action"]');
-        const actionVal = actionInput ? actionInput.value : '';
-
-        if (actionVal === 'send_otp') {
-          if (sendOtpBtn) {
-            sendOtpBtn.disabled = true;
-            const span = sendOtpBtn.querySelector('span');
-            if (span) span.textContent = 'Sending OTP...';
-          }
-          return true;
-        }
-
-        e.preventDefault();
-
-        if (reasonSelect && reasonSelect.value === 'Other') {
-          const customVal = (otherReasonInput ? otherReasonInput.value : '').trim();
-          if (!customVal) {
+      if (deleteForm) {
+        deleteForm.addEventListener('submit', function(e) {
+          if (formIsConfirmed) return true;
+          e.preventDefault();
+          if (reasonSelect && reasonSelect.value === 'Other' && !(otherReasonInput ? otherReasonInput.value : '').trim()) {
             alert('Please specify your reason for account deletion.');
             if (otherReasonInput) otherReasonInput.focus();
             return false;
           }
-        }
-
-        if (otpInput && !otpInput.checkValidity()) {
-          otpInput.reportValidity();
-          return false;
-        }
-
-        if (confirmModal) {
-          confirmModal.classList.add('active');
-        } else {
-          if (confirm('Are you sure you want to permanently delete your ${BRAND.name} account? All personal profile data and creations will be erased.')) {
+          if (confirmModal) {
+            confirmModal.classList.add('active');
+          } else {
             formIsConfirmed = true;
             deleteForm.submit();
           }
-        }
-      });
+        });
+      }
 
       if (cancelModalBtn && confirmModal) {
         cancelModalBtn.addEventListener('click', function() {
@@ -833,9 +656,7 @@ const renderAccountDeletionPage = (req, res, options = {}) => {
 
       if (confirmModal) {
         confirmModal.addEventListener('click', function(e) {
-          if (e.target === confirmModal) {
-            confirmModal.classList.remove('active');
-          }
+          if (e.target === confirmModal) confirmModal.classList.remove('active');
         });
       }
 

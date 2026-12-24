@@ -5,7 +5,7 @@ import {
   MagnifyingGlass,
   FunnelSimple,
   Play,
-  Phone,
+  EnvelopeSimple,
   Clock,
   Eye,
   ArrowSquareOut,
@@ -59,7 +59,7 @@ export const getCreationMeta = (c) => {
   const userName = hasUser
     ? c.userId.name || BRAND.defaultUserName
     : 'Deleted / Unknown User';
-  const userPhone = hasUser ? c.userId.phoneNumber || 'No phone' : 'Unavailable';
+  const userEmail = hasUser ? c.userId.email || 'No email' : 'Unavailable';
   const userDeleted = Boolean(hasUser && c.userId.isDeleted);
   const userPhoto = hasUser ? resolveMediaUrl(c.userId.profilePhoto || '') : '';
   const creationDate = c?.downloadedAt || c?.createdAt || null;
@@ -71,7 +71,7 @@ export const getCreationMeta = (c) => {
     isVideo,
     title,
     userName,
-    userPhone,
+    userEmail,
     userDeleted,
     userPhoto,
     hasUser,
@@ -110,7 +110,7 @@ export default function CreationsTable({
   setPage,
   pagination,
   onPreview,
-  searchPlaceholder = 'Search by title, user, phone, email, ID, or custom text...',
+  searchPlaceholder = 'Search by title, user, email, ID, or custom text...',
   emptyTitle = 'No creations found',
   emptySubtitle = 'Users have not generated any content matching this filter.',
 }) {
@@ -212,7 +212,7 @@ export default function CreationsTable({
                   format: meta.format,
                   title: meta.title,
                   userName: meta.userName,
-                  userPhone: meta.userPhone,
+                  userEmail: meta.userEmail,
                   userDeleted: meta.userDeleted,
                   createdAt: meta.creationDate,
                   creationId: c._id,
@@ -308,8 +308,8 @@ export default function CreationsTable({
                             )}
                           </p>
                           <p className="font-mono text-[11px] text-ink-mute flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-flame-500 shrink-0" weight="bold" />
-                            {meta.userPhone}
+                            <EnvelopeSimple className="w-3 h-3 text-flame-500 shrink-0" weight="bold" />
+                            <span className="truncate">{meta.userEmail}</span>
                           </p>
                         </div>
                       </div>

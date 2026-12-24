@@ -7,10 +7,8 @@ const { renderTermsPage } = require('../views/termsHtml');
 const { renderRefundPage } = require('../views/refundHtml');
 const { renderContentPolicyPage } = require('../views/contentPolicyHtml');
 const { renderContactPage } = require('../views/contactHtml');
-const { issueOtpCode, verifyAndConsumeOtp } = require('../services/otpService');
+const { getGoogleWebClientId, verifyGoogleIdToken } = require('../services/googleAuthService');
 const {
-  findActiveUserByPhone,
-  extractLocalPhoneNumber,
   normalizeDeletionReason,
   permanentlyDeleteUserAccount,
 } = require('../services/accountDeletionService');
@@ -34,62 +32,28 @@ async function resolveVerifiedTokenUser(rawToken = '') {
   }
 }
 
-/**
- * GET /
- */
-const getHomePage = (req, res) => {
-  renderHomePage(req, res);
-};
-
-/**
- * GET /privacy, /privacy-policy
- */
-const getPrivacyPolicy = (req, res) => {
-  renderPrivacyPage(req, res);
-};
-
-/**
- * GET /terms, /terms-and-conditions, /terms-of-service, /tos
- */
-const getTermsOfService = (req, res) => {
-  renderTermsPage(req, res);
-};
-
-/**
- * GET /refund, /refund-policy, /cancellation-policy
- */
-const getRefundPolicy = (req, res) => {
-  renderRefundPage(req, res);
-};
-
-/**
- * GET /content-policy, /ai-policy
- */
-const getContentPolicy = (req, res) => {
-  renderContentPolicyPage(req, res);
-};
-
-/**
- * GET /contact, /contact-us, /support
- */
-const getContactPage = (req, res) => {
-  renderContactPage(req, res);
-};
+const getHomePage = (req, res) => renderHomePage(req, res);
+const getPrivacyPolicy = (req, res) => renderPrivacyPage(req, res);
+const getTermsOfService = (req, res) => renderTermsPage(req, res);
+const getRefundPolicy = (req, res) => renderRefundPage(req, res);
+const getContentPolicy = (req, res) => renderContentPolicyPage(req, res);
+const getContactPage = (req, res) => renderContactPage(req, res);
 
 /**
  * GET /delete, /delete-account, /account-deletion
  */
 const getDeleteAccount = async (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+  const googleClientId = getGoogleWebClientId();
 
   if (token) {
     const user = await resolveVerifiedTokenUser(token);
     if (user) {
-      return renderAccountDeletionPage(req, res, { user, token });
+      return renderAccountDeletionPage(req, res, { user, token, googleClientId });
     }
   }
 
-  renderAccountDeletionPage(req, res);
+  renderAccountDeletionPage(req, res, { googleClientId });
 };
 
 /**
@@ -99,160 +63,82 @@ const postDeleteAccount = async (req, res) => {
   const body = req.body || {};
   const token = String(req.query.token || body.token || '').trim();
   const action = String(body.action || '').trim();
-  const rawPhoneNumber = String(body.phoneNumber || '').trim();
-  const otp = String(body.otp || '').trim();
+  const credential = String(body.credential || body.idToken || '').trim();
   const reason = String(body.reason || 'No longer using the app');
   const otherReason = String(body.otherReason || '');
   const details = String(body.details || '');
+  const googleClientId = getGoogleWebClientId();
 
   try {
     const tokenUser = await resolveVerifiedTokenUser(token);
     const activeToken = tokenUser ? token : '';
 
-    // Step 1: Send or resend verification OTP via Fast2SMS
-    if (action === 'send_otp' || action === 'resend_otp') {
-      const isResend = action === 'resend_otp';
-      if (!rawPhoneNumber && !tokenUser) {
-        res.status(400);
+    // Authenticated Google Sign-In verification + permanent deletion
+    if (action === 'delete_with_google') {
+      let profile;
+      try {
+        profile = await verifyGoogleIdToken(credential);
+      } catch (err) {
+        res.status(err.statusCode || 401);
         return renderAccountDeletionPage(req, res, {
-          error: 'Please enter a valid registered mobile number.',
-          phoneNumber: rawPhoneNumber,
-          user: tokenUser,
-          token: activeToken,
-        });
-      }
-
-      const user = rawPhoneNumber
-        ? await findActiveUserByPhone(rawPhoneNumber)
-        : tokenUser;
-
-      if (!user) {
-        res.status(404);
-        return renderAccountDeletionPage(req, res, {
-          error: `No active account found registered with "${rawPhoneNumber}". Please check the phone number and try again.`,
-          phoneNumber: rawPhoneNumber,
-          user: tokenUser,
-          token: activeToken,
-        });
-      }
-
-      const { countryCode, localPhone } = extractLocalPhoneNumber(user);
-      const otpResult = await issueOtpCode({
-        fullPhone: user.phoneNumber,
-        phoneNumber: localPhone,
-        countryCode,
-        purpose: 'delete_account',
-      });
-
-      if (!otpResult.ok) {
-        res.status(otpResult.status || 502);
-        const stayOnVerify =
-          isResend ||
-          (otpResult.code === 'OTP_COOLDOWN' && otpResult.existingPurpose === 'delete_account');
-
-        return renderAccountDeletionPage(req, res, {
-          step: stayOnVerify ? 'verify_otp' : 'input_phone',
-          error: otpResult.message,
-          phoneNumber: stayOnVerify ? user.phoneNumber : rawPhoneNumber,
-          user: tokenUser,
-          token: activeToken,
+          error: err.message || 'Google verification failed. Please try signing in again.',
           reason,
           otherReason,
           details,
-          resendWaitSeconds: otpResult.code === 'OTP_COOLDOWN' ? otpResult.waitSec : 0,
+          googleClientId,
         });
       }
 
-      console.log(
-        `[Web Account Deletion] Issued OTP for ${user.phoneNumber} (resend: ${isResend}, delivered: ${otpResult.delivered}, devFallback: ${otpResult.devFallback}, demo: ${otpResult.usedDemoOtp})`
-      );
-
-      return renderAccountDeletionPage(req, res, {
-        step: 'verify_otp',
-        phoneNumber: user.phoneNumber,
-        user: tokenUser,
-        token: activeToken,
-        reason,
-        otherReason,
-        details,
-        otpTargetPhone: user.phoneNumber,
-        otpExpiryMinutes: otpResult.expiryMinutes,
-        otpResent: isResend,
-        resendWaitSeconds: otpResult.resendCooldownSeconds,
+      const user = await User.findOne({
+        isDeleted: { $ne: true },
+        $or: [{ googleId: profile.googleId }, { email: profile.email }],
       });
-    }
-
-    // Step 2: Strictly verify OTP and permanently delete account
-    if (action === 'verify_delete') {
-      const user = rawPhoneNumber
-        ? await findActiveUserByPhone(rawPhoneNumber)
-        : tokenUser;
 
       if (!user) {
         res.status(404);
         return renderAccountDeletionPage(req, res, {
-          error: `No active account found for phone number "${rawPhoneNumber}".`,
-          phoneNumber: rawPhoneNumber,
-          user: tokenUser,
-          token: activeToken,
+          error: `No active account found registered with "${profile.email}".`,
+          reason,
+          otherReason,
+          details,
+          googleClientId,
         });
       }
 
-      // Validate reason before consuming OTP so users don't lose a valid code to a form error
       const reasonCheck = normalizeDeletionReason(reason, otherReason);
       if (!reasonCheck.ok) {
         res.status(400);
         return renderAccountDeletionPage(req, res, {
-          step: 'verify_otp',
           error: reasonCheck.message,
-          phoneNumber: user.phoneNumber,
-          user: tokenUser,
-          token: activeToken,
+          user,
           reason,
           otherReason,
           details,
-          resendWaitSeconds: 0,
+          googleClientId,
         });
       }
 
-      const otpCheck = await verifyAndConsumeOtp(user.phoneNumber, otp, {
-        expectedPurpose: 'delete_account',
-      });
-      if (!otpCheck.ok) {
-        res.status(otpCheck.status || 400);
-        return renderAccountDeletionPage(req, res, {
-          step: 'verify_otp',
-          error: otpCheck.message,
-          phoneNumber: user.phoneNumber,
-          user: tokenUser,
-          token: activeToken,
-          reason,
-          otherReason,
-          details,
-          resendWaitSeconds: 0,
-        });
-      }
-
-      const { userPhone } = await permanentlyDeleteUserAccount(user, {
+      const { userEmail } = await permanentlyDeleteUserAccount(user, {
         reason: reasonCheck.reason,
         details,
-        deletedVia: 'web_otp',
+        deletedVia: 'web_google',
         deletePurchases: true,
       });
 
       return renderAccountDeletionPage(req, res, {
-        deletedPhone: userPhone,
-        deletedViaOtp: true,
+        deletedEmail: userEmail,
+        deletedViaGoogle: true,
+        googleClientId,
       });
     }
 
-    // Authenticated app-token deletion (strictly requires verified JWT user; never falls back to phoneNumber)
+    // Authenticated app-token deletion (strictly requires verified JWT user)
     if (action === 'delete_with_token') {
       if (!tokenUser) {
         res.status(401);
         return renderAccountDeletionPage(req, res, {
-          error: 'Your app session token is invalid or expired. Please verify your identity with OTP.',
-          phoneNumber: rawPhoneNumber,
+          error: 'Your app session token is invalid or expired. Please sign in with Google to verify your identity.',
+          googleClientId,
         });
       }
 
@@ -261,16 +147,16 @@ const postDeleteAccount = async (req, res) => {
         res.status(400);
         return renderAccountDeletionPage(req, res, {
           error: reasonCheck.message,
-          phoneNumber: tokenUser.phoneNumber,
           user: tokenUser,
           token: activeToken,
           reason,
           otherReason,
           details,
+          googleClientId,
         });
       }
 
-      const { userPhone } = await permanentlyDeleteUserAccount(tokenUser, {
+      const { userEmail } = await permanentlyDeleteUserAccount(tokenUser, {
         reason: reasonCheck.reason,
         details,
         deletedVia: 'web_app_token',
@@ -278,29 +164,28 @@ const postDeleteAccount = async (req, res) => {
       });
 
       return renderAccountDeletionPage(req, res, {
-        deletedPhone: userPhone,
-        deletedViaOtp: false,
+        deletedEmail: userEmail,
+        deletedViaGoogle: false,
+        googleClientId,
       });
     }
 
-    // Reject unknown/missing actions without deleting any account
     res.status(400);
     return renderAccountDeletionPage(req, res, {
-      error: 'Invalid request. Please request a verification OTP to delete your account.',
-      phoneNumber: rawPhoneNumber,
+      error: 'Invalid request. Please verify your identity with Google or open this page from the app settings.',
       user: tokenUser,
       token: activeToken,
+      googleClientId,
     });
   } catch (err) {
     console.error('Error in POST /delete:', err);
     res.status(500);
     return renderAccountDeletionPage(req, res, {
       error: 'An error occurred while processing account deletion. Please try again.',
-      phoneNumber: rawPhoneNumber,
-      step: action === 'verify_delete' || action === 'resend_otp' ? 'verify_otp' : 'input_phone',
       reason,
       otherReason,
       details,
+      googleClientId,
     });
   }
 };

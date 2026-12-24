@@ -21,10 +21,9 @@ export function generateInvoiceHtml({
   orderId = null,
   assetUrl = null,
   freeLabel = 'COMPLIMENTARY · NO CHARGE',
-  userEmail = '',
+  userEmail = '—',
   transactionId,
   invoiceNo,
-  displayPhone,
   userId,
   amount,
   taxable,
@@ -241,8 +240,7 @@ export function generateInvoiceHtml({
           <div class="meta-col">
             <div class="meta-label">BILLED TO</div>
             <div class="meta-value">${user?.name || BRAND.defaultUserName}</div>
-            <div class="meta-small">${displayPhone}</div>
-            ${userEmail ? `<div class="meta-small">${userEmail}</div>` : ''}
+            <div class="meta-small">${userEmail || '—'}</div>
           </div>
         </div>
 

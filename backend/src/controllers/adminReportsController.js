@@ -51,7 +51,7 @@ const getAdminReports = asyncHandler(async (req, res) => {
   ]);
 
   const reports = await Report.find(query)
-    .populate('userId', 'name phoneNumber countryCode profilePhoto isDeleted')
+    .populate('userId', 'name email profilePhoto isDeleted')
     .populate('templateId', 'name thumbnail previewAsset mainMedia accessType price description active isPinned usageCount downloadsCount type canvasConfig')
     .sort({ createdAt: -1 })
     .skip(skip)
@@ -106,7 +106,7 @@ const updateReportStatus = asyncHandler(async (req, res) => {
   await report.save();
 
   const updatedReport = await Report.findById(report._id)
-    .populate('userId', 'name phoneNumber countryCode profilePhoto isDeleted')
+    .populate('userId', 'name email profilePhoto isDeleted')
     .populate('templateId', 'name thumbnail previewAsset mainMedia accessType price description active isPinned usageCount downloadsCount type canvasConfig');
 
   res.status(200).json({

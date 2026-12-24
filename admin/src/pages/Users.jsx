@@ -18,7 +18,7 @@ import { DEFAULT_DATE_FILTER, getDateFilterParams, formatDateFilterSummary } fro
 import {
   UsersThree,
   CrownSimple,
-  Phone,
+  EnvelopeSimple,
   UserCircle,
   MagnifyingGlass,
   FunnelSimple,
@@ -36,7 +36,6 @@ import {
   ArrowCounterClockwise,
   Printer,
   UserPlus,
-  Key,
 } from '@phosphor-icons/react';
 import { resolveMediaUrl } from '../utils/media';
 
@@ -335,7 +334,7 @@ export default function UsersPage() {
                 <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search by user name, phone number, or email..."
+                  placeholder="Search by user name or email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="input pl-10"
@@ -389,7 +388,7 @@ export default function UsersPage() {
                 <thead>
                   <tr>
                     <th>User Profile</th>
-                    <th>Phone Number</th>
+                    <th>Email</th>
                     <th>Membership / Account</th>
                     <th>Purchases</th>
                     <th>Total Spent</th>
@@ -403,7 +402,7 @@ export default function UsersPage() {
                       key={u.deletionLogId || u._id}
                       onClick={() => {
                         if (u.permanentlyDeleted) {
-                          setDelSearch(u.phoneNumber || '');
+                          setDelSearch(u.email || '');
                           setActiveTab('deletions');
                         } else {
                           setDetailUser(u);
@@ -424,7 +423,7 @@ export default function UsersPage() {
                                   e.stopPropagation();
                                   setSelectedPhotoUser({
                                     name: u.name,
-                                    phone: u.phoneNumber,
+                                    email: u.email,
                                     photo: resolveMediaUrl(u.profilePhoto),
                                   });
                                 }}
@@ -461,22 +460,14 @@ export default function UsersPage() {
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-600/30 px-1.5 py-0.2">
                                 <Coins className="w-2.5 h-2.5" weight="fill" /> {u.credits ?? 0}
                               </span>
-                              {u.otpOverrideEnabled && !u.isDeleted && (
-                                <span
-                                  title="Permanent OTP override enabled — SMS OTPs are disabled for this account"
-                                  className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-violet-900 bg-violet-100 border border-violet-700/40 px-1.5 py-0.2 uppercase shrink-0"
-                                >
-                                  <Key className="w-2.5 h-2.5" weight="bold" /> OTP Override
-                                </span>
-                              )}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="font-mono text-sm text-ink-soft">
-                        <div className="flex items-center gap-1.5">
-                          <Phone className="w-3.5 h-3.5 text-glow-600" weight="duotone" />
-                          {String(u.phoneNumber || '').startsWith('+') ? u.phoneNumber : `${u.countryCode || '+91'} ${u.phoneNumber}`}
+                      <td className="font-mono text-xs text-ink-soft">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <EnvelopeSimple className="w-3.5 h-3.5 text-glow-600 shrink-0" weight="duotone" />
+                          <span className="truncate max-w-[220px]">{u.email || 'No email'}</span>
                         </div>
                       </td>
                       <td>
@@ -493,7 +484,7 @@ export default function UsersPage() {
                             {u.deletedAt && (
                               <p className="text-[10px] font-mono text-rose-600 mt-0.5">
                                 {new Date(u.deletedAt).toLocaleDateString()}
-                                {u.deletedVia ? ` · ${u.deletedVia === 'admin_panel' ? 'Admin' : u.deletedVia === 'web_otp' ? 'Web OTP' : u.deletedVia === 'web_app_token' ? 'Web' : 'App'}` : ''}
+                                {u.deletedVia ? ` · ${u.deletedVia === 'admin_panel' ? 'Admin' : u.deletedVia === 'web_google' ? 'Web Google' : u.deletedVia === 'web_app_token' ? 'Web' : 'App'}` : ''}
                               </p>
                             )}
                           </div>
@@ -543,7 +534,7 @@ export default function UsersPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setDelSearch(u.phoneNumber || '');
+                                setDelSearch(u.email || '');
                                 setActiveTab('deletions');
                               }}
                               title="Open Account Deletion Logs for this user"
@@ -625,7 +616,7 @@ export default function UsersPage() {
                 <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search deletion logs by phone, user name, or reason..."
+                  placeholder="Search deletion logs by email, user name, or reason..."
                   value={delSearch}
                   onChange={(e) => setDelSearch(e.target.value)}
                   className="input pl-10"
@@ -655,7 +646,7 @@ export default function UsersPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>User & Phone</th>
+                    <th>User & Email</th>
                     <th>Reason for Deletion</th>
                     <th>Method / Channel</th>
                     <th>Date & Time</th>
@@ -672,8 +663,8 @@ export default function UsersPage() {
                           <div className="min-w-0">
                             <p className="font-bold text-ink text-xs truncate max-w-[38vw] sm:max-w-none">{log.userName || BRAND.defaultUserName}</p>
                             <p className="font-mono text-xs text-ink-soft flex items-center gap-1">
-                              <Phone className="w-3 h-3 text-flame-600" />
-                              {log.phoneNumber}
+                              <EnvelopeSimple className="w-3 h-3 text-flame-600 shrink-0" />
+                              <span className="truncate">{log.email || '—'}</span>
                             </p>
                           </div>
                         </div>
@@ -695,9 +686,9 @@ export default function UsersPage() {
                           <span className="badge-amber flex items-center gap-1 w-max text-[10px]">
                             Web Portal (App Token)
                           </span>
-                        ) : log.deletedVia === 'web_otp' ? (
+                        ) : log.deletedVia === 'web_google' ? (
                           <span className="badge-red flex items-center gap-1 w-max text-[10px]">
-                            Web Portal (OTP Verified)
+                            Web Portal (Google Verified)
                           </span>
                         ) : (
                           <span className="badge-muted flex items-center gap-1 w-max text-[10px]">
@@ -742,7 +733,7 @@ export default function UsersPage() {
       <ConfirmModal
         isOpen={deleteModalOpen}
         title="Delete User Permanently?"
-        message={`This will permanently remove ${userToDelete?.name || userToDelete?.phoneNumber || 'this user'} along with their creations, credit history, reports, and active sessions. Purchase invoices are retained for audit. This action cannot be undone.`}
+        message={`This will permanently remove ${userToDelete?.name || userToDelete?.email || 'this user'} along with their creations, credit history, reports, and active sessions. Purchase invoices are retained for audit. This action cannot be undone.`}
         confirmText="Delete User"
         cancelText="Cancel"
         danger={true}
@@ -770,7 +761,7 @@ export default function UsersPage() {
       <ConfirmModal
         isOpen={restoreModalOpen}
         title="Restore Account?"
-        message={`Are you sure you want to restore the account for ${userToRestore?.name || userToRestore?.phoneNumber || 'this user'}?`}
+        message={`Are you sure you want to restore the account for ${userToRestore?.name || userToRestore?.email || 'this user'}?`}
         confirmText="Restore"
         cancelText="Cancel"
         danger={false}
@@ -832,8 +823,8 @@ export default function UsersPage() {
                     <p className="font-bold text-ink text-xs truncate">
                       {selectedPhotoUser.name || 'User Profile Photo'}
                     </p>
-                    {selectedPhotoUser.phone && (
-                      <p className="font-mono text-[10px] text-ink-mute truncate">{selectedPhotoUser.phone}</p>
+                    {selectedPhotoUser.email && (
+                      <p className="font-mono text-[10px] text-ink-mute truncate">{selectedPhotoUser.email}</p>
                     )}
                   </div>
                 </div>

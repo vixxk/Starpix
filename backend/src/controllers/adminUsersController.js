@@ -14,8 +14,6 @@ const AIVideoTemplate = require('../models/AIVideoTemplate');
 const Report = require('../models/Report');
 const { broadcastBalanceUpdate } = require('../utils/balanceSSE');
 const { buildDateQuery, buildDateRangeCondition } = require('../utils/dateFilter');
-const { hashOtpCode } = require('../services/fast2smsService');
-const { encryptOtp, decryptOtp } = require('../utils/otpCrypto');
 const {
   ORPHAN_AI_JOB_BASE_FILTER,
   isObjectIdHex,
@@ -45,7 +43,6 @@ const getUsers = asyncHandler(async (req, res) => {
   if (safeSearch) {
     query.$or = [
       { name: { $regex: safeSearch, $options: 'i' } },
-      { phoneNumber: { $regex: safeSearch, $options: 'i' } },
       { email: { $regex: safeSearch, $options: 'i' } },
     ];
   }
@@ -83,7 +80,7 @@ const getUsers = asyncHandler(async (req, res) => {
               ? {
                   $or: [
                     { userName: { $regex: safeSearch, $options: 'i' } },
-                    { phoneNumber: { $regex: safeSearch, $options: 'i' } },
+                    { email: { $regex: safeSearch, $options: 'i' } },
                     { reason: { $regex: safeSearch, $options: 'i' } },
                     { details: { $regex: safeSearch, $options: 'i' } },
                   ],
@@ -125,8 +122,8 @@ const getUsers = asyncHandler(async (req, res) => {
         _id: log.userId || log._id,
         deletionLogId: log._id,
         name: log.userName || 'Starpix User',
-        phoneNumber: log.phoneNumber,
-        countryCode: '',
+        email: log.email || '',
+        authProvider: 'google',
         profilePhoto: '',
         credits: 0,
         isPremium: false,
@@ -222,7 +219,7 @@ const toggleUserVip = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `VIP Membership revoked for ${user.name || user.phoneNumber}`,
+      message: `VIP Membership revoked for ${user.name || user.email}`,
       data: user,
     });
   }
@@ -277,7 +274,7 @@ const toggleUserVip = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: `${planLabel} updated successfully for ${user.name || user.phoneNumber}`,
+    message: `${planLabel} updated successfully for ${user.name || user.email}`,
     data: user,
   });
 });
@@ -344,7 +341,7 @@ const updateUserCredits = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: `AI credits updated to ${nextCredits} for ${user.name || user.phoneNumber}`,
+    message: `AI credits updated to ${nextCredits} for ${user.name || user.email}`,
     data: {
       user,
       previousCredits: currentCredits,
@@ -380,7 +377,6 @@ const restoreUser = asyncHandler(async (req, res) => {
 // @access  Private (Admin)
 const getUserDetails = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id)
-    .select('+otpOverrideEncrypted')
     .populate('favorites', 'name thumbnail accessType type price');
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found' });
@@ -398,7 +394,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
     totalAiCreationsCount,
   ] = await Promise.all([
     Purchase.find({ userId: user._id })
-      .populate('userId', 'name phoneNumber countryCode email isPremium')
+      .populate('userId', 'name email authProvider isPremium')
       .populate('templateId', 'name thumbnail price accessType previewAsset mainMedia')
       .sort({ createdAt: -1 }),
     CreditTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50),
@@ -412,7 +408,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
       if (!ids.length) return [];
       const rawIds = ids.map((item) => item._id);
       const docs = await Creation.find({ _id: { $in: rawIds } })
-        .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+        .populate('userId', 'name email profilePhoto isDeleted')
         .populate('templateId', 'name thumbnail previewAsset mainMedia type accessType')
         .populate('aiTemplateId', 'title thumbnailUrl videoUrl mediaType')
         .lean();
@@ -420,7 +416,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
       return rawIds.map((id) => docMap.get(String(id))).filter(Boolean);
     }),
     AIGenerationJob.find({ ...ORPHAN_AI_JOB_BASE_FILTER, userId: user._id })
-      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('userId', 'name email profilePhoto isDeleted')
       .populate('templateId', 'title thumbnailUrl videoUrl mediaType')
       .sort({ completedAt: -1, createdAt: -1 })
       .lean(),
@@ -429,7 +425,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
       .populate('templateId', 'name')
       .sort({ createdAt: -1 })
       .limit(20),
-    DeletionLog.find({ phoneNumber: user.phoneNumber }).select('-ipAddress').sort({ createdAt: -1 }).limit(10),
+    DeletionLog.find({ email: user.email }).select('-ipAddress').sort({ createdAt: -1 }).limit(10),
     Creation.countDocuments({ userId: user._id }),
     Creation.countDocuments({
       userId: user._id,
@@ -484,9 +480,6 @@ const getUserDetails = asyncHandler(async (req, res) => {
     .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
   const userObj = user.toObject();
-  userObj.otpOverrideCode = userObj.otpOverrideEnabled ? decryptOtp(userObj.otpOverrideEncrypted) : '';
-  delete userObj.otpOverrideEncrypted;
-  delete userObj.otpOverrideHash;
 
   res.status(200).json({
     success: true,
@@ -550,7 +543,7 @@ const getSubscriptions = asyncHandler(async (req, res) => {
       {
         $or: [
           { name: { $regex: safeSubSearch, $options: 'i' } },
-          { phoneNumber: { $regex: safeSubSearch, $options: 'i' } },
+          { email: { $regex: safeSubSearch, $options: 'i' } },
         ],
       },
     ];
@@ -629,7 +622,7 @@ const getDeletionLogs = asyncHandler(async (req, res) => {
     const safeDelSearch = escapeRegex(String(search).trim());
     query.$or = [
       { userName: { $regex: safeDelSearch, $options: 'i' } },
-      { phoneNumber: { $regex: safeDelSearch, $options: 'i' } },
+      { email: { $regex: safeDelSearch, $options: 'i' } },
       { reason: { $regex: safeDelSearch, $options: 'i' } },
     ];
   }
@@ -712,15 +705,10 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   const trimmedSearch = typeof search === 'string' ? search.trim() : '';
   if (trimmedSearch !== '') {
     const safeTerm = escapeRegex(trimmedSearch);
-    const digitsOnly = trimmedSearch.replace(/\D/g, '');
     const userSearchOr = [
       { name: { $regex: safeTerm, $options: 'i' } },
-      { phoneNumber: { $regex: safeTerm, $options: 'i' } },
       { email: { $regex: safeTerm, $options: 'i' } },
     ];
-    if (digitsOnly.length >= 4 && digitsOnly !== trimmedSearch) {
-      userSearchOr.push({ phoneNumber: { $regex: escapeRegex(digitsOnly), $options: 'i' } });
-    }
 
     const [matchedUsers, matchedTemplates, matchedAiTemplates] = await Promise.all([
       User.find({ $or: userSearchOr }).select('_id').lean(),
@@ -791,7 +779,7 @@ const getAdminCreations = asyncHandler(async (req, res) => {
     const ids = pagedIdsAgg.map((d) => d._id);
     if (ids.length === 0) return [];
     const docs = await Creation.find({ _id: { $in: ids } })
-      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('userId', 'name email profilePhoto isDeleted')
       .populate('templateId', 'name thumbnail previewAsset mainMedia type price accessType')
       .populate('aiTemplateId', 'title thumbnailUrl videoUrl mediaType')
       .lean();
@@ -802,7 +790,7 @@ const getAdminCreations = asyncHandler(async (req, res) => {
   // Deduplicate orphan completed AI jobs against existing Creation records
   const loadUniqueOrphanJobs = async (jobQuery) => {
     const rawJobs = await AIGenerationJob.find(jobQuery)
-      .populate('userId', 'name phoneNumber countryCode email profilePhoto isDeleted')
+      .populate('userId', 'name email profilePhoto isDeleted')
       .populate('templateId', 'title thumbnailUrl videoUrl mediaType')
       .sort({ completedAt: -1, createdAt: -1 })
       .lean();
@@ -913,13 +901,12 @@ const deleteUser = asyncHandler(async (req, res) => {
   await DeletionLog.create({
     userId: user._id,
     userName: user.name || 'Starpix User',
-    phoneNumber: user.phoneNumber || 'unknown',
+    email: user.email || 'unknown',
     reason,
     details: req.admin ? `Admin: ${req.admin.email || req.admin._id}` : 'Deleted via Admin Panel',
     deletedVia: 'admin_panel',
   });
 
-  const OtpCode = require('../models/OtpCode');
   const AIGenerationJob = require('../models/AIGenerationJob');
   const userId = user._id;
 
@@ -930,9 +917,6 @@ const deleteUser = asyncHandler(async (req, res) => {
     Analytics.deleteMany({ userId }),
     AIGenerationJob.deleteMany({ userId }),
   ];
-  if (user.phoneNumber) {
-    cleanupTasks.push(OtpCode.deleteMany({ phoneNumber: user.phoneNumber }));
-  }
   if (deletePurchases) {
     cleanupTasks.push(Purchase.deleteMany({ userId }));
   }
@@ -948,7 +932,7 @@ const deleteUser = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: `User ${user.name || user.phoneNumber} has been deleted permanently.`,
+    message: `User ${user.name || user.email} has been deleted permanently.`,
     data: {
       deletedUserId: id,
       purchasesRetained: !deletePurchases,
@@ -956,51 +940,30 @@ const deleteUser = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Create a user account from Admin Panel (with optional permanent OTP override)
+// @desc    Create a user account from Admin Panel (email-only)
 // @route   POST /api/admin/users
 // @access  Private (Admin)
 const createUserByAdmin = asyncHandler(async (req, res) => {
   const {
     name = '',
-    countryCode = '+91',
-    phoneNumber = '',
     email = '',
     credits = 0,
     grantVip = false,
     planId = '30days',
     durationDays,
     expiresAt,
-    otpOverrideEnabled = false,
-    permanentOtp = '',
   } = req.body || {};
 
-  const ccRaw = String(countryCode || '+91').trim();
-  const normalizedCc = ccRaw.startsWith('+') ? ccRaw.replace(/[^\d+]/g, '') : `+${ccRaw.replace(/\D/g, '')}`;
-  const digits = String(phoneNumber || '').replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) {
-    return res.status(400).json({ success: false, message: 'Please enter a valid mobile number (7–15 digits).' });
-  }
-  const fullPhone = `${normalizedCc}${digits}`.replace(/\s+/g, '');
-
   const trimmedEmail = String(email || '').trim().toLowerCase();
-  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+  if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
     return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
   }
 
-  const existing = await User.findOne({ phoneNumber: fullPhone });
+  const existing = await User.findOne({ email: trimmedEmail });
   if (existing && !existing.isDeleted) {
     return res.status(409).json({
       success: false,
-      message: 'An active account already exists with this phone number.',
-    });
-  }
-
-  const enableOverride = Boolean(otpOverrideEnabled);
-  const cleanOtp = String(permanentOtp || '').trim();
-  if (enableOverride && !/^\d{6}$/.test(cleanOtp)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Permanent OTP must be exactly 6 digits.',
+      message: 'An active account already exists with this email address.',
     });
   }
 
@@ -1059,18 +1022,12 @@ const createUserByAdmin = asyncHandler(async (req, res) => {
 
   const adminActor = req.admin?.email || String(req.admin?._id || 'admin');
   const createdUser = await User.create({
-    phoneNumber: fullPhone,
-    countryCode: normalizedCc || '+91',
-    name: String(name || '').trim() || 'Starpix User',
+    name: String(name || '').trim() || trimmedEmail.split('@')[0] || 'Starpix User',
     email: trimmedEmail,
+    authProvider: 'admin',
     credits: parsedCredits,
     createdByAdmin: true,
     ...vipFields,
-    otpOverrideEnabled: enableOverride,
-    otpOverrideHash: enableOverride ? hashOtpCode(fullPhone, cleanOtp) : '',
-    otpOverrideEncrypted: enableOverride ? encryptOtp(cleanOtp) : '',
-    otpOverrideUpdatedAt: enableOverride ? new Date() : null,
-    otpOverrideUpdatedBy: enableOverride ? adminActor : '',
   });
 
   if (parsedCredits > 0) {
@@ -1087,76 +1044,10 @@ const createUserByAdmin = asyncHandler(async (req, res) => {
   }
 
   const safeUser = createdUser.toObject();
-  safeUser.otpOverrideCode = enableOverride ? cleanOtp : '';
-  delete safeUser.otpOverrideEncrypted;
-  delete safeUser.otpOverrideHash;
 
   res.status(201).json({
     success: true,
-    message: `Account created for ${safeUser.name} (${safeUser.phoneNumber})${enableOverride ? ' with permanent OTP override' : ''}.`,
-    data: safeUser,
-  });
-});
-
-// @desc    Configure or clear permanent OTP override for a user account
-// @route   PUT /api/admin/users/:id/otp-override
-// @access  Private (Admin)
-const updateUserOtpOverride = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id).select('+otpOverrideHash +otpOverrideEncrypted');
-  if (!user) {
-    return res.status(404).json({ success: false, message: 'User not found' });
-  }
-
-  const enabled = Boolean(req.body?.enabled);
-  const cleanOtp = String(req.body?.permanentOtp || '').trim();
-  const adminActor = req.admin?.email || String(req.admin?._id || 'admin');
-
-  if (!enabled) {
-    user.otpOverrideEnabled = false;
-    user.otpOverrideHash = '';
-    user.otpOverrideEncrypted = '';
-    user.otpOverrideUpdatedAt = new Date();
-    user.otpOverrideUpdatedBy = adminActor;
-    await user.save();
-
-    const safeUser = user.toObject();
-    safeUser.otpOverrideCode = '';
-    delete safeUser.otpOverrideEncrypted;
-    delete safeUser.otpOverrideHash;
-    return res.status(200).json({
-      success: true,
-      message: `Permanent OTP override disabled for ${user.name || user.phoneNumber}. Normal SMS OTP restored.`,
-      data: safeUser,
-    });
-  }
-
-  if (cleanOtp) {
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      return res.status(400).json({ success: false, message: 'Permanent OTP must be exactly 6 digits.' });
-    }
-    user.otpOverrideHash = hashOtpCode(user.phoneNumber, cleanOtp);
-    user.otpOverrideEncrypted = encryptOtp(cleanOtp);
-  } else if (!user.otpOverrideHash) {
-    return res.status(400).json({ success: false, message: 'Please enter a 6-digit permanent OTP code.' });
-  }
-
-  user.otpOverrideEnabled = true;
-  user.otpOverrideUpdatedAt = new Date();
-  user.otpOverrideUpdatedBy = adminActor;
-  await user.save();
-
-  // Clear any pending SMS OTP records for this account so only the permanent override applies
-  const OtpCode = require('../models/OtpCode');
-  await OtpCode.deleteMany({ phoneNumber: user.phoneNumber });
-
-  const safeUser = user.toObject();
-  safeUser.otpOverrideCode = decryptOtp(safeUser.otpOverrideEncrypted);
-  delete safeUser.otpOverrideEncrypted;
-  delete safeUser.otpOverrideHash;
-
-  res.status(200).json({
-    success: true,
-    message: `Permanent OTP override enabled for ${user.name || user.phoneNumber}. SMS OTPs will no longer be sent.`,
+    message: `Account created for ${safeUser.name} (${safeUser.email}). They can sign in using Google with this email.`,
     data: safeUser,
   });
 });
@@ -1164,7 +1055,6 @@ const updateUserOtpOverride = asyncHandler(async (req, res) => {
 module.exports = {
   getUsers,
   createUserByAdmin,
-  updateUserOtpOverride,
   toggleUserVip,
   updateUserCredits,
   restoreUser,

@@ -110,28 +110,63 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  requestOtp: async (phoneNumber, countryCode = '+91', isNewUser = false) => {
+  signInWithGoogle: async (messages = {}) => {
     set({ isAuthenticating: true, error: null });
     try {
-      const res = await API.post('/auth/request-otp', { phoneNumber, countryCode, isNewUser });
-      set({ isAuthenticating: false });
-      return res.data;
-    } catch (err) {
-      const msg = (err.response && err.response.data && err.response.data.message) || 'Failed to send OTP';
-      const code = err.response && err.response.data && err.response.data.code;
-      const isHandledByModal = code === 'USER_NOT_FOUND' || code === 'USER_ALREADY_EXISTS' || err.response?.status === 404 || err.response?.status === 409;
-      set({ isAuthenticating: false, error: isHandledByModal ? null : msg });
-      const errorObj = new Error(msg);
-      errorObj.code = code;
-      errorObj.response = err.response;
-      throw errorObj;
-    }
-  },
+      const webClientId = String(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
+      const isPlaceholder =
+        !webClientId || /^your_/i.test(webClientId) || /^replace_/i.test(webClientId) || webClientId.includes('placeholder');
 
-  verifyOtp: async (phoneNumber, countryCode = '+91', otp = '', name = '', isNewUser = false, email = '', profilePhoto = '') => {
-    set({ isAuthenticating: true, error: null });
-    try {
-      const res = await API.post('/auth/verify-otp', { phoneNumber, countryCode, otp, name, email, isNewUser, profilePhoto });
+      if (isPlaceholder) {
+        const msg =
+          messages.notConfigured ||
+          'Google Sign-In is not configured yet. Please set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.';
+        set({ isAuthenticating: false, error: msg });
+        const err = new Error(msg);
+        err.code = 'GOOGLE_AUTH_NOT_CONFIGURED';
+        throw err;
+      }
+
+      let googleModule;
+      try {
+        googleModule = require('@react-native-google-signin/google-signin');
+      } catch (nativeLoadErr) {
+        const msg =
+          messages.buildRequired ||
+          'Google Sign-In requires an app build (EAS development build or APK). It is not supported in Expo Go.';
+        set({ isAuthenticating: false, error: msg });
+        const err = new Error(msg);
+        err.code = 'GOOGLE_NATIVE_MODULE_MISSING';
+        throw err;
+      }
+
+      const { GoogleSignin, statusCodes, isCancelledResponse } = googleModule;
+      GoogleSignin.configure({
+        webClientId,
+        offlineAccess: false,
+      });
+
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+
+      if (
+        (typeof isCancelledResponse === 'function' && isCancelledResponse(response)) ||
+        response?.type === 'cancelled'
+      ) {
+        set({ isAuthenticating: false, error: null });
+        return null;
+      }
+
+      const idToken = response?.data?.idToken || response?.idToken || '';
+      if (!idToken) {
+        const msg = messages.failed || 'Google sign-in did not return an ID token. Please try again.';
+        set({ isAuthenticating: false, error: msg });
+        const err = new Error(msg);
+        err.code = 'MISSING_ID_TOKEN';
+        throw err;
+      }
+
+      const res = await API.post('/auth/google', { idToken });
       const { user: rawUser, token } = res.data.data;
       const user = normalizeUser(rawUser);
 
@@ -144,20 +179,48 @@ export const useAuthStore = create((set, get) => ({
         useCreationStore.getState().setDefaultUserPhotoUri(user?.profilePhoto || null);
       } catch (_) {}
 
-      set({ user, token, isAuthenticating: false });
+      set({ user, token, isAuthenticating: false, error: null });
       return user;
     } catch (err) {
-      const msg = (err.response && err.response.data && err.response.data.message) || 'Invalid OTP code';
-      const code = err.response && err.response.data && err.response.data.code;
+      if (err?.code === 'GOOGLE_AUTH_NOT_CONFIGURED' || err?.code === 'GOOGLE_NATIVE_MODULE_MISSING' || err?.code === 'MISSING_ID_TOKEN') {
+        throw err;
+      }
+
+      try {
+        const { statusCodes } = require('@react-native-google-signin/google-signin');
+        if (err?.code === statusCodes?.SIGN_IN_CANCELLED) {
+          set({ isAuthenticating: false, error: null });
+          return null;
+        }
+        if (err?.code === statusCodes?.PLAY_SERVICES_NOT_AVAILABLE) {
+          const msg = messages.playServices || 'Google Play Services is not available or needs an update on this device.';
+          set({ isAuthenticating: false, error: msg });
+          throw new Error(msg);
+        }
+      } catch (innerErr) {
+        if (innerErr !== err && innerErr?.message && !String(innerErr.message).includes('Cannot find module')) {
+          throw innerErr;
+        }
+      }
+
+      const msg =
+        err?.response?.data?.message ||
+        messages.failed ||
+        'Google sign-in failed. Please try again.';
+      const code = err?.response?.data?.code || err?.code;
       set({ isAuthenticating: false, error: msg });
       const errorObj = new Error(msg);
       errorObj.code = code;
-      errorObj.response = err.response;
+      errorObj.response = err?.response;
       throw errorObj;
     }
   },
 
   logout: async () => {
+    try {
+      const { GoogleSignin } = require('@react-native-google-signin/google-signin');
+      await GoogleSignin.signOut().catch(() => {});
+    } catch (e) {}
     try {
       const { balanceSSEClient } = require('../services/balanceSSEClient');
       balanceSSEClient.disconnect();
@@ -213,7 +276,6 @@ export const useAuthStore = create((set, get) => ({
         const nextUser = normalizeUser({
           ...currentUser,
           name: updatedData.name !== undefined ? updatedData.name : currentUser.name,
-          email: updatedData.email !== undefined ? updatedData.email : currentUser.email,
           profilePhoto: nextPhoto,
         });
         set({ user: nextUser });
@@ -228,7 +290,9 @@ export const useAuthStore = create((set, get) => ({
         } catch (_) {}
       }
 
-      const res = await API.put('/auth/profile', updatedData);
+      const payload = { ...updatedData };
+      delete payload.email;
+      const res = await API.put('/auth/profile', payload);
       if (res.data && res.data.success) {
         const serverUser = normalizeUser(res.data.data);
         const finalPhoto = isPhotoClearing

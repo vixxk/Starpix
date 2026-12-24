@@ -321,8 +321,6 @@ export default function Dashboard() {
                       <h4 className="text-[clamp(12px,3.6vw,14px)] sm:text-sm font-semibold text-ink truncate">
                         {p.userId?.name && p.userId.name !== 'Trial Name'
                           ? p.userId.name
-                          : p.userId?.phoneNumber
-                          ? p.userId.phoneNumber
                           : p.userId?.email
                           ? p.userId.email
                           : 'User'}
@@ -434,7 +432,7 @@ export default function Dashboard() {
 
                   <div className="flex items-center justify-between text-[10px] text-ink-mute mt-3 pt-2 border-t border-paper-100">
                     <span className="font-semibold text-ink truncate max-w-[130px]">
-                      {u?.name || u?.phoneNumber || 'User'}
+                      {u?.name || u?.email || 'User'}
                     </span>
                     <span className="font-mono">
                       {new Date(rep.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}

@@ -154,8 +154,7 @@ export default function EditProfileScreen() {
   const hasUnsavedChanges =
     photoUri !== initialPhotoUri ||
     isBgRemoved !== initialIsBgRemoved ||
-    nameText.trim() !== initialNameText.trim() ||
-    emailText.trim() !== initialEmailText.trim();
+    nameText.trim() !== initialNameText.trim();
 
   const handleBackPress = () => {
     if (isNewUserFirstTime) return;
@@ -407,7 +406,6 @@ export default function EditProfileScreen() {
       if (updateUserProfile) {
         serverUser = await updateUserProfile({
           name: trimmedName,
-          email: emailText.trim(),
           profilePhoto: profilePhotoForBackend,
           removeProfilePhoto: isPhotoRemoved,
         });
@@ -582,34 +580,28 @@ export default function EditProfileScreen() {
               <Text style={styles.charCountText}>{nameText.length}/36</Text>
             </View>
 
-            {/* Email (Optional) Input Section */}
+            {/* Verified Google Email Section (Read-Only) */}
             <View style={[styles.sectionCard, CARD_SHADOW, { marginTop: 16 }]}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.iconChip}>
                   <Ionicons name="mail-outline" size={18} color="#E11D48" />
                 </View>
-                <View>
-                  <Text style={styles.sectionTitle}>{t('auth_email_optional') || 'Email (Optional)'}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionTitle}>{t('auth_email_verified') || 'Google Email'}</Text>
                 </View>
+                <Ionicons name="checkmark-circle" size={18} color="#16A34A" />
               </View>
 
-              <View style={styles.inputContainer}>
-                <Ionicons name="mail" size={18} color="#E11D48" style={{ marginRight: 10 }} />
-                <TextInput
-                  value={emailText}
-                  onChangeText={setEmailText}
-                  placeholder={t('auth_email_placeholder') || 'Enter your email address'}
-                  placeholderTextColor="#9CA3AF"
-                  style={styles.textInput}
-                  maxLength={64}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-                {emailText.length > 0 && (
-                  <PressableScale onPress={() => setEmailText('')} scaleTo={0.88}>
-                    <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-                  </PressableScale>
-                )}
+              <View style={[styles.inputContainer, { backgroundColor: '#F3F4F6' }]}>
+                <Ionicons name="mail" size={18} color="#6B7280" style={{ marginRight: 10 }} />
+                <Text
+                  style={[styles.textInput, { color: '#4B5563', paddingVertical: 10 }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {user?.email || emailText || '—'}
+                </Text>
+                <Ionicons name="lock-closed-outline" size={16} color="#9CA3AF" />
               </View>
             </View>
 

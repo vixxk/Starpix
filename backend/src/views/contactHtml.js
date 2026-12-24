@@ -76,12 +76,12 @@ const renderContactPage = (req, res) => {
 
         <h3>4. How do I restore my purchase on a new phone?</h3>
         <p>
-          Simply log into ${BRAND.name} using the same mobile number registered during your initial purchase, or ensure you are signed into the same Google Play account on your Android device. Tap <strong>Profile &rarr; Restore Purchases</strong> to instantly sync your active VIP entitlements.
+          Simply sign into ${BRAND.name} using the same Google account registered during your initial purchase, or ensure you are signed into the same Google Play account on your Android device. Tap <strong>Profile &rarr; Restore Purchases</strong> to instantly sync your active VIP entitlements.
         </p>
 
         <h3>5. How do I permanently delete my account and data?</h3>
         <p>
-          You can delete your account at any time either directly inside the app (<em>Profile &rarr; Actions &rarr; Delete Account</em>) or via our public <a href="/delete-account" style="color:#EA580C; font-weight:700;">Web Deletion Portal</a>. Once verified via OTP, your account profile, personal info, custom frames, and creation history are permanently deleted from our active databases.
+          You can delete your account at any time either directly inside the app (<em>Settings &rarr; Delete Account</em>) or via our public <a href="/delete-account" style="color:#EA580C; font-weight:700;">Web Deletion Portal</a>. Once verified via Google Sign-In, your account profile, personal info, custom frames, and creation history are permanently deleted from our active databases.
         </p>
 
         <h2>Submit an Inquiry</h2>
@@ -94,8 +94,8 @@ const renderContactPage = (req, res) => {
               <input type="text" name="name" placeholder="Enter your full name" required style="width:100%; padding:12px 14px; background:#FFFFFF; border:1px solid #F0CDAF; border-radius:10px; font-size:14px; font-family:inherit;">
             </div>
             <div style="margin-bottom: 16px;">
-              <label style="display:block; font-size:12px; font-weight:700; color:#221608; text-transform:uppercase; margin-bottom:6px;">Registered Mobile Number</label>
-              <input type="tel" name="phone" placeholder="+91 9876543210" required style="width:100%; padding:12px 14px; background:#FFFFFF; border:1px solid #F0CDAF; border-radius:10px; font-size:14px; font-family:inherit;">
+              <label style="display:block; font-size:12px; font-weight:700; color:#221608; text-transform:uppercase; margin-bottom:6px;">Registered Email Address</label>
+              <input type="email" name="email" placeholder="you@gmail.com" required style="width:100%; padding:12px 14px; background:#FFFFFF; border:1px solid #F0CDAF; border-radius:10px; font-size:14px; font-family:inherit;">
             </div>
             <div style="margin-bottom: 16px;">
               <label style="display:block; font-size:12px; font-weight:700; color:#221608; text-transform:uppercase; margin-bottom:6px;">Issue Category</label>

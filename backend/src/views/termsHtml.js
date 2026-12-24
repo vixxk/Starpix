@@ -32,11 +32,11 @@ const renderTermsPage = (req, res) => {
 
         <h2>2. Account Registration &amp; Security</h2>
         <p>
-          To access certain features of ${BRAND.name}, you must register using a valid mobile phone number. You agree to:
+          To access certain features of ${BRAND.name}, you must sign in using a valid Google account. You agree to:
         </p>
         <ul>
           <li>Provide accurate, current, and complete registration information.</li>
-          <li>Safeguard your authentication OTP and not transfer or share your account credentials with unauthorized third parties.</li>
+          <li>Safeguard your Google account credentials and not transfer or share your account access with unauthorized third parties.</li>
           <li>Promptly notify us at <a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a> if you suspect any unauthorized access or security breach involving your account.</li>
           <li>Accept responsibility for all activities that occur under your registered account.</li>
         </ul>

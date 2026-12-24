@@ -21,8 +21,8 @@ export default function UserProfilePhotoModal({ selectedPhotoUser, onClose }) {
                 <h3 className="display text-[clamp(13px,3.8vw,14px)] sm:text-sm text-ink truncate max-w-[48vw] sm:max-w-[200px]">
                   {selectedPhotoUser.name || 'User Photo'}
                 </h3>
-                {selectedPhotoUser.phone && (
-                  <p className="font-mono text-[10px] text-ink-mute truncate max-w-[48vw] sm:max-w-none">{selectedPhotoUser.phone}</p>
+                {selectedPhotoUser.email && (
+                  <p className="font-mono text-[10px] text-ink-mute truncate max-w-[48vw] sm:max-w-none">{selectedPhotoUser.email}</p>
                 )}
               </div>
             </div>

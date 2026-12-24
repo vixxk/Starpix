@@ -42,8 +42,8 @@ const renderPrivacyPage = (req, res) => {
 
         <h3>A. Account &amp; Profile Information</h3>
         <ul>
-          <li><strong>Phone Number:</strong> Collected during registration to authenticate your identity via One-Time Password (OTP) and secure your account.</li>
-          <li><strong>User Name &amp; Profile Photo:</strong> Provided optionally by you to customize your poster designs and user account profile.</li>
+          <li><strong>Google Account Email &amp; Identifier:</strong> Collected when you sign in with Google OAuth to securely authenticate and manage your account.</li>
+          <li><strong>User Name &amp; Profile Photo:</strong> Pulled initially from your Google profile and optionally customizable by you for poster designs and your account profile.</li>
           <li><strong>Preferred Language:</strong> Stored locally and synced to display the app interface and poster templates in your chosen regional language.</li>
         </ul>
 
@@ -105,7 +105,7 @@ const renderPrivacyPage = (req, res) => {
               <tr>
                 <td><code>INTERNET</code> &amp;<br><code>ACCESS_NETWORK_STATE</code></td>
                 <td>Network Access</td>
-                <td>Required to download high-resolution festival templates, synchronize user frames, and verify OTP login.</td>
+                <td>Required to download high-resolution festival templates, synchronize user frames, and complete Google Sign-In authentication.</td>
               </tr>
               <tr>
                 <td><code>POST_NOTIFICATIONS</code></td>
@@ -141,10 +141,9 @@ const renderPrivacyPage = (req, res) => {
         <h2>6. Third-Party Service Providers</h2>
         <p>We partner only with vetted, enterprise-grade service providers who adhere to strict data security standards:</p>
         <ul>
-          <li><strong>Google Play Services:</strong> In-app billing, authentication services, and app update distribution.</li>
+          <li><strong>Google OAuth &amp; Play Services:</strong> Secure Sign in with Google authentication, in-app billing, and app update distribution.</li>
           <li><strong>Amazon Web Services (AWS S3 &amp; CloudFront):</strong> Encrypted cloud storage for festival template graphics and user-rendered media.</li>
           <li><strong>Expo &amp; React Native:</strong> Modern client application framework.</li>
-          <li><strong>SMS / OTP Gateways:</strong> Delivering secure mobile login verification codes.</li>
         </ul>
         <p>We do NOT sell, lease, or monetize your personal data to data brokers, ad networks, or unaffiliated third parties.</p>
 
@@ -166,11 +165,11 @@ const renderPrivacyPage = (req, res) => {
           <strong>How to Delete Your Account and Data:</strong>
           <ol style="margin-top:8px; margin-left:18px;">
             <li><strong>Inside the App:</strong> Navigate to <em>Profile / Settings &rarr; Actions &rarr; Delete Account</em>. Confirm your request to immediately erase your account.</li>
-            <li><strong>Web Deletion Portal (No app required):</strong> Visit our public deletion webpage at <a href="/delete-account" style="font-weight:700; color:#DC2626;">https://16.192.94.86.sslip.io/delete-account</a>. Enter your registered mobile number, verify the 6-digit OTP, and your account and data will be permanently wiped.</li>
+            <li><strong>Web Deletion Portal (No app required):</strong> Visit our public deletion webpage at <a href="/delete-account" style="font-weight:700; color:#DC2626;">https://16.192.94.86.sslip.io/delete-account</a>. Sign in with your registered Google account to verify your identity, and your account and data will be permanently wiped.</li>
           </ol>
         </div>
         <p>
-          <strong>What gets deleted immediately:</strong> Your profile records, registered phone number, customized business cards/frames, uploaded profile pictures, user creations, and report history.
+          <strong>What gets deleted immediately:</strong> Your profile records, linked email address, Google account identifier, customized business cards/frames, uploaded profile pictures, user creations, and report history.
         </p>
         <p>
           <strong>What may be retained:</strong> Non-personally identifiable billing transaction receipts (e.g. tax invoice IDs, order timestamps) retained solely for statutory taxation and accounting obligations for the period prescribed by law.

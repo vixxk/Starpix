@@ -58,7 +58,7 @@ export default function ReplyModal({
                       onOpenUserPhoto({
                         name: report.userId?.name || 'User',
                         photo: resolveMediaUrl(report.userId.profilePhoto),
-                        phone: report.userId?.phoneNumber,
+                        email: report.userId?.email,
                       })
                     }
                     onError={(e) => {
@@ -76,7 +76,7 @@ export default function ReplyModal({
                   {(report.userId?.name || 'U').substring(0, 1).toUpperCase()}
                 </div>
                 <span className="font-bold text-ink truncate max-w-[58vw] sm:max-w-none">
-                  {report.userId?.name || 'Unknown'} ({report.userId?.phoneNumber || 'N/A'})
+                  {report.userId?.name || 'Unknown'} ({report.userId?.email || 'N/A'})
                 </span>
               </div>
             </div>

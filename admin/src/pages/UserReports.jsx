@@ -478,7 +478,7 @@ export default function UserReports() {
                                   setSelectedPhotoUser({
                                     name: u?.name || 'User',
                                     photo: resolveMediaUrl(u.profilePhoto),
-                                    phone: u?.phoneNumber,
+                                    email: u?.email,
                                   })
                                 }
                                 onError={(e) => {
@@ -498,7 +498,7 @@ export default function UserReports() {
                           </div>
                           <div className="min-w-0">
                             <p className="font-semibold text-ink leading-snug truncate max-w-[40vw] sm:max-w-none">{u?.name || 'Unknown User'}</p>
-                            <p className="font-mono text-xs text-ink-mute whitespace-nowrap">{u?.phoneNumber || 'No phone'}</p>
+                            <p className="font-mono text-xs text-ink-mute truncate max-w-[200px]">{u?.email || 'No email'}</p>
                             {u?.isDeleted && (
                               <span className="badge-red text-[9px] mt-0.5">Account Deleted</span>
                             )}

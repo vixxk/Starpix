@@ -16,11 +16,11 @@ const getAllPurchases = asyncHandler(async (req, res) => {
   }
 
   const purchases = await Purchase.find(query)
-    .populate('userId', 'name phoneNumber countryCode email isPremium')
+    .populate('userId', 'name email authProvider isPremium')
     .populate('templateId', 'name thumbnail price accessType previewAsset mainMedia')
     .sort({ createdAt: -1 });
 
-  // Filter in memory if search query provided for user name, phone, template or VIP pack
+  // Filter in memory if search query provided for user name, email, template or VIP pack
   let filtered = purchases;
   if (search && search.trim() !== '') {
     const term = search.toLowerCase().trim();
@@ -29,7 +29,6 @@ const getAllPurchases = asyncHandler(async (req, res) => {
         p.transactionId?.toLowerCase().includes(term) ||
         p.orderId?.toLowerCase().includes(term) ||
         p.userId?.name?.toLowerCase().includes(term) ||
-        p.userId?.phoneNumber?.includes(term) ||
         p.userId?.email?.toLowerCase().includes(term) ||
         p.templateId?.name?.toLowerCase().includes(term) ||
         p.planName?.toLowerCase().includes(term) ||

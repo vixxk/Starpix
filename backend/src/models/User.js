@@ -3,15 +3,21 @@ const { BRAND } = require('../config/brand');
 
 const userSchema = new mongoose.Schema(
   {
-    phoneNumber: {
+    googleId: {
+      type: String,
+      trim: true,
+    },
+    email: {
       type: String,
       required: true,
       unique: true,
       trim: true,
+      lowercase: true,
     },
-    countryCode: {
+    authProvider: {
       type: String,
-      default: '+91',
+      enum: ['google', 'admin'],
+      default: 'google',
     },
     name: {
       type: String,
@@ -21,12 +27,6 @@ const userSchema = new mongoose.Schema(
     profilePhoto: {
       type: String,
       default: '',
-    },
-    email: {
-      type: String,
-      default: '',
-      trim: true,
-      lowercase: true,
     },
     isPremium: {
       type: Boolean,
@@ -84,31 +84,17 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    otpOverrideEnabled: {
-      type: Boolean,
-      default: false,
-    },
-    otpOverrideHash: {
-      type: String,
-      default: '',
-      select: false,
-    },
-    otpOverrideEncrypted: {
-      type: String,
-      default: '',
-      select: false,
-    },
-    otpOverrideUpdatedAt: {
-      type: Date,
-      default: null,
-    },
-    otpOverrideUpdatedBy: {
-      type: String,
-      default: '',
-    },
   },
   {
     timestamps: true,
+  }
+);
+
+userSchema.index(
+  { googleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleId: { $type: 'string' } },
   }
 );
 

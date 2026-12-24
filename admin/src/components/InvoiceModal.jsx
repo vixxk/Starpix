@@ -43,14 +43,6 @@ export function formatProvider(provider) {
   return provider ? String(provider).replace(/_/g, ' ') : 'Google Play';
 }
 
-export function formatDisplayPhone(rawPhone, countryCode = '+91') {
-  if (!rawPhone) return '—';
-  const clean = String(rawPhone).trim();
-  if (!clean) return '—';
-  if (clean.startsWith('+')) return clean;
-  return `${countryCode || '+91'} ${clean}`;
-}
-
 export function resolveInvoiceMeta(purchase) {
   const productId = String(purchase?.productId || '').trim();
   const type = String(purchase?.purchaseType || '').trim().toLowerCase();
@@ -152,8 +144,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
   const orderId = purchase?.orderId && purchase.orderId !== purchase.transactionId ? purchase.orderId : null;
   const invoiceNo = `INV/${purchase?.orderId || purchase?.transactionId || '—'}`;
   const userObj = typeof purchase?.userId === 'object' && purchase?.userId !== null ? purchase.userId : null;
-  const displayPhone = formatDisplayPhone(userObj?.phoneNumber, userObj?.countryCode);
-  const userEmail = userObj?.email || '';
+  const userEmail = userObj?.email || '—';
   const uid = userObj?._id || (typeof purchase?.userId === 'string' ? purchase.userId : '—');
   const issuedAt = purchase?.createdAt || Date.now();
   const providerLabel = formatProvider(purchase?.paymentProvider);
@@ -203,8 +194,7 @@ function InvoiceDocumentContent({ purchase, isPrintArea = false }) {
             <UserCircle className="w-3.5 h-3.5" /> Billed To
           </p>
           <p className="font-bold text-ink text-sm">{userObj?.name || BRAND.defaultUserName}</p>
-          <p className="font-mono text-xs text-ink-mute mt-1">{displayPhone}</p>
-          {userEmail && <p className="text-xs text-ink-mute mt-0.5 break-all">{userEmail}</p>}
+          <p className="text-xs text-ink-mute mt-1 break-all">{userEmail}</p>
           <p className="font-mono text-[10px] text-ink-mute mt-0.5 break-all">UID · {uid}</p>
         </div>
 

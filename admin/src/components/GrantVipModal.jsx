@@ -11,7 +11,7 @@ import {
   ShieldSlash,
   Sparkle,
   CalendarCheck,
-  Phone,
+  EnvelopeSimple,
   ArrowsLeftRight,
 } from '@phosphor-icons/react';
 
@@ -151,7 +151,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                     isRevoking ? 'text-red-100' : 'text-paper-100/75'
                   }`}
                 >
-                  {user.name || BRAND.defaultUserName} · {user.phoneNumber}
+                  {user.name || BRAND.defaultUserName} · {user.email || 'No email'}
                 </p>
               </div>
             </div>
@@ -218,7 +218,7 @@ export default function GrantVipModal({ isOpen, user, onClose, onSuccess }) {
                         {user.name || BRAND.defaultUserName}
                       </p>
                       <p className="font-mono text-[11px] text-ink-mute flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {user.phoneNumber}
+                        <EnvelopeSimple className="w-3 h-3 shrink-0" /> {user.email || 'No email'}
                       </p>
                     </div>
                   </div>

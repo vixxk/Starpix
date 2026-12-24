@@ -11,9 +11,11 @@ const deletionLogSchema = new mongoose.Schema(
       type: String,
       default: () => BRAND.defaultUserName, // BRAND_SWITCH: Starpix User <-> StatusPix User
     },
-    phoneNumber: {
+    email: {
       type: String,
       required: true,
+      trim: true,
+      lowercase: true,
     },
     reason: {
       type: String,
@@ -25,8 +27,8 @@ const deletionLogSchema = new mongoose.Schema(
     },
     deletedVia: {
       type: String,
-      enum: ['web_app_token', 'web_otp', 'mobile_app_api', 'admin_panel'],
-      default: 'web_otp',
+      enum: ['web_app_token', 'web_google', 'mobile_app_api', 'admin_panel'],
+      default: 'web_google',
     },
   },
   {

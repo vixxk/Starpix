@@ -129,19 +129,19 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     .select('name icon thumbnail sortOrder');
 
   const recentPurchases = await Purchase.find({ ...dateFilter })
-    .populate('userId', 'name phoneNumber email isPremium')
+    .populate('userId', 'name email isPremium')
     .populate('templateId', 'name thumbnail price previewAsset mainMedia')
     .sort({ createdAt: -1 })
     .limit(10);
 
   const recentEvents = await Analytics.find({ ...dateFilter })
-    .populate('userId', 'name phoneNumber')
+    .populate('userId', 'name email')
     .populate('templateId', 'name')
     .sort({ createdAt: -1 })
     .limit(10);
 
   const recentReports = await Report.find({ ...dateFilter })
-    .populate('userId', 'name phoneNumber email profilePhoto')
+    .populate('userId', 'name email profilePhoto')
     .populate('templateId', 'name thumbnail previewAsset')
     .sort({ createdAt: -1 })
     .limit(6);

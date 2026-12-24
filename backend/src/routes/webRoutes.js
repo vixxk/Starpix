@@ -25,8 +25,7 @@ const deletePortalLimiter = rateLimit({
   handler: (req, res) => {
     res.status(429);
     return renderAccountDeletionPage(req, res, {
-      error: 'Too many OTP or account deletion requests. Please wait a few minutes and try again.',
-      phoneNumber: typeof req.body?.phoneNumber === 'string' ? req.body.phoneNumber : '',
+      error: 'Too many account deletion requests. Please wait a few minutes and try again.',
     });
   },
 });

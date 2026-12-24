@@ -26,7 +26,7 @@ import {
   CurrencyInr,
   ShoppingBag,
   Calendar,
-  Phone,
+  EnvelopeSimple,
   UserCircle,
   ShieldCheck,
   ArrowSquareOut,
@@ -239,7 +239,7 @@ export default function SubscriptionsPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search subscribed user by name or phone number..."
+              placeholder="Search subscribed user by name or email..."
               className="input pl-10"
             />
           </div>
@@ -301,7 +301,7 @@ export default function SubscriptionsPage() {
                                 alt={u.name || 'User'}
                                 onClick={() => setSelectedPhotoUser({
                                   name: u.name,
-                                  phone: u.phoneNumber,
+                                  email: u.email,
                                   photo: resolveMediaUrl(u.profilePhoto),
                                 })}
                                 title="Click to view full photo"
@@ -323,8 +323,8 @@ export default function SubscriptionsPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="font-semibold text-ink leading-snug truncate max-w-[40vw] sm:max-w-none">{u.name || BRAND.defaultUserName}</p>
-                            <p className="font-mono text-xs text-ink-mute whitespace-nowrap">
-                              {String(u.phoneNumber || '').startsWith('+') ? u.phoneNumber : `${u.countryCode || '+91'} ${u.phoneNumber}`}
+                            <p className="font-mono text-xs text-ink-mute truncate max-w-[220px]">
+                              {u.email || 'No email'}
                             </p>
                             {u.isDeleted && (
                               <span className="badge-red text-[9px] mt-0.5">Account Deleted</span>
@@ -471,8 +471,8 @@ export default function SubscriptionsPage() {
                     <p className="font-bold text-ink text-xs truncate">
                       {selectedPhotoUser.name || 'User Profile Photo'}
                     </p>
-                    {selectedPhotoUser.phone && (
-                      <p className="font-mono text-[10px] text-ink-mute truncate">{selectedPhotoUser.phone}</p>
+                    {selectedPhotoUser.email && (
+                      <p className="font-mono text-[10px] text-ink-mute truncate">{selectedPhotoUser.email}</p>
                     )}
                   </div>
                 </div>

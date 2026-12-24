@@ -103,15 +103,8 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
   const transactionId = purchase?.transactionId || '—';
   const orderId = purchase?.orderId && purchase.orderId !== purchase.transactionId ? purchase.orderId : null;
   const invoiceNo = `INV/${purchase?.orderId || transactionId}`;
-  const rawPhone = user?.phoneNumber || (typeof purchase?.userId === 'object' ? purchase?.userId?.phoneNumber : null) || '—';
-  const countryCode = user?.countryCode || '+91';
-  const userEmail = user?.email || (typeof purchase?.userId === 'object' ? purchase?.userId?.email : '') || '';
+  const userEmail = user?.email || (typeof purchase?.userId === 'object' ? purchase?.userId?.email : '') || '—';
   const providerLabel = formatProviderLabel(purchase?.paymentProvider);
-
-  let displayPhone = rawPhone;
-  if (displayPhone !== '—' && !displayPhone.startsWith('+')) {
-    displayPhone = `${countryCode} ${displayPhone}`;
-  }
 
   const userId = user?._id || (typeof purchase?.userId === 'object' ? purchase?.userId?._id : purchase?.userId) || '—';
 
@@ -133,7 +126,6 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
         userEmail,
         transactionId,
         invoiceNo,
-        displayPhone,
         userId,
         amount,
         taxable,
@@ -225,12 +217,7 @@ export default function InvoiceModal({ visible, purchase, user, onClose }) {
               <View style={styles.billedCol}>
                 <Text style={styles.sectionLabel}>BILLED TO</Text>
                 <Text style={styles.metaTitle}>{user?.name || BRAND.defaultUserName}</Text>
-                <Text style={styles.metaSmallMono}>
-                  {displayPhone}
-                </Text>
-                {userEmail ? (
-                  <Text style={styles.metaSmall} numberOfLines={1}>{userEmail}</Text>
-                ) : null}
+                <Text style={styles.metaSmall} numberOfLines={1}>{userEmail}</Text>
               </View>
             </View>
 

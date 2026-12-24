@@ -10,7 +10,7 @@ import {
   Image as ImageIcon,
   User as UserIcon,
   Clock,
-  Phone,
+  EnvelopeSimple,
   WarningCircle,
 } from '@phosphor-icons/react';
 
@@ -177,12 +177,12 @@ export default function MediaPreviewModal({ previewMedia, onClose }) {
                     </span>
                   </div>
                 )}
-                {previewMedia.userPhone && (
-                  <div className="flex items-center justify-between text-ink-soft">
-                    <span className="font-bold text-ink flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-ink-mute" weight="bold" /> Phone:
+                {previewMedia.userEmail && (
+                  <div className="flex items-center justify-between gap-2 text-ink-soft">
+                    <span className="font-bold text-ink flex items-center gap-1.5 shrink-0">
+                      <EnvelopeSimple className="w-3.5 h-3.5 text-ink-mute" weight="bold" /> Email:
                     </span>
-                    <span className="font-mono text-ink-soft">{previewMedia.userPhone}</span>
+                    <span className="font-mono text-ink-soft truncate">{previewMedia.userEmail}</span>
                   </div>
                 )}
                 {previewMedia.editedText && (

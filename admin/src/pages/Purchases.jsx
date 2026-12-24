@@ -106,7 +106,7 @@ export default function Purchases() {
               <MagnifyingGlass className="w-4 h-4 text-ink-mute absolute left-3.5 top-3 max-lg:top-[4.2vw] pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search transaction ID, order ID, user name, phone, email, or plan..."
+                placeholder="Search transaction ID, order ID, user name, email, or plan..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="input pl-10"
@@ -247,7 +247,7 @@ export default function Purchases() {
                     </td>
                     <td>
                       <p className="font-semibold text-ink">{p.userId?.name || BRAND.defaultUserName}</p>
-                      <p className="text-[11px] text-ink-mute font-mono">{p.userId?.phoneNumber || 'N/A'}</p>
+                      <p className="text-[11px] text-ink-mute font-mono truncate max-w-[200px]">{p.userId?.email || 'N/A'}</p>
                     </td>
                     <td>
                       {meta.category === 'template' ? (

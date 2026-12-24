@@ -116,7 +116,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const displayPhone = user?.phoneNumber || '8763594039';
+  const displayEmail = user?.email || '';
 
   return (
     <View style={styles.container}>
@@ -151,7 +151,11 @@ export default function SettingsScreen() {
 
         <View style={styles.headerTitleCol}>
           <Text style={styles.headerTitle}>{t('settings_title') || 'Settings'}</Text>
-          <Text style={styles.headerPhoneText}>{displayPhone}</Text>
+          {displayEmail ? (
+            <Text style={styles.headerPhoneText} numberOfLines={1} ellipsizeMode="tail">
+              {displayEmail}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -243,7 +247,13 @@ export default function SettingsScreen() {
           <SettingItem
             icon="trash-outline"
             label={t('delete_account') || 'Delete Account'}
-            onPress={() => openUrl(getPublicWebUrl('/delete-account'))}
+            onPress={() =>
+              openUrl(
+                getPublicWebUrl(
+                  token ? `/delete-account?token=${encodeURIComponent(token)}` : '/delete-account'
+                )
+              )
+            }
             isDestructive={true}
             isLast={true}
           />
