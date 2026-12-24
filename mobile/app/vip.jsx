@@ -73,6 +73,7 @@ export default function VipScreen() {
   const [heroPosters, setHeroPosters] = useState(POSTERS);
   const [featureChecklist, setFeatureChecklist] = useState(DEFAULT_CHECKLIST);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [shouldOpenProfileAfterPurchase, setShouldOpenProfileAfterPurchase] = useState(false);
   const [purchaseDetails, setPurchaseDetails] = useState(null);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -282,6 +283,9 @@ export default function VipScreen() {
     }
 
     const sku = getVipProductId(selectedPlan);
+    const isFirstSubscriptionPurchase =
+      !hasActiveSub &&
+      (!user?.subscriptionStatus || user?.subscriptionStatus === 'none' || user?.isNewUser === true);
     setPurchasing(true);
     try {
       const { backendResult } = await purchaseGooglePlayProduct({
@@ -322,6 +326,7 @@ export default function VipScreen() {
         plan: planName,
         price: getPlanDisplayPrice(selectedPlan),
       });
+      setShouldOpenProfileAfterPurchase(isFirstSubscriptionPurchase);
       setShowSuccessModal(true);
     } catch (err) {
       if (isUserCancelledPlayError(err)) {
@@ -874,11 +879,25 @@ export default function VipScreen() {
         hideCancel
         onCancel={() => {
           setShowSuccessModal(false);
-          router.replace('/(tabs)');
+          if (shouldOpenProfileAfterPurchase) {
+            router.replace({
+              pathname: '/edit-profile',
+              params: { isFirstTime: 'true' },
+            });
+          } else {
+            router.replace('/(tabs)');
+          }
         }}
         onConfirm={() => {
           setShowSuccessModal(false);
-          router.replace('/(tabs)');
+          if (shouldOpenProfileAfterPurchase) {
+            router.replace({
+              pathname: '/edit-profile',
+              params: { isFirstTime: 'true' },
+            });
+          } else {
+            router.replace('/(tabs)');
+          }
         }}
       />
 

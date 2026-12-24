@@ -6,7 +6,8 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
@@ -17,7 +18,8 @@
         "EXPO_PUBLIC_API_URL": "https://16.192.94.86.sslip.io/api",
         "EXPO_PUBLIC_APP_SCHEME": "starpix://",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "554534642750-pvrc0gts99mpd3pu5nv5mejg09osn6o6.apps.googleusercontent.com"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -28,7 +30,8 @@
         "EXPO_PUBLIC_API_URL": "https://16.192.94.86.sslip.io/api",
         "EXPO_PUBLIC_APP_SCHEME": "starpix://",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "554534642750-pvrc0gts99mpd3pu5nv5mejg09osn6o6.apps.googleusercontent.com"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {

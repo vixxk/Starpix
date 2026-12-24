@@ -72,12 +72,7 @@ export default function LoginScreen() {
 
       if (!signedInUser) return; // user cancelled picker
 
-      if (signedInUser.isNewUser && !signedInUser.profilePhoto) {
-        router.replace({
-          pathname: '/edit-profile',
-          params: { isFirstTime: 'true' },
-        });
-      } else if (checkHasActiveSubscription(signedInUser)) {
+      if (checkHasActiveSubscription(signedInUser)) {
         router.replace('/(tabs)');
       } else {
         router.replace('/vip');
