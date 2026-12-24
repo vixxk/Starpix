@@ -30,6 +30,17 @@ logs/
 .vscode/
 .idea/
 
+# Signing credentials & keystores (Play Store / EAS)
+credentials/
+credentials.json
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
 # Temporary Uploads
 uploads/
 tmp/

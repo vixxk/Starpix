@@ -112,9 +112,6 @@ export default function LoginScreen() {
             <Text allowFontScaling={false} style={styles.title}>
               {t('auth_welcome_title')}
             </Text>
-            <Text allowFontScaling={false} style={styles.subtitle}>
-              {t('auth_google_subtitle')}
-            </Text>
 
             {error ? (
               <View style={styles.errorBox}>
@@ -211,15 +208,6 @@ const styles = StyleSheet.create({
     color: '#111827',
     letterSpacing: -0.4,
     textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: fontScale(13.5),
-    fontFamily: FONTS.medium,
-    color: '#6B7280',
-    marginTop: hp(0.01),
-    textAlign: 'center',
-    lineHeight: fontScale(20),
-    paddingHorizontal: wp(0.02),
   },
   errorBox: {
     flexDirection: 'row',

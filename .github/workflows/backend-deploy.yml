@@ -82,8 +82,8 @@ jobs:
             fi
             
             echo "Checking out and resetting hard to origin/$DEPLOY_BRANCH..."
-            git checkout -B "$DEPLOY_BRANCH" "origin/$DEPLOY_BRANCH"
             git reset --hard "origin/$DEPLOY_BRANCH"
+            git checkout -f -B "$DEPLOY_BRANCH" "origin/$DEPLOY_BRANCH"
             git clean -fd
 
             # 3. Ensure system dependencies (FFmpeg for video compositing and Noto fonts)
@@ -93,9 +93,9 @@ jobs:
               sudo fc-cache -fv || true
             fi
 
-            # 4. Strict Dependency Installation
+            # 4. Strict Dependency Installation (npm ci never dirties package-lock.json)
             echo "Installing production npm packages..."
-            npm install --production --onnxruntime-node-install-cuda=skip
+            npm ci --omit=dev --onnxruntime-node-install-cuda=skip
 
             # 5. Safe PM2 Restart with environment updates
             echo "Restarting application via PM2..."

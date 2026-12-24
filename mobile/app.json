@@ -2,7 +2,7 @@
   "expo": {
     "name": "Starpix",
     "slug": "starpix",
-    "owner": "sampletestingwork",
+    "owner": "vixxk67",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -25,7 +25,10 @@
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "com.android.vending.BILLING"
+        "com.android.vending.BILLING",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_AUDIO"
       ],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
@@ -101,7 +104,7 @@
         }
       },
       "eas": {
-        "projectId": "1588ccb8-05f3-4530-a49a-2dea4ce16fca"
+        "projectId": "e07ef47f-363a-4705-84fb-2e08b0114d49"
       }
     }
   }
