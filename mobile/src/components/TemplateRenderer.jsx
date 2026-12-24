@@ -7,6 +7,7 @@ import { COLORS, FONTS } from '../constants/colors';
 import { resolveMediaUrl } from '../utils/media';
 import { useCreationStore } from '../store/useCreationStore';
 import { BRAND } from '../constants/brand';
+import { computeFooterNameLayout } from '../utils/footerTextLayout';
 
 const isVideoMedia = (url) => {
   if (!url) return false;
@@ -140,26 +141,77 @@ function DraggablePhotoLayer({
 
 function DraggableTextLayer({
   layer,
+  footer,
   textValue,
   layerLeft,
   layerTop,
   layerWidth,
   layerHeight,
   canvasWidth,
+  canvasHeight,
 }) {
   if (!textValue || textValue.trim() === '') {
     return null;
   }
 
+  const isWhiteFooterZone = (layer.y !== undefined ? layer.y : 0.5) >= 0.88;
+  if (isWhiteFooterZone && canvasHeight) {
+    const layout = computeFooterNameLayout({
+      text: textValue,
+      footer,
+      cardWidth: canvasWidth,
+      cardHeight: canvasHeight,
+      fontColor: layer.fontColor,
+    });
+    if (!layout.displayText) return null;
+
+    return (
+      <View
+        style={[
+          styles.layerContainer,
+          {
+            left: layout.left,
+            top: layout.top,
+            width: layout.width,
+            height: layout.height,
+            zIndex: layer.zIndex !== undefined ? layer.zIndex : 16,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <Text
+          numberOfLines={layout.numberOfLines}
+          adjustsFontSizeToFit
+          minimumFontScale={layout.minimumFontScale}
+          style={{
+            width: '100%',
+            fontSize: layout.fontSize,
+            color: layout.effectiveColor,
+            fontFamily: FONTS.bold,
+            fontWeight: layer.fontWeight || '900',
+            textAlign: 'center',
+            textAlignVertical: 'center',
+            includeFontPadding: layout.includeFontPadding,
+            textShadowColor: layout.isDarkColor ? 'transparent' : 'rgba(0, 0, 0, 0.85)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: layout.isDarkColor ? 0 : 3,
+          }}
+        >
+          {layout.displayText}
+        </Text>
+      </View>
+    );
+  }
+
   const rawFontSize = layer.fontSize;
   const effectiveFontSize = (!rawFontSize || rawFontSize < 34) ? 36 : rawFontSize;
-  const computedFontSize = Math.max(22, effectiveFontSize * (canvasWidth / 375));
+  const computedFontSize = Math.max(12, effectiveFontSize * (canvasWidth / 375));
   const textAlign = layer.textAlign || 'left';
   const justifyContent = textAlign === 'right' ? 'flex-end' : textAlign === 'center' ? 'center' : 'flex-start';
 
-  const isWhiteFooterZone = (layer.y !== undefined ? layer.y : 0.5) >= 0.88;
-  const isWhiteColor = !layer.fontColor || layer.fontColor.toUpperCase() === '#FFFFFF' || layer.fontColor.toUpperCase() === '#FFF';
-  const effectiveFontColor = (isWhiteFooterZone && isWhiteColor) ? '#111827' : (layer.fontColor || '#111827');
+  const effectiveFontColor = layer.fontColor || '#111827';
   const isDarkColor = Boolean(
     effectiveFontColor &&
     (effectiveFontColor.toLowerCase() === '#000000' ||
@@ -190,7 +242,7 @@ function DraggableTextLayer({
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.8}
+        minimumFontScale={0.55}
         style={{
           width: '100%',
           fontSize: computedFontSize,
@@ -449,6 +501,7 @@ export default function TemplateRenderer({
             <DraggableTextLayer
               key={layerKey}
               layer={effectiveLayer}
+              footer={activeFooterObj}
               textValue={textValue}
               transform={currentLayerTransform}
               layerLeft={effLeft}
@@ -456,6 +509,7 @@ export default function TemplateRenderer({
               layerWidth={effWidth}
               layerHeight={effHeight}
               canvasWidth={canvasWidth}
+              canvasHeight={canvasHeight}
               onTransformChange={handleTransformChange}
             />
           );
@@ -485,18 +539,21 @@ export default function TemplateRenderer({
           <DraggableTextLayer
             key="footer_name_layer"
             layer={{
+              y: effY,
               fontSize: pos?.fontSize || 36,
               fontWeight: pos?.fontWeight || '900',
               fontColor: pos?.fontColor || COLORS.white,
               textAlign: pos?.textAlign || 'center',
               zIndex: pos?.zIndex || 20,
             }}
+            footer={activeFooterObj}
             textValue={textValue}
             layerLeft={effLeft}
             layerTop={effTop}
             layerWidth={effWidth}
             layerHeight={effHeight}
             canvasWidth={canvasWidth}
+            canvasHeight={canvasHeight}
           />
         );
       })()}

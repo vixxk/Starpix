@@ -7,6 +7,7 @@ import { FONTS } from '../constants/colors';
 import { resolveMediaUrl } from '../utils/media';
 import AppVideo, { ResizeMode } from './AppVideo';
 import ShapeClippedPhoto from './ShapeClippedPhoto';
+import { computeFooterNameLayout } from '../utils/footerTextLayout';
 
 export default function ReelPersonalizationOverlay({
   frameId = 'durga_puja',
@@ -229,17 +230,65 @@ export default function ReelPersonalizationOverlay({
           );
         })() : null}
 
-        {/* Text Name Layer positioned as in admin */}
+        {/* Text Name Layer matching backend export dynamic sizing & safe white-area centering */}
         {textNameLayer ? (() => {
+          const isWhiteFooterZone = (textNameLayer.y ?? 0.5) >= 0.88;
+          if (isWhiteFooterZone) {
+            const layout = computeFooterNameLayout({
+              text: userName,
+              footer: customFooter,
+              cardWidth,
+              cardHeight,
+              fontColor: textNameLayer.fontColor,
+            });
+            if (!layout.displayText) return null;
+
+            return (
+              <View
+                style={{
+                  position: 'absolute',
+                  left: layout.left,
+                  top: layout.top,
+                  width: layout.width,
+                  height: layout.height,
+                  zIndex: textNameLayer.zIndex || 30,
+                  elevation: 25,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                pointerEvents="none"
+              >
+                <Text
+                  style={{
+                    width: '100%',
+                    fontSize: layout.fontSize,
+                    color: layout.effectiveColor,
+                    fontFamily: FONTS.bold,
+                    fontWeight: textNameLayer.fontWeight || '900',
+                    textAlign: 'center',
+                    textAlignVertical: 'center',
+                    includeFontPadding: layout.includeFontPadding,
+                    textShadowColor: layout.isDarkColor ? 'transparent' : 'rgba(0, 0, 0, 0.85)',
+                    textShadowOffset: { width: 0, height: 1 },
+                    textShadowRadius: layout.isDarkColor ? 0 : 3,
+                  }}
+                  numberOfLines={layout.numberOfLines}
+                  adjustsFontSizeToFit
+                  minimumFontScale={layout.minimumFontScale}
+                >
+                  {layout.displayText}
+                </Text>
+              </View>
+            );
+          }
+
           const lWidth = (textNameLayer.width || 0.32) * cardWidth;
           const lHeight = (textNameLayer.height || 0.08) * cardHeight;
           const defaultTextX = photoLayer?.x !== undefined ? 0.54 : 0.5;
           const left = (textNameLayer.x ?? defaultTextX) * cardWidth - lWidth / 2;
           const top = (textNameLayer.y ?? 0.95) * cardHeight - lHeight / 2;
-          const computedFontSize = Math.max(22, (textNameLayer.fontSize || 36) * (cardWidth / 375));
-          const isWhiteFooterZone = (textNameLayer.y ?? 0.5) >= 0.88;
-          const isWhiteColor = !textNameLayer.fontColor || textNameLayer.fontColor.toUpperCase() === '#FFFFFF' || textNameLayer.fontColor.toUpperCase() === '#FFF';
-          const effectiveFontColor = (isWhiteFooterZone && isWhiteColor) ? '#111827' : (textNameLayer.fontColor || '#111827');
+          const computedFontSize = Math.max(12, (textNameLayer.fontSize || 36) * (cardWidth / 375));
+          const effectiveFontColor = textNameLayer.fontColor || '#111827';
           const isDarkColor = Boolean(
             effectiveFontColor &&
             (effectiveFontColor.toLowerCase() === '#000000' ||
@@ -285,7 +334,7 @@ export default function ReelPersonalizationOverlay({
                 }}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.8}
+                minimumFontScale={0.55}
               >
                 {userName}
               </Text>

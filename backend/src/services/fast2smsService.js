@@ -1,10 +1,7 @@
 const crypto = require('crypto');
 const { BRAND } = require('../config/brand');
 
-const FAST2SMS_BULK_V2_URL = 'https://www.fast2sms.com/dev/bulkV2';
-const FAST2SMS_ROUTE = 'dlt';
-const DEFAULT_DLT_SENDER_ID = 'MNVSUT';
-const DEFAULT_DLT_MESSAGE_ID = '232204';
+const FAST2SMS_OTP_SEND_URL = 'https://www.fast2sms.com/dev/otp/send';
 const OTP_EXPIRY_MINUTES = 10;
 
 class Fast2SmsError extends Error {
@@ -35,13 +32,9 @@ function normalizeFast2SmsNumber(phoneNumber = '', countryCode = '+91') {
 }
 
 function getFast2SmsConfig() {
-  const rawRoute = String(process.env.FAST2SMS_ROUTE || FAST2SMS_ROUTE).trim().toLowerCase();
-  const route = rawRoute === 'q' ? 'q' : 'dlt';
   return {
     apiKey: String(process.env.FAST2SMS_API_KEY || '').trim(),
-    route,
-    senderId: String(process.env.FAST2SMS_SENDER_ID || DEFAULT_DLT_SENDER_ID).trim(),
-    messageId: String(process.env.FAST2SMS_MESSAGE_ID || DEFAULT_DLT_MESSAGE_ID).trim(),
+    otpId: String(process.env.FAST2SMS_OTP_ID || '').trim(),
     expiryMinutes: OTP_EXPIRY_MINUTES,
   };
 }
@@ -49,6 +42,11 @@ function getFast2SmsConfig() {
 function isFast2SmsConfigured(config = getFast2SmsConfig()) {
   const key = config.apiKey;
   return Boolean(key && key !== 'your_fast2sms_api_key' && !key.startsWith('mock_') && !key.startsWith('your_'));
+}
+
+function isFast2SmsOtpIdConfigured(config = getFast2SmsConfig()) {
+  const otpId = config.otpId;
+  return Boolean(otpId && otpId !== 'your_fast2sms_otp_id' && !otpId.startsWith('mock_') && !otpId.startsWith('your_'));
 }
 
 function generateSixDigitOtp() {
@@ -64,24 +62,15 @@ function hashOtpCode(fullPhone, otp) {
 }
 
 function buildFast2SmsPayload({ numbers, otp, config }) {
-  if (config.route === 'q') {
-    return {
-      route: 'q',
-      message: `Your ${BRAND.name} verification code is ${otp}. Valid for ${config.expiryMinutes} minutes.`,
-      numbers,
-    };
-  }
   return {
-    route: 'dlt',
-    sender_id: config.senderId,
-    message: config.messageId,
-    variables_values: String(otp),
-    numbers,
+    mobile: String(numbers),
+    otp_id: String(config.otpId),
+    otp: String(otp),
   };
 }
 
 /**
- * Send a 6-digit OTP via Fast2SMS bulkV2 DLT API (`route=dlt`).
+ * Send a 6-digit OTP via Fast2SMS OTP Send API (`/dev/otp/send`).
  * Falls back to console logging only in non-production environments when FAST2SMS_API_KEY is unset.
  */
 async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetchImpl = fetch }) {
@@ -110,10 +99,11 @@ async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetch
     };
   }
 
-  if (config.route === 'dlt' && (!config.senderId || !config.messageId)) {
+  if (!isFast2SmsOtpIdConfigured(config)) {
+    console.error('[Fast2SMS Error] FAST2SMS_OTP_ID is missing or invalid.');
     throw new Fast2SmsError(
       'OTP SMS service is temporarily unavailable. Please try again later.',
-      { statusCode: 503, code: 'FAST2SMS_DLT_NOT_CONFIGURED' }
+      { statusCode: 503, code: 'FAST2SMS_OTP_ID_NOT_CONFIGURED' }
     );
   }
 
@@ -125,15 +115,15 @@ async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetch
       method: 'POST',
       headers: {
         authorization: config.apiKey,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+        accept: 'application/json',
+        'content-type': 'application/json',
       },
       body: JSON.stringify(payload),
     };
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
       fetchOptions.signal = AbortSignal.timeout(15000);
     }
-    response = await fetchImpl(FAST2SMS_BULK_V2_URL, fetchOptions);
+    response = await fetchImpl(FAST2SMS_OTP_SEND_URL, fetchOptions);
   } catch (networkErr) {
     throw new Fast2SmsError(
       'Unable to reach OTP SMS provider right now. Please try again in a moment.',
@@ -151,7 +141,6 @@ async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetch
       ? data.message.join(', ')
       : data?.message || 'Failed to send OTP SMS via Fast2SMS.';
     console.error('[Fast2SMS Error]', {
-      route: config.route,
       status: response.status,
       statusCode: data?.status_code,
       message: providerMsg,
@@ -175,13 +164,12 @@ async function sendOtpViaFast2Sms({ phoneNumber, countryCode = '+91', otp, fetch
 
 module.exports = {
   Fast2SmsError,
-  FAST2SMS_ROUTE,
-  DEFAULT_DLT_SENDER_ID,
-  DEFAULT_DLT_MESSAGE_ID,
+  FAST2SMS_OTP_SEND_URL,
   OTP_EXPIRY_MINUTES,
   normalizeFast2SmsNumber,
   getFast2SmsConfig,
   isFast2SmsConfigured,
+  isFast2SmsOtpIdConfigured,
   generateSixDigitOtp,
   hashOtpCode,
   buildFast2SmsPayload,
